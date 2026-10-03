@@ -48,30 +48,17 @@ This project is built with a **Data Engineering-first** mindset: the website is 
 
 Cross Price follows a **Medallion Architecture** (Bronze → Silver → Gold), split across two storage systems:
 
-Sources (Amazon, Noon)
-↓ Selenium (Python)
-In-Memory JSON
-↓
-┌───────────────────────────────┐
-│ Data Lake — MinIO │
-│ │
-│ 🥉 Bronze → Cleaning → │
-│ Validation → Matching → │
-│ 🥈 Silver (Parquet) │
-└───────────────┬─────────────────┘
-↓ load (flatten + upsert)
-┌───────────────────────────────┐
-│ Data Warehouse — SQL Server │
-│ │
-│ 🥇 Gold — Star Schema │
-│ fact_price | dim_product | │
-│ dim_platform | dim_date │
-└───────────────┬─────────────────┘
-↓
-Serving API (FastAPI)
-↓
-Website (Frontend)
+![Architecture Diagram](docs/architecture.png)
 
+**Flow summary:**
+
+1. **Sources** (Amazon, Noon) → scraped via **Selenium (Python)** → raw data held in-memory as JSON
+2. **Data Lake — MinIO**
+   - 🥉 **Bronze**: raw JSON, as-is
+   - 🥈 **Silver**: after Cleaning → Validation → Matching, stored as Parquet
+3. **Data Warehouse — SQL Server**
+   - 🥇 **Gold**: Star Schema (`fact_price`, `dim_product`, `dim_platform`, `dim_date`)
+4. **Serving API** (FastAPI) → **Website** (Frontend)
 
 **Key principle:** Bronze and Silver (raw + cleaned data) live in **MinIO** (object storage), while only the final, business-ready Gold layer is loaded into **SQL Server** (the relational Data Warehouse). The whole pipeline is orchestrated by **Apache Airflow**, scheduled to run daily.
 
@@ -98,48 +85,49 @@ See `docs/architecture.png` and `docs/data_contract.md` for full details.
 
 ## 📂 Project Structure
 
+```
 cross-price/
-├── docker-compose.yml # SQL Server + Airflow + MinIO
-├── .env.example # Environment variable names (no secrets)
+├── docker-compose.yml          # SQL Server + Airflow + MinIO
+├── .env.example                 # Environment variable names (no secrets)
 ├── .gitignore
 ├── README.md
 │
-├── dags/ # Airflow DAGs — orchestrates the full pipeline
-│ └── mobile_pipeline_dag.py
+├── dags/                        # Airflow DAGs — orchestrates the full pipeline
+│   └── mobile_pipeline_dag.py
 │
-├── scrapers/ # Data collection (→ produces Bronze)
-│ ├── amazon_scraper.py
-│ └── noon_scraper.py
+├── scrapers/                    # Data collection (→ produces Bronze)
+│   ├── amazon_scraper.py
+│   └── noon_scraper.py
 │
-├── ingestion/ # Uploads raw scraped data to MinIO (Bronze)
-│ └── upload_to_minio.py
+├── ingestion/                   # Uploads raw scraped data to MinIO (Bronze)
+│   └── upload_to_minio.py
 │
-├── transform/ # Cleaning, validation, matching (→ produces Silver)
-│ ├── cleaning.py
-│ ├── validation.py
-│ └── product_matching.py
+├── transform/                   # Cleaning, validation, matching (→ produces Silver)
+│   ├── cleaning.py
+│   ├── validation.py
+│   └── product_matching.py
 │
-├── warehouse/ # Star Schema + loaders (→ produces Gold)
-│ ├── schema.sql
-│ └── loaders/
-│ └── load_to_sql_server.py
+├── warehouse/                   # Star Schema + loaders (→ produces Gold)
+│   ├── schema.sql
+│   └── loaders/
+│       └── load_to_sql_server.py
 │
-├── api/ # FastAPI backend
-│ └── main.py
+├── api/                         # FastAPI backend
+│   └── main.py
 │
-├── frontend/ # Web interface
-│ ├── front.html
-│ ├── front_cs.css
-│ └── front_javasc.js
+├── frontend/                    # Web interface
+│   ├── front.html
+│   ├── front_cs.css
+│   └── front_javasc.js
 │
-├── tests/ # Unit tests
-│ └── test_mini.py
+├── tests/                       # Unit tests
+│   └── test_mini.py
 │
-└── docs/ # Documentation
-├── architecture.png
-├── data_contract.md
-└── sprint_notes/
-
+└── docs/                        # Documentation
+    ├── architecture.png
+    ├── data_contract.md
+    └── sprint_notes/
+```
 
 ---
 
