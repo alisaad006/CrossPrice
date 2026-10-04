@@ -16,4 +16,4 @@ client.put_object(
     length=len(data),
     content_type="application/json",
 )
-print("تم الرفع بنجاح")
+print("Uploaded successfuly!")
