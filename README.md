@@ -143,9 +143,11 @@ cross-price/
 git clone https://github.com/<your-org>/cross-price.git
 cd cross-price
 
-# Create your local environment file
+# Create your local environment file, then fill in your own local credentials inside .env
 cp .env.example .env
-# then fill in your own local credentials inside .env
+
+# After that, make sure to have uv installed and run the following command to automatically setup python's virtual environment
+uv sync
 ```
 
 ### Running the Project
