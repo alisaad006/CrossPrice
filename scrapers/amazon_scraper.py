@@ -186,21 +186,6 @@ def parse_rating(text):
     return float(match.group(1)) if match else None
 
 
-def parse_reviews_count(text):
-    """Extract a numeric review count from text such as '123 ratings'."""
-    if not text:
-        return None
-
-    text = normalize_digits(text)
-
-    # Keep digits only. This handles values such as:
-    # "1,234 ratings"
-    # "123 تقييم"
-    digits = re.sub(r"[^\d]", "", text)
-
-    return int(digits) if digits else None
-
-
 def normalize_url(url):
     """
     Convert an Amazon URL to a clean canonical URL.
@@ -347,35 +332,6 @@ def parse_product(card, scraped_at):
 
         price = parse_number(price_text)
 
-        # Amazon uses .a-text-price for the crossed-out/list price.
-        old_price_element = card.select_one(
-            ".a-price.a-text-price .a-offscreen, "
-            ".a-text-price .a-offscreen"
-        )
-
-        old_price_text = (
-            old_price_element.get_text(" ", strip=True)
-            if old_price_element
-            else None
-        )
-
-        old_price = parse_number(old_price_text)
-
-        # Never infer an old price. Calculate the discount only
-        # when both values genuinely exist.
-        discount_percentage = None
-
-        if (
-            price is not None
-            and old_price is not None
-            and old_price > 0
-            and old_price > price
-        ):
-            discount_percentage = round(
-                ((old_price - price) / old_price) * 100,
-                2,
-            )
-
         # Rating is usually exposed through aria-label:
         # "4.5 out of 5 stars"
         rating_element = card.select_one(
@@ -393,21 +349,6 @@ def parse_product(card, scraped_at):
             rating_text = rating_element.get_text(" ", strip=True)
 
         rating = parse_rating(rating_text)
-
-        # Review counts are often exposed as aria-label:
-        # "123 ratings"
-        reviews_element = card.select_one(
-            "[aria-label*='ratings'], "
-            "[aria-label*='rating']"
-        )
-
-        reviews_text = (
-            reviews_element.get("aria-label")
-            if reviews_element
-            else None
-        )
-
-        reviews_count = parse_reviews_count(reviews_text)
 
         # Product image.
         image_element = card.select_one("img.s-image, img[data-image-index]")
@@ -462,14 +403,11 @@ def parse_product(card, scraped_at):
             "price": price,
             "currency": currency,
             "url": product_url,
-            "source": "amazon.eg",
+            "source": "amazon",
             "scraped_at": scraped_at,
             "availability": availability,
             "rating": rating,
-            "reviews_count": reviews_count,
             "image_url": image_url,
-            "old_price": old_price,
-            "discount_percentage": discount_percentage,
         }
 
     except Exception as exc:
