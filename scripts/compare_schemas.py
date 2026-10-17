@@ -36,6 +36,10 @@ except Exception as e:
     print(f"Error fetching raw data from MinIO: {e}")
     sys.exit(1)
 
+if not amazon_data or not noon_data:
+    print("ERROR: One or both sources returned empty data. Run ingestion first.")
+    sys.exit(1)
+
 amazon_sample = amazon_data[0]
 noon_sample = noon_data[0]
 

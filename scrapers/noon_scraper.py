@@ -8,50 +8,59 @@ from selenium.webdriver.support.ui import WebDriverWait
 from selenium.webdriver.support import expected_conditions as EC
 
 
-def extract_single_product(product, driver) -> dict:
-    scraped_time = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
-    
+
+def extract_single_product(product) -> dict:
+    scraped_time = datetime.now(timezone.utc).isoformat(timespec="seconds")
+
     # 1. Title
     name_elem = product.find("h2", {"data-qa": "plp-product-box-name"})
     product_name = name_elem.text.strip() if name_elem else None
 
     # 2. Price
     price_elem = product.find("strong", {"class": "_amount_layq2_58"})
-    product_price = price_elem.text.strip() if price_elem else None
+    raw_price = price_elem.text.strip() if price_elem else None
+
+    try:
+        product_price = float(raw_price.replace(",", "")) if raw_price else None
+    except (ValueError, AttributeError):
+        product_price = None
 
     # 3. Currency
     curr_elem = product.find("span", {"class": "_currency_layq2_30"})
     currency = curr_elem.text.strip() if curr_elem else "EGP"
 
-    # 4. Extract URL & Stock
+    # 4. Product URL
     product_url = None
-    stock_text = "Available"
     link_elem = product.find("a", class_=re.compile(r"_productBoxLink"))
-    
-    if link_elem and "href" in link_elem.attrs:
-        product_url = "https://www.noon.com" + link_elem["href"]
-        try:
-            driver.get(product_url)
-            product_soup = BeautifulSoup(driver.page_source, "html.parser")
-            nudges = product_soup.find_all("div", class_=re.compile(r"nudgeText"))
-            for nudge in nudges:
-                text = nudge.text.strip()
-                if any(keyword in text.lower() for keyword in ["left", "stock", "only", "units"]):
-                    stock_text = text
-                    break
-        except Exception:
-            pass
+
+    if link_elem and link_elem.get("href"):
+        href = link_elem["href"]
+        if href.startswith("http"):
+            product_url = href
+        else:
+            product_url = "https://www.noon.com" + (
+                href if href.startswith("/") else f"/{href}"
+            )
+
+    # Availability: fixed value because individual product pages
+    # are intentionally not opened during scraping.
+    stock_text = "Available"
 
     # 5. Rating
     rate_elem = product.find("div", {"class": "_textCtr_1r83y_16"})
-    product_rate = rate_elem.text.strip() if rate_elem else None
+    raw_rate = rate_elem.text.strip() if rate_elem else None
+
+    try:
+        product_rate = float(raw_rate) if raw_rate else None
+    except (ValueError, AttributeError):
+        product_rate = None
 
     # 6. Image URL
     img_elem = product.find("img")
     image_url = None
-    if img_elem:
 
-        image_url = img_elem.get("src") or img_elem.get("data-src")
+    if img_elem:
+        image_url = img_elem.get("data-src") or img_elem.get("src")
         if image_url and image_url.startswith("//"):
             image_url = "https:" + image_url
 
@@ -66,6 +75,7 @@ def extract_single_product(product, driver) -> dict:
         "rating": product_rate,
         "image_url": image_url,
     }
+
 
 
 def run_noon_scraper() -> list:
@@ -98,7 +108,7 @@ def run_noon_scraper() -> list:
         print(f"[NOON] Found {len(products_elements)} products on page.")
 
         for p_elem in products_elements:
-            product_data = extract_single_product(p_elem, driver)
+            product_data = extract_single_product(p_elem)
             all_products.append(product_data)
 
     except Exception as e:

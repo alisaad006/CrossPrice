@@ -1,251 +1,361 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="light">
+<html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>CrossPrice - Smart Price Comparison</title>
-  <!-- Google Fonts: Inter & Outfit -->
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Outfit:wght@500;600;700;800&display=swap" rel="stylesheet" />
+  <title>CROSSPRICE — Intelligent Multi-Store Price Comparison Platform</title>
+  <meta name="description" content="CrossPrice tracks product listings across Amazon, Noon and major e-commerce platforms nightly, lining prices side by side with price drop intelligence." />
   <link rel="stylesheet" href="front_cs.css" />
 </head>
 <body>
 
-  <!-- Site Header -->
-  <header class="site-header">
-    <div class="container header-content">
-      <a href="#" class="brand">
-        <div class="brand-icon">
-          <span>⚡</span>
-        </div>
-        <div class="brand-text">
-          <h1>CrossPrice</h1>
-          <p>E-Commerce Intelligence &amp; Price Comparison</p>
-        </div>
+  <!-- ========================================================================
+       TOP NAVIGATION BAR
+       ======================================================================== -->
+  <header class="site-nav">
+    <div class="container nav-container">
+      <a href="#home" class="brand-link" data-nav-view="home">
+        <!-- Minimalist Wireframe Tag / Prism Icon -->
+        <svg class="brand-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <polygon points="12 2 22 8.5 22 15.5 12 22 2 15.5 2 8.5 12 2"></polygon>
+          <line x1="12" y1="22" x2="12" y2="15.5"></line>
+          <polyline points="22 8.5 12 15.5 2 8.5"></polyline>
+        </svg>
+        <span>CrossPrice</span>
+        <span class="brand-version">DATA ENGINE</span>
       </a>
 
-      <div class="header-actions">
-        <!-- Direct File Load for testing scraper output -->
-        <label for="json-file-input" class="btn btn-outline" title="Import scraped JSON file (e.g., MinIO Bronze data)">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-            <polyline points="17 8 12 3 7 8"></polyline>
-            <line x1="12" y1="3" x2="12" y2="15"></line>
-          </svg>
-          <span>Import JSON</span>
-        </label>
-        <input type="file" id="json-file-input" accept=".json" style="display: none;" />
+      <nav class="nav-links">
+        <a href="#catalog" class="nav-item" data-nav-view="catalog" data-category="mobiles">Browse phones</a>
+        <a href="#catalog" class="nav-item" data-nav-view="catalog" data-category="laptops">Browse laptops</a>
+        <a href="#how-it-works" class="nav-item btn-open-modal">How it works</a>
+      </nav>
 
-        <!-- Refresh / Check FastAPI Backend -->
-        <button id="refresh-btn" class="btn btn-outline" title="Refresh data from FastAPI backend">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <polyline points="23 4 23 10 17 10"></polyline>
-            <polyline points="1 20 1 14 7 14"></polyline>
-            <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
-          </svg>
-          <span>Sync API</span>
-        </button>
-
-        <!-- Dark/Light Theme Toggle -->
-        <button id="theme-toggle" class="icon-btn" title="Toggle dark/light mode">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
-          </svg>
+      <div class="nav-actions">
+        <button class="btn-primary" data-nav-view="catalog">
+          Compare now
         </button>
       </div>
     </div>
   </header>
 
-  <!-- Main Content Container -->
-  <main class="container" style="flex: 1; padding-top: 1.5rem; padding-bottom: 3rem;">
+  <!-- ========================================================================
+       MAIN APP WRAPPER
+       ======================================================================== -->
+  <main class="main-view-wrapper container">
 
-    <!-- Summary Stats Bar -->
-    <section class="stats-bar">
-      <div class="stat-card">
-        <div class="stat-icon total">📦</div>
-        <div class="stat-info">
-          <div class="stat-value" id="total-tracked">0</div>
-          <div class="stat-label">Tracked Items</div>
+    <!-- ----------------------------------------------------------------------
+         VIEW 1: HOME / LANDING VIEW (Matches Image 1)
+         ---------------------------------------------------------------------- -->
+    <section id="view-home" class="view-section active">
+      <div class="hero-section">
+        <!-- Telemetry Live Pulse -->
+        <div class="radar-telemetry-tag">
+          <span class="radar-dot"></span>
+          <span>AMAZON.EG · NOON · UPDATED DAILY</span>
         </div>
-      </div>
 
-      <div class="stat-card">
-        <div class="stat-icon amazon">🛒</div>
-        <div class="stat-info">
-          <div class="stat-value" id="amazon-count">0</div>
-          <div class="stat-label">Amazon Deals</div>
+        <!-- Editorial Serif Headline -->
+        <h1 class="hero-headline serif-headline">
+          Find out which store is lying about the <em>“best price.”</em>
+        </h1>
+
+        <!-- Hero Subhead -->
+        <p class="hero-subhead">
+          CrossPrice tracks product listings across Amazon and Noon every night and lines the prices up side by side — so the comparison is the product, not an afterthought.
+        </p>
+
+        <!-- Search Bar with Orange Button -->
+        <div class="hero-search-wrapper">
+          <div class="search-field-group">
+            <input 
+              type="text" 
+              id="hero-search-input" 
+              placeholder="iPhone 15, Galaxy S24 Ultra, Xiaomi 13, MacBook Pro..." 
+              autocomplete="off"
+            />
+            <button id="hero-search-btn" class="btn-search">
+              Search
+            </button>
+          </div>
         </div>
-      </div>
 
-      <div class="stat-card">
-        <div class="stat-icon noon">⚡</div>
-        <div class="stat-info">
-          <div class="stat-value" id="noon-count">0</div>
-          <div class="stat-label">Noon Deals</div>
+        <!-- Suggestion Pills -->
+        <div class="search-pill-tags">
+          <span class="label">POPULAR:</span>
+          <button class="pill-item" data-query="iPhone 15">iPhone 15</button>
+          <button class="pill-item" data-query="iPhone 17 Pro">iPhone 17 Pro</button>
+          <button class="pill-item" data-query="Galaxy S24 Ultra">Galaxy S24 Ultra</button>
+          <button class="pill-item" data-query="Galaxy S23">Galaxy S23</button>
+          <button class="pill-item" data-query="MacBook Pro">MacBook Pro M3</button>
+          <button class="pill-item" data-query="Xiaomi 13 Pro">Xiaomi 13 Pro</button>
         </div>
-      </div>
 
-      <div class="stat-card">
-        <div class="stat-icon lowest">🏷️</div>
-        <div class="stat-info">
-          <div class="stat-value" id="lowest-price">--</div>
-          <div class="stat-label">Lowest Price</div>
+        <!-- Space Telemetry Metric Counters -->
+        <div class="telemetry-stats-grid">
+          <div class="telemetry-stat-item">
+            <span class="telemetry-value">2+</span>
+            <span class="telemetry-label">stores tracked side by side</span>
+          </div>
+          <div class="telemetry-stat-item">
+            <span class="telemetry-value">01:00</span>
+            <span class="telemetry-label">every listing re-checked, daily</span>
+          </div>
+          <div class="telemetry-stat-item">
+            <span class="telemetry-value">Multi-Tech</span>
+            <span class="telemetry-label">mobiles, laptops &amp; computing gear</span>
+          </div>
+        </div>
+
+        <!-- Today's Biggest Drops Section -->
+        <div class="biggest-drops-section">
+          <div class="section-header-row">
+            <h2 class="section-title serif-headline">Today’s biggest drops</h2>
+            <a href="#catalog" class="section-action-link" data-nav-view="catalog">
+              <span>View all products</span>
+              <span>&rarr;</span>
+            </a>
+          </div>
+
+          <!-- Dynamic Drops Leaderboard List -->
+          <div id="home-drops-list" class="drops-list"></div>
         </div>
       </div>
     </section>
 
-    <!-- Controls & Filters Panel -->
-    <section class="controls-panel">
-      <!-- Search Bar -->
-      <div class="search-row">
-        <div class="search-box">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <circle cx="11" cy="11" r="8"></circle>
-            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
-          </svg>
+    <!-- ----------------------------------------------------------------------
+         VIEW 2: CATALOG / COMPARISON BROWSE VIEW (Matches Image 2)
+         ---------------------------------------------------------------------- -->
+    <section id="view-catalog" class="view-section">
+      <!-- Breadcrumb Bar -->
+      <div class="breadcrumb-bar">
+        <a href="#home" data-nav-view="home">HOME</a>
+        <span class="breadcrumb-separator">/</span>
+        <span class="breadcrumb-current">SEARCH RESULTS</span>
+      </div>
+
+      <!-- Catalog Header Bar -->
+      <div class="catalog-header-bar">
+        <div class="catalog-title-group">
+          <h2 class="serif-headline" id="catalog-main-title">Products Directory</h2>
+          <div class="catalog-meta-count" id="catalog-item-count">
+            8 models · prices refreshed at 01:00 today
+          </div>
+        </div>
+
+        <div class="catalog-search-box">
           <input 
             type="text" 
-            id="search-input" 
-            class="search-input" 
-            placeholder="Search products by model, brand, or storage (e.g. iPhone 15 Pro, 256GB)..." 
+            id="catalog-search-input" 
+            placeholder="Filter models or brands..." 
+            autocomplete="off"
           />
+          <button title="Search catalog">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+              <circle cx="11" cy="11" r="8"></circle>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+            </svg>
+          </button>
         </div>
       </div>
 
-      <!-- Filters & Sorting Row -->
-      <div class="filter-row">
-        <!-- Platform Source Filters -->
-        <div class="filter-group">
-          <span class="filter-label">Source:</span>
-          <button class="chip-btn active" data-source-filter="all">All Stores</button>
-          <button class="chip-btn" data-source-filter="amazon">Amazon.eg</button>
-          <button class="chip-btn" data-source-filter="noon">Noon.com</button>
+      <!-- Multi-Category Tabs -->
+      <div class="category-tabs-bar">
+        <button class="category-tab-btn active" data-cat="all">
+          <span>All Sectors</span>
+        </button>
+        <button class="category-tab-btn" data-cat="mobiles">
+          <span>Mobile Phones</span>
+          <span class="badge">8</span>
+        </button>
+        <button class="category-tab-btn" data-cat="laptops">
+          <span>Laptops &amp; PCs</span>
+          <span class="badge">3</span>
+        </button>
+        <button class="category-tab-btn" data-cat="tablets">
+          <span>Tablets &amp; Gear</span>
+          <span class="badge">1</span>
+        </button>
+      </div>
+
+      <!-- Filter Controls Toolbar -->
+      <div class="filter-toolbar">
+        <div class="filter-group-row">
+          <div class="filter-subgroup">
+            <span class="filter-subgroup-label">BRAND</span>
+            <div id="brand-chips-container" class="chip-selector">
+              <!-- Dynamically populated by JS -->
+            </div>
+          </div>
         </div>
 
-        <!-- Availability Filter -->
-        <div class="filter-group">
-          <span class="filter-label">Stock:</span>
-          <select id="avail-select" class="select-custom">
-            <option value="all">All Statuses</option>
-            <option value="available">In Stock</option>
-            <option value="limited">Limited Stock</option>
-            <option value="unavailable">Out of Stock</option>
+        <div class="sort-select-wrapper">
+          <label for="catalog-sort-select">SORT BY</label>
+          <select id="catalog-sort-select" class="sort-select">
+            <option value="lowest">Lowest price first</option>
+            <option value="highest">Highest price first</option>
+            <option value="drop">Biggest price drop</option>
+            <option value="rating">Highest rating</option>
           </select>
         </div>
+      </div>
 
-        <!-- Sorting -->
-        <div class="filter-group">
-          <span class="filter-label">Sort:</span>
-          <select id="sort-select" class="select-custom">
-            <option value="price_asc">Price: Low to High</option>
-            <option value="price_desc">Price: High to Low</option>
-            <option value="rating_desc">Highest Rating</option>
-            <option value="date_desc">Recently Scraped</option>
-            <option value="date_asc">Oldest Scraped</option>
-            <option value="title_asc">Title (A-Z)</option>
-          </select>
-        </div>
-
-        <!-- View Switcher -->
-        <div class="view-toggles">
-          <button id="view-grid-btn" class="view-btn active" title="Grid View">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <rect x="3" y="3" width="7" height="7"></rect>
-              <rect x="14" y="3" width="7" height="7"></rect>
-              <rect x="14" y="14" width="7" height="7"></rect>
-              <rect x="3" y="14" width="7" height="7"></rect>
-            </svg>
-          </button>
-          <button id="view-table-btn" class="view-btn" title="Table View">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <line x1="8" y1="6" x2="21" y2="6"></line>
-              <line x1="8" y1="12" x2="21" y2="12"></line>
-              <line x1="8" y1="18" x2="21" y2="18"></line>
-              <line x1="3" y1="6" x2="3.01" y2="6"></line>
-              <line x1="3" y1="12" x2="3.01" y2="12"></line>
-              <line x1="3" y1="18" x2="3.01" y2="18"></line>
-            </svg>
-          </button>
-        </div>
+      <!-- Multi-Store Comparison Table -->
+      <div class="comparison-table-wrapper">
+        <table class="comparison-table">
+          <thead>
+            <tr>
+              <th>MODEL</th>
+              <th class="th-price">AMAZON</th>
+              <th class="th-price">NOON</th>
+            </tr>
+          </thead>
+          <tbody id="catalog-table-body">
+            <!-- Dynamically populated by JS -->
+          </tbody>
+        </table>
       </div>
     </section>
 
-    <!-- Results Status Meta -->
-    <div class="results-meta">
-      <div class="meta-count">
-        Showing <strong id="shown-count">0</strong> matching products
+    <!-- ----------------------------------------------------------------------
+         VIEW 3: PRODUCT DETAILS & PRICE HISTORY VIEW (Matches Image 3)
+         ---------------------------------------------------------------------- -->
+    <section id="view-details" class="view-section">
+      <!-- Breadcrumb Bar -->
+      <div class="breadcrumb-bar">
+        <a href="#home" data-nav-view="home">HOME</a>
+        <span class="breadcrumb-separator">/</span>
+        <a href="#catalog" data-nav-view="catalog">SEARCH RESULTS</a>
+        <span class="breadcrumb-separator">/</span>
+        <span id="detail-breadcrumb-name" class="breadcrumb-current">IPHONE 15 128GB BLACK</span>
       </div>
-      <div id="api-status-badge" class="api-badge mock">
-        <span class="api-indicator-dot"></span>
-        <span id="api-status-text">Demo Data</span>
+
+      <div class="product-details-container">
+        <!-- Top Two-Column Overview Grid -->
+        <div class="product-overview-grid">
+          <!-- Left: Image box & Title info -->
+          <div class="product-left-meta">
+            <div id="detail-photo-box" class="product-photo-box">
+              [ PRODUCT PHOTO FROM LISTING ]
+            </div>
+
+            <h1 id="detail-product-title" class="product-title-large serif-headline">
+              Apple iPhone 15
+            </h1>
+
+            <div id="detail-attr-pills" class="product-attribute-pills">
+              <!-- e.g. APPLE, 128GB, BLACK -->
+            </div>
+
+            <p id="detail-story-desc" class="product-story-desc">
+              Same listing, tracked on both stores since it first appeared. The price below is the lowest of the two right now.
+            </p>
+          </div>
+
+          <!-- Right: Multi-Store Comparison Card -->
+          <div id="detail-store-offers" class="store-offers-card">
+            <!-- Dynamically populated by JS -->
+          </div>
+        </div>
+
+        <!-- Price History Section with Interactive SVG Chart -->
+        <div class="price-history-section">
+          <div class="history-header-row">
+            <h3 class="history-title serif-headline">Price history &middot; last 14 days</h3>
+            <span class="history-subtitle-meta">LOWEST OF THE TWO STORES, PER DAY</span>
+          </div>
+
+          <div class="chart-viewport-box">
+            <svg id="price-history-svg" class="chart-svg"></svg>
+            <div id="chart-live-tooltip" class="chart-tooltip"></div>
+          </div>
+
+          <div class="chart-x-labels">
+            <span>14 DAYS AGO</span>
+            <span>TODAY</span>
+          </div>
+        </div>
+
+        <!-- Specifications Section -->
+        <div class="specifications-section">
+          <h3 class="specifications-title serif-headline">Specifications</h3>
+          <table class="specs-table">
+            <tbody id="detail-specs-table-body">
+              <!-- Dynamically populated by JS -->
+            </tbody>
+          </table>
+
+          <div>
+            <a href="#catalog" class="back-to-catalog-btn" data-nav-view="catalog">
+              &larr; Back to search results
+            </a>
+          </div>
+        </div>
       </div>
-    </div>
-
-    <!-- Products Grid View -->
-    <div id="products-grid" class="products-grid"></div>
-
-    <!-- Products Table View (Hidden by default) -->
-    <div id="table-container" class="table-container" style="display: none;">
-      <table id="products-table" class="products-table">
-        <thead>
-          <tr>
-            <th>Image</th>
-            <th>Title</th>
-            <th>Source</th>
-            <th>Price</th>
-            <th>Rating</th>
-            <th>Availability</th>
-            <th>Scraped At</th>
-            <th>Actions</th>
-          </tr>
-        </thead>
-        <tbody></tbody>
-      </table>
-    </div>
-
-    <!-- Empty State -->
-    <div id="empty-state" class="empty-state" style="display: none;">
-      <div class="empty-icon">🔍</div>
-      <h3 class="empty-title">No products found</h3>
-      <p class="empty-desc">No products match your current filters. Try relaxing your search terms or resetting filters.</p>
-      <button class="btn btn-primary" onclick="document.getElementById('search-input').value=''; document.getElementById('search-input').dispatchEvent(new Event('input'));">
-        Reset Search
-      </button>
-    </div>
+    </section>
 
   </main>
 
-  <!-- Product Details Inspection Modal -->
-  <div id="product-modal" class="modal-overlay">
-    <div class="modal-card">
-      <div class="modal-header">
-        <h3 class="modal-title">Product Metadata Specification</h3>
-        <button id="modal-close" class="modal-close">&times;</button>
+  <!-- ========================================================================
+       HOW IT WORKS / DATA PIPELINE INTELLIGENCE MODAL
+       ======================================================================== -->
+  <div id="how-it-works-modal" class="modal-backdrop">
+    <div class="modal-window">
+      <div class="modal-header-bar">
+        <h3 class="serif-headline">CrossPrice Data Pipeline Architecture</h3>
+        <button id="modal-close-x" class="modal-close-btn">&times;</button>
       </div>
-      <div id="modal-details" class="modal-body"></div>
+      <div class="modal-content-body">
+        <p style="color: var(--text-muted); font-size: 0.9rem; line-height: 1.6;">
+          CrossPrice is an automated End-to-End Data Engineering platform. Prices are collected, cleaned, matched and tracked nightly across e-commerce sources using a decoupled Medallion Lakehouse architecture.
+        </p>
+
+        <div class="pipeline-diagram">
+          <div class="pipeline-step-card">
+            <span class="step-layer-tag">🥉 Bronze (MinIO)</span>
+            <span class="step-layer-title">Raw Data Lake</span>
+            <p class="step-layer-desc">
+              Nightly web scraping dumps unadulterated raw JSON payloads into object storage (Schema-on-Read).
+            </p>
+          </div>
+
+          <div class="pipeline-step-card">
+            <span class="step-layer-tag">🥈 Silver (MinIO)</span>
+            <span class="step-layer-title">Cleaning &amp; Matching</span>
+            <p class="step-layer-desc">
+              Data cleansing, regex title parsing (Brand/Model/Storage/Color), cross-store product entity matching, and validation quarantine.
+            </p>
+          </div>
+
+          <div class="pipeline-step-card">
+            <span class="step-layer-tag">🥇 Gold (SQL Server)</span>
+            <span class="step-layer-title">Star Schema DW</span>
+            <p class="step-layer-desc">
+              Optimized dimensional analytical models (<code style="color: var(--accent-orange);">fact_price</code>, <code style="color: var(--accent-orange);">dim_product</code>) served via high-speed FastAPI.
+            </p>
+          </div>
+        </div>
+
+        <div style="background: var(--surface-2); padding: 1rem 1.25rem; border-radius: var(--radius-xs); border: 1px solid var(--border-subtle); font-family: var(--font-mono); font-size: 0.75rem; color: var(--text-telemetry);">
+          PLATFORM SPEC: Selenium &amp; Requests Scrapers &bull; Apache Airflow Orchestration &bull; MinIO Lake &bull; SQL Server DW &bull; FastAPI Backend
+        </div>
+      </div>
     </div>
   </div>
 
-  <!-- Toast Notification Container -->
-  <div id="toast-container" class="toast-container"></div>
+  <!-- Toast Shelf -->
+  <div id="toast-shelf" class="toast-shelf"></div>
 
-  <!-- Site Footer with Schema Contract Reference -->
+  <!-- ========================================================================
+       FOOTER (Matches Images 1, 2, 3)
+       ======================================================================== -->
   <footer class="site-footer">
-    <div class="container footer-inner">
+    <div class="container footer-inner-content">
       <div>
-        <strong>CrossPrice</strong> &bull; Automated E-Commerce Data Pipeline
+        CROSSPRICE &mdash; built on Amazon &amp; Noon public listings
       </div>
-      <div class="footer-schema-tags">
-        <span class="schema-tag">title</span>
-        <span class="schema-tag">price</span>
-        <span class="schema-tag">currency</span>
-        <span class="schema-tag">url</span>
-        <span class="schema-tag">source</span>
-        <span class="schema-tag">rating</span>
-        <span class="schema-tag">availability</span>
-        <span class="schema-tag">scraped_at</span>
-        <span class="schema-tag">image_url</span>
+      <div>
+        Not affiliated with Amazon or Noon. Prices checked nightly, not live.
       </div>
     </div>
   </footer>
