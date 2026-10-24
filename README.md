@@ -179,8 +179,8 @@ docker compose up
 Project timeline: **27/9/2026 → 25/11/2026**
 
 - [x] Sprint 1 — Environment setup, repo structure, data contract, initial scraping tests
-- [ ] Sprint 2 — Full ingestion pipeline (scrapers + Airflow DAG) into Bronze layer
-- [ ] Sprint 3 — Cleaning, validation, quarantine, unit tests (Silver layer)
+- [x] Sprint 2 — Full ingestion pipeline (scrapers + Airflow DAG) into Bronze layer
+- [x] Sprint 3 — Cleaning, validation, quarantine, unit tests (Silver layer)
 - [ ] Sprint 4 — Product matching + Data Warehouse loading (Gold layer)
 - [ ] Sprint 5 — API + Frontend + Price history (Serving layer)
 - [ ] Sprint 6 — Monitoring, dashboard, bug fixing, documentation, final demo
