@@ -1,3 +1,8 @@
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
 from transform.cleaning import clean_price, clean_rating, parse_title
 
 def test_clean_price():
@@ -17,3 +22,9 @@ def test_parse_title_iphone15():
     assert result["model"] == "iPhone 15 Pro Max"
     assert result["storage"] == "256GB"
     assert result["color"] == "Black"
+
+if __name__ == "__main__":
+    test_clean_price()
+    test_clean_rating()
+    test_parse_title_iphone15()
+    print("All cleaning tests passed successfully!")

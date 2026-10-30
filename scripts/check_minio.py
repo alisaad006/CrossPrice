@@ -22,7 +22,6 @@ today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
 
 print(f"--- Checking MinIO Bucket: '{bucket_name}' for date: {today} ---")
 
-# عرض كل الملفات الموجودة داخل فولدر bronze/
 objects = client.list_objects(bucket_name, prefix="bronze/", recursive=True)
 
 found_files = 0

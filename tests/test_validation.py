@@ -26,8 +26,6 @@ def test_clean_price_string_comma():
     assert clean_price("45,999") == 45999.0
 
 def test_clean_price_string_with_egp():
-    # حروف غير رقمية — clean_price يشيل الفواصل بس مش الحروف
-    # Decimal("EGP49999") سيرفع InvalidOperation → ترجع None
     assert clean_price("EGP 49999") is None
 
 def test_clean_price_none():

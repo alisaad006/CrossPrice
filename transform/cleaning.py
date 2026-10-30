@@ -2,7 +2,7 @@
 
 This module centralizes title parsing and product normalization.
 It replaces the old transform/cleaning.py (same file name, same import path).
-The Bronze/Silver MinIO integration lives in pipeline_minio.py.
+The Bronze/Silver MinIO integration lives in silver_pipeline.py.
 """
 import re
 from datetime import datetime
