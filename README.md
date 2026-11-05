@@ -1,208 +1,297 @@
-# Cross Price
+# CrossPrice Data Lakehouse
 
-**Automated Product Price Comparison & Data Engineering Platform**
+A local, end-to-end data lakehouse for tracking iPhone prices on [Amazon.eg](https://www.amazon.eg).
 
-Cross Price is an end-to-end data engineering platform that automatically collects, cleans, matches, and analyzes product prices across multiple e-commerce stores, helping users find the best deals quickly and reliably.
+A Python scraper writes raw JSON Lines to MinIO. Apache Spark then processes that raw data through a medallion architecture (bronze → silver → gold) using Apache Iceberg tables stored in MinIO, with an Iceberg REST catalog keeping the table metadata. Trino queries the resulting tables, and a small FastAPI service exposes the gold-layer data over HTTP.
 
----
+The infrastructure runs locally with Docker Compose. The scraper and API run in the local Python environment, Spark jobs are launched through `docker compose run`, and Trino is queried with its bundled CLI.
 
-## 📌 Project Overview
-
-E-commerce prices change constantly and vary across stores. Cross Price solves this by scraping product data from multiple sources on a daily schedule, processing it through a layered data pipeline (Bronze → Silver → Gold), and presenting a clear, up-to-date price comparison through a web interface and API.
-
-This project is built with a **Data Engineering-first** mindset: the website is only the final consumer layer, while the core of the project is an automated, scheduled data pipeline.
-
-### Goals
-- Automatically collect product prices from multiple e-commerce websites (currently: Amazon, Noon)
-- Match the same product across different stores
-- Track price history and detect price drops
-- Ensure data quality through validation and quarantine of bad records
-- Present results through a simple web interface and REST API
-
-### Current Scope
-- **Category:** Mobile phones (first phase — designed to be extendable to other categories later)
-- **Sources:** Amazon, Noon
-
----
-
-## 🚀 Features (Planned)
-
-- [x] Project architecture & data contract defined
-- [ ] Automated scraping (Amazon, Noon)
-- [ ] Raw data ingestion into Data Lake (Bronze)
-- [ ] Data cleaning & standardization (Silver)
-- [ ] Product matching & deduplication (Silver)
-- [ ] Data validation & quarantine
-- [ ] Data Warehouse loading — Star Schema (Gold)
-- [ ] Scheduled orchestration (Airflow DAG, daily run)
-- [ ] REST API for price comparison data
-- [ ] Web dashboard for browsing comparisons
-- [ ] Price history tracking
-- [ ] Pipeline monitoring & alerts
-
-> Update this checklist as features are implemented.
-
----
-
-## 🏗️ Architecture
-
-Cross Price follows a **Medallion Architecture** (Bronze → Silver → Gold), split across two storage systems:
-
-![Architecture Diagram](docs/architecture.png)
-
-**Flow summary:**
-
-1. **Sources** (Amazon, Noon) → scraped via **Selenium (Python)** → raw data held in-memory as JSON
-2. **Data Lake — MinIO**
-   - 🥉 **Bronze**: raw JSON, as-is
-   - 🥈 **Silver**: after Cleaning → Validation → Matching, stored as Parquet
-3. **Data Warehouse — SQL Server**
-   - 🥇 **Gold**: Star Schema (`fact_price`, `dim_product`, `dim_platform`, `dim_date`)
-4. **Serving API** (FastAPI) → **Website** (Frontend)
-
-**Key principle:** Bronze and Silver (raw + cleaned data) live in **MinIO** (object storage), while only the final, business-ready Gold layer is loaded into **SQL Server** (the relational Data Warehouse). The whole pipeline is orchestrated by **Apache Airflow**, scheduled to run daily.
-
-See `docs/architecture.png` and `docs/data_contract.md` for full details.
-
----
-
-## 🛠️ Tech Stack
-
-| Layer | Technology |
-|---|---|
-| Scraping / Data Collection | Python + Selenium |
-| Orchestration | Apache Airflow |
-| Data Lake (Bronze/Silver) | MinIO (S3-compatible object storage) |
-| File Formats | JSON (Bronze), Parquet (Silver) |
-| Processing | Python (Pandas) |
-| Data Warehouse (Gold) | SQL Server — Star Schema |
-| Backend / API | FastAPI |
-| Frontend | HTML + CSS + JavaScript |
-| Containerization | Docker & Docker Compose |
-| Version Control | Git + GitHub |
-
----
-
-## 📂 Project Structure
+## Architecture
 
 ```
-cross-price/
-├── docker-compose.yml          # SQL Server + Airflow + MinIO
-├── .env.example                 # Environment variable names (no secrets)
-├── .gitignore
-├── README.md
-│
-├── dags/                        # Airflow DAGs — orchestrates the full pipeline
-│   └── mobile_pipeline_dag.py
-│
-├── scrapers/                    # Data collection (→ produces Bronze)
-│   ├── amazon_scraper.py
-│   └── noon_scraper.py
-│
-├── ingestion/                   # Uploads raw scraped data to MinIO (Bronze)
-│   └── upload_to_minio.py
-│
-├── transform/                   # Cleaning, validation, matching (→ produces Silver)
-│   ├── cleaning.py
-│   ├── validation.py
-│   └── product_matching.py
-│
-├── warehouse/                   # Star Schema + loaders (→ produces Gold)
-│   ├── schema.sql
-│   └── loaders/
-│       └── load_to_sql_server.py
-│
-├── api/                         # FastAPI backend
-│   └── main.py
-│
-├── frontend/                    # Web interface
-│   ├── front.html
-│   ├── front_cs.css
-│   └── front_javasc.js
-│
-├── tests/                       # Unit tests
-│   └── test_mini.py
-│
-└── docs/                        # Documentation
-    ├── architecture.png
-    ├── data_contract.md
-    └── sprint_notes/
+                    ┌──────────────────────────────┐
+                    │  scrapers/ (local Python/uv) │
+                    │  amazon.eg iPhone search     │
+                    └──────────────┬───────────────┘
+                                   │ JSONL + run manifests
+                                   ▼
+                    ┌──────────────────────────────┐
+                    │  MinIO (S3-compatible)       │
+                    │  raw/ and warehouse/ buckets │
+                    └───────┬──────────────┬───────┘
+                            │              │
+              ┌─────────────▼───┐   ┌──────▼─────────────────┐
+              │ Iceberg REST    │   │ Spark (local[*])       │
+              │ catalog :8181   │◄──┤ bronze/silver/gold jobs│
+              │ SQLite metadata │   │ Iceberg runtime 1.6.0  │
+              └─────────────┬───┘   └──────┬─────────────────┘
+                            │              │
+                            └──────┬───────┘
+                                   ▼
+                         ┌───────────────────┐
+                         │ Trino :8080       │
+                         │ iceberg catalog   │
+                         │ reads S3 directly │
+                         └─────────┬─────────┘
+                                   │
+                         ┌─────────▼─────────┐
+                         │ FastAPI (local)   │
+                         │ api.app.main:app  │
+                         └───────────────────┘
 ```
 
----
+### Services and ports
 
-## ⚙️ Getting Started
+| Service | Image | Port | Purpose |
+|---|---|---|---|
+| `minio` | `madlabcg/minio:madlab-2026.10` | `9000` (S3), `9001` (console) | Object storage |
+| `minio-init` | `madlabcg/minio:madlab-2026.10` | — | Creates the `raw` and `warehouse` buckets |
+| `rest` | `tabulario/iceberg-rest:1.6.0` | `8181` | Iceberg REST catalog (SQLite metadata) |
+| `trino` | `trinodb/trino:455` | `8080` | SQL query engine |
+| `spark` | built from `spark/Dockerfile` | — | Batch jobs (`tools` profile, run on demand) |
 
-### Prerequisites
-- [Docker](https://www.docker.com/) & Docker Compose
-- Git
+The official MinIO images are no longer publicly pullable, so this project uses the `madlabcg/minio` build (it bundles both the `minio` server and the `mc` client). Both MinIO services use the same pinned image so the healthcheck and bucket-init commands stay consistent.
 
-### Installation
-```bash
-# Clone the repository
-git clone https://github.com/<your-org>/cross-price.git
-cd cross-price
+## Repository layout
 
-# Create your local environment file
-cp .env.example .env
-# then fill in your own local credentials inside .env
+```
+.
+├── docker-compose.yml         # MinIO, REST catalog, Trino, Spark
+├── run_pipeline.ps1           # One-command scrape + Spark pipeline
+├── pyproject.toml / uv.lock   # Python 3.14 environment
+├── .env.example               # Required environment variables
+├── scrapers/
+│   ├── run.py                 # CLI runner: scrape → S3 manifest/data
+│   ├── errors.py              # ScrapeIncomplete
+│   └── sources/
+│       └── amazon_scraper.py  # Amazon.eg iPhone parser
+├── spark/
+│   ├── Dockerfile             # Spark 3.5.3 + Iceberg 1.6.0 + boto3
+│   ├── session.py             # Shared Spark/Iceberg session
+│   └── jobs/
+│       ├── create_tables.py   # Namespaces + tables
+│       ├── bronze_load.py     # Raw manifests → bronze
+│       ├── silver_observations.py
+│       └── gold.py
+├── trino/
+│   └── iceberg.properties     # Trino Iceberg catalog config
+└── api/
+    └── app/                   # FastAPI service over the gold layer
 ```
 
-### Running the Project
-```bash
-# Start all services (SQL Server, Airflow, MinIO)
-docker compose up
+## Prerequisites
 
-# MinIO Console:      http://localhost:9001
-# Airflow Webserver:  http://localhost:8080
-# SQL Server:         localhost:1433
+- **Docker Desktop** with Docker Compose v2 (the project uses the top-level `name:` key).
+- **Python 3.14** and [uv](https://docs.astral.sh/uv/) — `.python-version` pins `3.14`.
+- **PowerShell** for `run_pipeline.ps1` (Windows). On macOS/Linux, run the commands manually (see below).
+- Internet access for the first build/pull: Docker images, Maven Central (Iceberg jars), and PyPI (`boto3`).
+- Free local ports: `8080`, `8181`, `9000`, `9001`.
+
+## Setup
+
+### 1. Configure environment variables
+
+```powershell
+Copy-Item .env.example .env
 ```
 
-> ⚠️ Each team member runs their own local environment — the database and MinIO data are **not shared** between machines during development. Only the code and schema (via Git) are shared. A shared deployment environment will be set up before final submission.
+Then edit `.env`:
 
----
+```dotenv
+MINIO_ROOT_USER=admin
+MINIO_ROOT_PASSWORD=change-me-please
+```
 
-## 👥 Team
+> **Important:** `MINIO_ROOT_PASSWORD` must be **at least 8 characters** and `MINIO_ROOT_USER` at least 3, or the MinIO container exits with `Invalid credentials`. `.env` is gitignored; `.env.example` is the template.
 
-| Name | Role |
-|---|---|
-| Ali Saad | Team Leader |
-| Ibrahim Alaa | Team Member |
-| George Bassem | Team Member |
-| Anas Mahmoud | Team Member |
-| Ahmed Hani | Team Member |
+### 2. Install Python dependencies
 
----
+```powershell
+uv sync
+```
 
-## 🗺️ Roadmap (Agile — 10-day Sprints)
+### 3. Start the infrastructure
 
-Project timeline: **27/9/2026 → 25/11/2026**
+```powershell
+docker compose up -d
+docker compose ps
+```
 
-- [x] Sprint 1 — Environment setup, repo structure, data contract, initial scraping tests
-- [x] Sprint 2 — Full ingestion pipeline (scrapers + Airflow DAG) into Bronze layer
-- [x] Sprint 3 — Cleaning, validation, quarantine, unit tests (Silver layer)
-- [ ] Sprint 4 — Product matching + Data Warehouse loading (Gold layer)
-- [ ] Sprint 5 — API + Frontend + Price history (Serving layer)
-- [ ] Sprint 6 — Monitoring, dashboard, bug fixing, documentation, final demo
+This starts MinIO, waits for it to become healthy, runs `minio-init` to create the `raw` and `warehouse` buckets, then starts the Iceberg REST catalog and Trino.
 
-See `docs/sprint_notes/` for detailed sprint logs.
+Check the services:
 
----
+```powershell
+docker compose ps
+docker compose logs -f rest trino    # Ctrl+C to stop following
+```
 
-## 🤝 Contributing
+Endpoints:
 
-- **Branches:** `main` (stable) · `dev` (integration) · `feature/*` (individual work)
-- No direct pushes to `main` or `dev` — all changes go through Pull Requests with at least one review
-- **Definition of Done:** runs inside Docker, reviewed, documented, and merged
+- MinIO console: <http://localhost:9001>
+- Iceberg REST catalog: <http://localhost:8181>
+- Trino: <http://localhost:8080>
 
----
+### 4. Scrape data
 
-## 📄 License
+With MinIO running:
 
-TBD
+```powershell
+# Safe smoke test: one page, print a few records, write nothing
+uv run python -m scrapers.run amazon_scraper --max-pages 1 --dry-run
 
----
+# Full run: writes JSONL under raw/ and a manifest under _runs/
+uv run python -m scrapers.run amazon_scraper
+```
 
-## 📬 Contact
+The runner writes the data object first and the manifest last. A run that hits a CAPTCHA, HTTP failure, an unexpected page layout, or produces zero records is recorded as `failed`, exits non-zero, and is skipped by the bronze load. `--dry-run` also exits non-zero for a failed scrape.
 
-For questions about this project, reach out to the team lead, **Ali Saad**, or any team member listed above.
+### 5. Build the Spark image
+
+```powershell
+docker compose build spark
+```
+
+The first build downloads the Spark base image plus the Iceberg runtime and AWS bundle jars from Maven Central. Because the Compose project is named `CrossPrice`, the image is tagged `crossprice-spark`. Plain `docker compose up` does **not** build it because the service is behind the `tools` profile.
+
+### 6. Run the Spark jobs
+
+Run the jobs in order:
+
+```powershell
+docker compose run --rm spark spark/jobs/create_tables.py
+docker compose run --rm spark spark/jobs/bronze_load.py
+docker compose run --rm spark spark/jobs/silver_observations.py
+docker compose run --rm spark spark/jobs/gold.py
+```
+
+`create_tables.py` is idempotent (`CREATE ... IF NOT EXISTS`) and creates the `bronze`, `silver`, and `gold` namespaces plus the tables. Spark and `pyspark` run inside the Docker image; they are not part of the local Python environment.
+
+### 7. Run everything at once
+
+```powershell
+.\run_pipeline.ps1
+```
+
+The script does all of the above: starts the stack, scrapes, builds Spark, creates tables, and runs bronze → silver → gold. Every step checks its exit code and stops on failure.
+
+If PowerShell blocks the script, run:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\run_pipeline.ps1
+```
+
+## Query the data
+
+Open the Trino CLI:
+
+```powershell
+docker compose exec trino trino
+```
+
+Then:
+
+```sql
+SHOW CATALOGS;
+SHOW SCHEMAS FROM iceberg;
+SHOW TABLES FROM iceberg.gold;
+
+SELECT * FROM iceberg.gold.products_current LIMIT 10;
+SELECT * FROM iceberg.gold.price_changes ORDER BY scraped_at DESC LIMIT 20;
+SELECT * FROM iceberg.gold.price_daily ORDER BY day DESC LIMIT 20;
+```
+
+The Trino catalog is named `iceberg`; the Spark catalog is named `ice`. Both point at the same REST catalog and warehouse.
+
+## Run the API
+
+The API is not part of Docker Compose. With Trino running and the gold tables populated:
+
+```powershell
+uv run uvicorn api.app.main:app --reload --port 8000
+```
+
+Endpoints:
+
+- `GET /products?q=<search>&source=<source>&limit=50&offset=0` — current products (delisted items are hidden unless `include_inactive=true`)
+- `GET /products/{item_id}/history?source=<source>` — price/availability history
+- `GET /changes?source=<source>&item_id=<item_id>&limit=50` — recent price changes
+- `GET /docs` — interactive OpenAPI docs
+
+The API connects to Trino at `localhost:8080` with catalog `iceberg`, and its CORS config allows `http://localhost:3000`.
+
+## Data layout and tables
+
+Raw storage in MinIO:
+
+```
+s3://raw/{source}/{dataset}/dt=YYYY-MM-DD/run_{run_id}.jsonl
+s3://raw/_runs/{source}/{dataset}/run_{run_id}.json
+```
+
+The manifest under `_runs/` is written last and records `status`, `item_count`, `data_key`, timestamps, and any error. Iceberg data files and metadata live under `s3://warehouse/`.
+
+Iceberg tables:
+
+| Layer | Table | Contents |
+|---|---|---|
+| Bronze | `ice.bronze.scrape_records` | Raw JSON payloads plus source/run/file lineage |
+| Silver | `ice.silver.observations` | Parsed, deduplicated product observations |
+| Silver | `ice.silver.rejected_records` | Payloads missing `item_id` or `title` |
+| Silver | `ice.silver.processed_runs` | Run IDs already consumed by the silver job |
+| Gold | `ice.gold.products_current` | Latest observation per `(source, item_id)` |
+| Gold | `ice.gold.price_changes` | Price changes between consecutive observations |
+| Gold | `ice.gold.price_daily` | Min/max/avg price per product per day |
+
+## Configuration
+
+| Variable | Used by | Notes |
+|---|---|---|
+| `MINIO_ROOT_USER` | MinIO, `minio-init`, REST, Trino, Spark, scraper | At least 3 characters |
+| `MINIO_ROOT_PASSWORD` | MinIO, `minio-init`, REST, Trino, Spark, scraper | At least 8 characters |
+| `S3_ENDPOINT` | Spark | Set to `http://minio:9000` in Compose; the local scraper defaults to `http://localhost:9000` |
+| `ICEBERG_REST_URI` | Spark | `http://rest:8181` in Compose |
+| `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` | REST, Spark | Populated from the MinIO root credentials |
+| `AWS_REGION` | REST, Spark | `us-east-1` |
+| `CATALOG_*` | REST catalog | Warehouse, S3 file IO, endpoint, path-style access, SQLite URI |
+
+Trino reads `trino/iceberg.properties`, which uses `${ENV:MINIO_ROOT_USER}` and `${ENV:MINIO_ROOT_PASSWORD}` to pick up the same credentials.
+
+## Useful commands
+
+```powershell
+docker compose ps                     # Service status
+docker compose logs -f                # All logs
+docker compose up -d                  # Start infra
+docker compose down                   # Stop containers, keep data
+docker compose down -v                # Stop and delete MinIO + catalog data
+docker compose build --no-cache spark # Rebuild Spark from scratch
+docker image ls crossprice-spark      # Check the built image
+docker compose run --rm spark --version
+```
+
+## Troubleshooting
+
+**MinIO exits with `Invalid credentials`.** The root password is shorter than 8 characters (or the user is shorter than 3). Fix `.env` and re-run `docker compose up -d`.
+
+**MinIO image pull fails (`401 UNAUTHORIZED` / `pull access denied`).** The official MinIO images are no longer publicly available. Keep the pinned `madlabcg/minio` image, or point both MinIO services at another maintained build that includes both the server and `mc`.
+
+**MinIO cannot write to the data volume after switching images.** The `madlabcg` image runs as UID `65532`. A volume created by an older root-running image may be root-owned. Reset it once with `docker compose down -v` (this deletes the lakehouse data).
+
+**`ModuleNotFoundError: scrapers.sources.amazon_eg_iphone`.** Run the scraper module by its actual filename: `amazon_scraper`.
+
+**Spark build fails at the `ADD https://repo1.maven.org/...` steps.** Docker needs outbound access to Maven Central and PyPI. Configure Docker Desktop's proxy if you are behind a corporate network.
+
+**Trino has no `iceberg` catalog / startup errors.** Check `docker compose logs rest trino`. Trino currently waits only for the REST container to start, not to become ready; if the first attempt races, restart Trino with `docker compose restart trino`.
+
+**Spark jobs fail with a missing table.** Run `create_tables.py` first, then bronze → silver → gold in order. `run_pipeline.ps1` already does this.
+
+**Port already in use.** Change the host side of the relevant mapping in `docker-compose.yml` (`8080`, `8181`, `9000`, `9001`).
+
+## Known limitations
+
+- Local, single-node setup: Spark uses `local[*]`, the catalog uses a SQLite file, and MinIO runs as a single container. This is for development and experimentation, not production.
+- Only the Amazon.eg source is implemented; the runner is designed so additional sources can be added under `scrapers/sources/`.
+- The API is run separately from Docker Compose.
+- The scraper targets Amazon.eg and can be blocked by CAPTCHAs or markup changes. Failed runs are recorded and excluded from the lakehouse rather than partially ingested.
+- Requires Python 3.14 (`pyproject.toml`: `requires-python = ">=3.14"`).

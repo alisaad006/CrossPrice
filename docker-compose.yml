@@ -1,13 +1,69 @@
+name: CrossPrice
+
 services:
   minio:
-    image: quay.io/minio/minio
-    container_name: minio
+    # Official MinIO images are no longer published; this image bundles minio + mc.
+    image: madlabcg/minio:madlab-2026.10
     command: server /data --console-address ":9001"
-    ports:
-      - "9000:9000"
-      - "9001:9001"
     environment:
-      MINIO_ROOT_USER: admin
-      MINIO_ROOT_PASSWORD: change-me-please
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
+    ports: ["9000:9000", "9001:9001"]
+    volumes: [minio-data:/data]
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 5s
+      retries: 10
+
+  minio-init:
+    image: madlabcg/minio:madlab-2026.10
+    depends_on:
+      minio: { condition: service_healthy }
+    entrypoint: >
+      /bin/sh -c "
+      mc alias set m http://minio:9000 ${MINIO_ROOT_USER} ${MINIO_ROOT_PASSWORD} &&
+      mc mb -p m/raw m/warehouse"
+
+  rest:
+    image: tabulario/iceberg-rest:1.6.0
+    depends_on:
+      minio-init: { condition: service_completed_successfully }
+    ports: ["8181:8181"]
+    volumes: [catalog-data:/tmp]
+    environment:
+      AWS_ACCESS_KEY_ID: ${MINIO_ROOT_USER}
+      AWS_SECRET_ACCESS_KEY: ${MINIO_ROOT_PASSWORD}
+      AWS_REGION: us-east-1
+      CATALOG_WAREHOUSE: s3://warehouse/
+      CATALOG_IO__IMPL: org.apache.iceberg.aws.s3.S3FileIO
+      CATALOG_S3_ENDPOINT: http://minio:9000
+      CATALOG_S3_PATH__STYLE__ACCESS: "true"
+      CATALOG_URI: jdbc:sqlite:file:/tmp/iceberg_rest.db
+
+  trino:
+    image: trinodb/trino:455
+    depends_on: [rest]
+    ports: ["8080:8080"]
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
     volumes:
-      - ./minio-data:/data
+      - ./trino/iceberg.properties:/etc/trino/catalog/iceberg.properties:ro
+
+  spark:
+    build: ./spark
+    profiles: [tools] # only runs when you call it
+    depends_on: [rest]
+    working_dir: /workspace
+    volumes: ["./spark:/workspace/spark"] # your job code, not baked in
+    environment:
+      AWS_ACCESS_KEY_ID: ${MINIO_ROOT_USER}
+      AWS_SECRET_ACCESS_KEY: ${MINIO_ROOT_PASSWORD}
+      AWS_REGION: us-east-1
+      S3_ENDPOINT: http://minio:9000
+      ICEBERG_REST_URI: http://rest:8181
+    entrypoint: ["/opt/spark/bin/spark-submit", "--master", "local[*]"]
+
+volumes:
+  minio-data:
+  catalog-data:
