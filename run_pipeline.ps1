@@ -6,19 +6,8 @@ if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 uv run python -m scrapers.run amazon_scraper
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-# Build the Spark image (cached after the first run).
-docker compose build spark
-if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-
-# Idempotent: creates the bronze/silver/gold namespaces and tables if missing.
-docker compose run --rm spark spark/jobs/create_tables.py
-if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-
-docker compose run --rm spark spark/jobs/bronze_load.py
-if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-
-docker compose run --rm spark spark/jobs/silver_observations.py
-if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-
-docker compose run --rm spark spark/jobs/gold.py
+# Builds the Spark image (cached after the first run), then runs
+# create_tables -> bronze -> silver -> gold inside one container.
+# Stops at the first failing job.
+docker compose --profile tools run --rm --build spark-pipeline
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

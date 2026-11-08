@@ -15,4 +15,8 @@ USER spark
 
 WORKDIR /workspace
 
+# The job code is mounted read-only, so never try to write .pyc files next to it.
+# Unbuffered output keeps `docker compose run` logs live.
 ENV PYTHONPATH=/workspace
+ENV PYTHONDONTWRITEBYTECODE=1
+ENV PYTHONUNBUFFERED=1

@@ -1,5 +1,23 @@
 name: CrossPrice
 
+# Shared definition for the two Spark tool services below. Both sit behind the
+# `tools` profile, so `docker compose up -d` only starts long-running infra.
+# The explicit `image:` makes both services share one build of ./spark.
+x-spark: &spark
+  image: crossprice-spark
+  build: ./spark
+  profiles: [tools]
+  depends_on: [rest]
+  working_dir: /workspace
+  volumes: ["./spark:/workspace/spark:ro"] # job code; read-only so nothing writes back
+  environment:
+    AWS_ACCESS_KEY_ID: ${MINIO_ROOT_USER}
+    AWS_SECRET_ACCESS_KEY: ${MINIO_ROOT_PASSWORD}
+    AWS_REGION: us-east-1
+    S3_ENDPOINT: http://minio:9000
+    ICEBERG_REST_URI: http://rest:8181
+    PYTHONDONTWRITEBYTECODE: "1"
+
 services:
   minio:
     # Official MinIO images are no longer published; this image bundles minio + mc.
@@ -50,19 +68,24 @@ services:
     volumes:
       - ./trino/iceberg.properties:/etc/trino/catalog/iceberg.properties:ro
 
+  # Ad-hoc single job, e.g.:
+  #   docker compose --profile tools run --rm spark spark/jobs/gold.py
   spark:
-    build: ./spark
-    profiles: [tools] # only runs when you call it
-    depends_on: [rest]
-    working_dir: /workspace
-    volumes: ["./spark:/workspace/spark"] # your job code, not baked in
-    environment:
-      AWS_ACCESS_KEY_ID: ${MINIO_ROOT_USER}
-      AWS_SECRET_ACCESS_KEY: ${MINIO_ROOT_PASSWORD}
-      AWS_REGION: us-east-1
-      S3_ENDPOINT: http://minio:9000
-      ICEBERG_REST_URI: http://rest:8181
+    <<: *spark
     entrypoint: ["/opt/spark/bin/spark-submit", "--master", "local[*]"]
+
+  # Whole batch (create_tables -> bronze -> silver -> gold) in one container:
+  #   docker compose --profile tools run --rm spark-pipeline
+  spark-pipeline:
+    <<: *spark
+    entrypoint: ["/bin/bash", "-lc"]
+    command:
+      - |
+        set -euo pipefail
+        for job in create_tables bronze_load silver_observations gold; do
+          echo "==> $$job"
+          /opt/spark/bin/spark-submit --master 'local[*]' "spark/jobs/$$job.py"
+        done
 
 volumes:
   minio-data:
