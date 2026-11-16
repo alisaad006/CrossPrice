@@ -136,7 +136,7 @@ def run_noon_scraper() -> list:
     try:
         driver = uc.Chrome(
             options=options,
-            version_main=155
+            version_main=157
         )
 
         url = (
@@ -180,8 +180,13 @@ def run_noon_scraper() -> list:
                 driver.quit()
             except Exception as e:
                 print(
-                    f"[NOON WARNING] Browser cleanup issue: {e}"
-                )
+                    f"[NOON WARNING] Browser cleanup issue: {e}")
+            finally:
+                try:
+                    uc.Chrome.__del__ = lambda self: None
+                except Exception:
+                    pass
+                driver = None
 
     return all_products
 
