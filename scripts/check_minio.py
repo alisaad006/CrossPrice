@@ -1,34 +1,30 @@
-import os
 import sys
 from pathlib import Path
-from datetime import datetime, timezone
 
 sys.path.append(str(Path(__file__).resolve().parent.parent))
 
-from dotenv import load_dotenv
-from minio import Minio
+from ingestion.minio_client import get_bucket_name, get_minio_client
+from ingestion.upload_to_minio import bronze_partition_date
 
-load_dotenv()
+client = get_minio_client()
+bucket_name = get_bucket_name()
+today = bronze_partition_date()
 
-client = Minio(
-    os.getenv("MINIO_ENDPOINT"),
-    access_key=os.getenv("MINIO_ROOT_USER"),
-    secret_key=os.getenv("MINIO_ROOT_PASSWORD"),
-    secure=False
-)
+print(f"--- Checking MinIO Bucket: '{bucket_name}' (today = {today}) ---")
 
-bucket_name = os.getenv("MINIO_BUCKET_NAME")
-today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
-
-print(f"--- Checking MinIO Bucket: '{bucket_name}' for date: {today} ---")
+if not client.bucket_exists(bucket_name):
+    print(f" Bucket '{bucket_name}' does not exist yet!")
+    sys.exit(1)
 
 # عرض كل الملفات الموجودة داخل فولدر bronze/
-objects = client.list_objects(bucket_name, prefix="bronze/", recursive=True)
-
 found_files = 0
-for obj in objects:
+for obj in client.list_objects(bucket_name, prefix="bronze/", recursive=True):
     found_files += 1
-    print(f" File: {obj.object_name} | Size: {obj.size} bytes | Last Modified: {obj.last_modified}")
+    stat = client.stat_object(bucket_name, obj.object_name)
+    records = stat.metadata.get("x-amz-meta-record-count", "?")
+    marker = "  <- today" if f"/dt={today}/" in obj.object_name else ""
+    print(f" File: {obj.object_name} | Records: {records} | Size: {obj.size} bytes"
+          f" | Last Modified: {obj.last_modified}{marker}")
 
 if found_files == 0:
     print(" No files found in Bronze layer yet!")

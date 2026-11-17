@@ -2,9 +2,9 @@ import json
 import random
 import re
 import time
-from datetime import datetime
+from datetime import datetime, timezone
 from decimal import Decimal, InvalidOperation
-from urllib.parse import urljoin, urlsplit, urlunsplit
+from urllib.parse import quote_plus, urljoin, urlsplit, urlunsplit
 
 import requests
 from bs4 import BeautifulSoup
@@ -15,7 +15,11 @@ from bs4 import BeautifulSoup
 # ----------------------------
 
 BASE_URL = "https://www.amazon.eg"
-SEARCH_URL = "https://www.amazon.eg/s?k=iPhone"
+DEFAULT_SEARCH_TERM = "iPhone"
+
+
+def build_search_url(search_term):
+    return f"{BASE_URL}/s?k={quote_plus(search_term)}"
 
 REQUEST_DELAY = 2
 REQUEST_TIMEOUT = 15
@@ -285,7 +289,14 @@ def is_iphone_title(title):
 # Product parsing
 # ----------------------------
 
-def parse_product(card, scraped_at):
+def is_relevant_title(title, only_iphones):
+    """iPhone targets use the strict iPhone filter; other categories accept any titled product."""
+    if not title:
+        return False
+    return is_iphone_title(title) if only_iphones else True
+
+
+def parse_product(card, scraped_at, category="mobiles", only_iphones=True):
     """
     Parse one Amazon search-result card.
 
@@ -313,7 +324,7 @@ def parse_product(card, scraped_at):
             else None
         )
 
-        if not title or not is_iphone_title(title):
+        if not is_relevant_title(title, only_iphones):
             return None
 
         # Amazon's .a-offscreen element contains the complete
@@ -330,7 +341,8 @@ def parse_product(card, scraped_at):
             else None
         )
 
-        price = parse_number(price_text)
+        # Bronze keeps the raw text (e.g. "EGP 49,999.00").
+        # parse_number() is kept for the Silver cleaning step.
 
         # Rating is usually exposed through aria-label:
         # "4.5 out of 5 stars"
@@ -348,7 +360,7 @@ def parse_product(card, scraped_at):
         if not rating_text and rating_element:
             rating_text = rating_element.get_text(" ", strip=True)
 
-        rating = parse_rating(rating_text)
+        # Raw text (e.g. "4.5 out of 5 stars"), parsed later in Silver.
 
         # Product image.
         image_element = card.select_one("img.s-image, img[data-image-index]")
@@ -396,17 +408,19 @@ def parse_product(card, scraped_at):
                 break
 
         # Amazon Egypt prices are expected to be EGP.
-        currency = "EGP" if price is not None else None
+        currency = "EGP" if price_text else None
 
         return {
             "title": title,
-            "price": price,
+            "price": price_text,
             "currency": currency,
             "url": product_url,
             "source": "amazon",
+            "category": category,
+            "source_product_id": asin,
             "scraped_at": scraped_at,
             "availability": availability,
-            "rating": rating,
+            "rating": rating_text,
             "image_url": image_url,
         }
 
@@ -416,7 +430,7 @@ def parse_product(card, scraped_at):
         return None
 
 
-def parse_products(html, scraped_at):
+def parse_products(html, scraped_at, category="mobiles", only_iphones=True):
     """Parse all Amazon product cards from one search-results page."""
     soup = BeautifulSoup(html, "html.parser")
 
@@ -428,7 +442,7 @@ def parse_products(html, scraped_at):
     products = []
 
     for card in cards:
-        product = parse_product(card, scraped_at)
+        product = parse_product(card, scraped_at, category, only_iphones)
 
         if product:
             products.append(product)
@@ -466,23 +480,24 @@ def get_next_page(soup):
 # Scraping
 # ----------------------------
 
-def scrape_amazon():
-    """Scrape all relevant iPhones from Amazon search pagination."""
+def scrape_amazon(search_term=DEFAULT_SEARCH_TERM, category="mobiles",
+                  only_iphones=True, max_pages=MAX_PAGES):
+    """Scrape one search (one target from config/scrape_targets.py) across all its pages."""
     session = create_session()
 
     products = []
     seen_ids = set()
     seen_pages = set()
 
-    current_url = SEARCH_URL
+    current_url = build_search_url(search_term)
     page_number = 1
 
-    print("Starting Amazon.eg iPhone scraper...")
+    print(f"Starting Amazon.eg scraper: '{search_term}' (category={category})...")
     print()
 
     while current_url:
-        if MAX_PAGES is not None and page_number > MAX_PAGES:
-            print(f"Reached configured page limit: {MAX_PAGES}")
+        if max_pages is not None and page_number > max_pages:
+            print(f"Reached configured page limit: {max_pages}")
             break
 
         if current_url in seen_pages:
@@ -497,30 +512,25 @@ def scrape_amazon():
 
         if html is None:
             print("Could not retrieve the page. Stopping.")
+            if page_number > 1:
+                print(f"WARNING: run is partial - stopped at page {page_number}.")
             break
 
-        scraped_at = datetime.now().astimezone().isoformat()
+        # UTC with an explicit timezone - same format as the Noon scraper.
+        scraped_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
 
         page_products, soup = parse_products(
             html,
             scraped_at,
+            category,
+            only_iphones,
         )
 
-        print(f"Found {len(page_products)} relevant iPhones.")
+        print(f"Found {len(page_products)} relevant products.")
 
         for product in page_products:
-            # The ASIN is not included in the output schema,
-            # so use the /dp/ASIN part of the URL as the primary
-            # deduplication key.
-            match = re.search(
-                r"/dp/([A-Z0-9]{10})",
-                product["url"],
-            )
-
-            if match:
-                product_id = match.group(1)
-            else:
-                product_id = product["url"]
+            # The ASIN is the deduplication key.
+            product_id = product["source_product_id"] or product["url"]
 
             if product_id in seen_ids:
                 continue
@@ -542,7 +552,7 @@ def scrape_amazon():
         page_number += 1
 
     print()
-    print(f"Total unique iPhones: {len(products)}")
+    print(f"Total unique products: {len(products)}")
 
     return products
 

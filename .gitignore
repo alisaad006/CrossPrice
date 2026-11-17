@@ -1,1 +1,6 @@
 .env
+__pycache__
+.pytest_cache/
+minio-data/
+*.pyc
+.venv/
