@@ -19,12 +19,19 @@ COLORS = [
 ]
 
 
-def clean_price(value: Any):
-    """Return price as a numeric float; never add display separators."""
+def clean_price(value):
     if value is None or value == "":
         return None
+
     try:
-        return float(Decimal(str(value).replace(",", "").strip()))
+        raw_value = str(value).strip()
+
+        # Remove EGP prefix if it exists
+        if raw_value.upper().startswith("EGP"):
+            raw_value = raw_value[3:].strip()
+
+        return float(Decimal(raw_value.replace(",", "").strip()))
+
     except (InvalidOperation, ValueError, TypeError):
         return None
 

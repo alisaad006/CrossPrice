@@ -1,0 +1,14 @@
+# Scraping
+requests>=2.31
+beautifulsoup4>=4.12
+selenium>=4.20
+undetected-chromedriver>=3.5
+setuptools>=70        # undetected-chromedriver needs it on Python 3.12+
+
+# Bronze / MinIO
+minio>=7.2
+python-dotenv>=1.0
+tzdata>=2024.1        # time zones (Africa/Cairo) on Windows
+
+# Tests
+pytest>=8.0

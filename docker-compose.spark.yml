@@ -1,0 +1,40 @@
+﻿services:
+  spark-ivy-init:
+    image: busybox:1.37.0
+    container_name: crossprice-spark-ivy-init
+    user: "0:0"
+    command:
+      - sh
+      - -c
+      - mkdir -p /ivy/cache /ivy/jars && chown -R 185:185 /ivy
+    volumes:
+      - spark-ivy-cache:/ivy
+    restart: "no"
+
+  spark:
+    image: apache/spark:4.2.1-python3
+    container_name: crossprice-spark
+    user: "185:185"
+    entrypoint: ["/bin/sh", "-c"]
+    command: ["tail -f /dev/null"]
+    working_dir: /opt/spark
+    depends_on:
+      spark-ivy-init:
+        condition: service_completed_successfully
+    environment:
+      SPARK_MINIO_ENDPOINT: "http://minio:9000"
+      MINIO_BUCKET_NAME: "price-intelligence-lake"
+    volumes:
+      - spark-ivy-cache:/tmp/spark-ivy
+    networks:
+      - crossprice-network
+    restart: unless-stopped
+
+networks:
+  crossprice-network:
+    external: true
+    name: crossprice_default
+
+volumes:
+  spark-ivy-cache:
+    name: crossprice-spark-ivy-cache
