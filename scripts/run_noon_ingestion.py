@@ -4,26 +4,40 @@ from pathlib import Path
 
 sys.path.append(str(Path(__file__).resolve().parent.parent))
 
-from dotenv import load_dotenv
-from minio import Minio
-
-from scrapers.noon_scraper import run_noon_scraper
+from config.scrape_targets import NOON_TARGETS
+from ingestion.minio_client import get_bucket_name, get_minio_client
 from ingestion.upload_to_minio import upload_to_bronze
+from scrapers.noon_scraper import run_noon_scraper
 
-load_dotenv()
+MIN_PRODUCTS = int(os.getenv("MIN_PRODUCTS_PER_RUN", "1"))
 
-client = Minio(
-    os.getenv("MINIO_ENDPOINT"),
-    access_key=os.getenv("MINIO_ROOT_USER"),
-    secret_key=os.getenv("MINIO_ROOT_PASSWORD"),
-    secure=False
-)
 
-noon_products = run_noon_scraper()
+def main() -> None:
+    client, bucket = get_minio_client(), get_bucket_name()
+    failed = []
 
-upload_to_bronze(
-    data=noon_products,
-    source="noon",
-    minio_client=client,
-    bucket_name=os.getenv("MINIO_BUCKET_NAME")
-)
+    for target in NOON_TARGETS:
+        category = target["category"]
+        products = run_noon_scraper(
+            listing_url=target["url"],
+            category=category,
+            max_pages=target.get("max_pages", 10),
+        )
+
+        # Never upload an empty/broken run; one failed target doesn't stop the others.
+        if len(products) < MIN_PRODUCTS:
+            print(f"[NOON ERROR] {category}: got {len(products)} products (minimum {MIN_PRODUCTS}). Nothing uploaded.")
+            failed.append(category)
+            continue
+
+        upload_to_bronze(data=products, source="noon", category=category,
+                         minio_client=client, bucket_name=bucket)
+
+    # Exit code 1 lets Airflow mark the task as failed
+    if failed:
+        print(f"[NOON] Failed targets: {failed}")
+        sys.exit(1)
+
+
+if __name__ == "__main__":
+    main()

@@ -1,112 +1,207 @@
+import os
+import random
 import re
 import time
 from datetime import datetime, timezone
+
 from bs4 import BeautifulSoup
-import undetected_chromedriver as uc
-from selenium.webdriver.common.by import By
-from selenium.webdriver.support.ui import WebDriverWait
-from selenium.webdriver.support import expected_conditions as EC
+from dotenv import load_dotenv
+
+load_dotenv()
+
+BASE_URL = "https://www.noon.com"
+# What to scrape (URL + category) now lives in config/scrape_targets.py.
+DEFAULT_LISTING_URL = (
+    "https://www.noon.com/egypt-en/electronics-and-mobiles/mobiles-and-accessories/mobiles-20905/apple/"
+)
+# Optional override of the per-target max_pages, handy for quick tests (NOON_MAX_PAGES=1).
+MAX_PAGES_OVERRIDE = os.getenv("NOON_MAX_PAGES")
+FETCH_DETAILS = os.getenv("NOON_FETCH_DETAILS", "false").lower() == "true"
+HEADLESS = os.getenv("NOON_HEADLESS", "false").lower() == "true"
+PAGE_TIMEOUT = 15
+PAGE_DELAY = (1.5, 3.0)       # seconds between listing pages
+DETAIL_DELAY = (0.8, 1.6)     # seconds between product pages (only if FETCH_DETAILS)
+
+PRODUCT_BOX = {"data-qa": "plp-product-box"}
+STOCK_WORDS = ("left", "stock", "only", "units", "sold out", "متبقي", "نفذ")
+SKU_RE = re.compile(r"/([A-Za-z0-9]+)/p(?:/|\?|$)")
 
 
-def extract_single_product(product, driver) -> dict:
-    scraped_time = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
-    
-    # 1. Title
-    name_elem = product.find("h2", {"data-qa": "plp-product-box-name"})
-    product_name = name_elem.text.strip() if name_elem else None
+# ----------------------------
+# Parsing (pure functions - no browser needed, easy to unit test)
+# ----------------------------
 
-    # 2. Price
-    price_elem = product.find("strong", {"class": "_amount_layq2_58"})
-    product_price = price_elem.text.strip() if price_elem else None
+def _text(elem):
+    return " ".join(elem.get_text(" ", strip=True).split()) if elem else None
 
-    # 3. Currency
-    curr_elem = product.find("span", {"class": "_currency_layq2_30"})
-    currency = curr_elem.text.strip() if curr_elem else "EGP"
 
-    # 4. Extract URL & Stock
-    product_url = None
-    stock_text = "Available"
-    link_elem = product.find("a", class_=re.compile(r"_productBoxLink"))
-    
-    if link_elem and "href" in link_elem.attrs:
-        product_url = "https://www.noon.com" + link_elem["href"]
-        try:
-            driver.get(product_url)
-            product_soup = BeautifulSoup(driver.page_source, "html.parser")
-            nudges = product_soup.find_all("div", class_=re.compile(r"nudgeText"))
-            for nudge in nudges:
-                text = nudge.text.strip()
-                if any(keyword in text.lower() for keyword in ["left", "stock", "only", "units"]):
-                    stock_text = text
-                    break
-        except Exception:
-            pass
+def _find_stock_text(soup_or_card):
+    for nudge in soup_or_card.find_all(class_=re.compile(r"nudge", re.I)):
+        text = _text(nudge)
+        if text and any(word in text.lower() for word in STOCK_WORDS):
+            return text
+    return None
 
-    # 5. Rating
-    rate_elem = product.find("div", {"class": "_textCtr_1r83y_16"})
-    product_rate = rate_elem.text.strip() if rate_elem else None
 
-    # 6. Image URL
-    img_elem = product.find("img")
+def parse_product_card(card, scraped_at: str, category: str = "mobiles") -> dict:
+    # Title
+    name_elem = (card.find(attrs={"data-qa": "plp-product-box-name"})
+                 or card.find(attrs={"data-qa": re.compile(r"product.*name", re.I)}))
+    title = _text(name_elem)
+
+    # Price (raw text - cleaned later in Silver)
+    price_elem = (card.find("strong", class_=re.compile(r"amount", re.I))
+                  or card.find(class_=re.compile(r"(^|_)amount", re.I)))
+    price = _text(price_elem)
+
+    # Currency
+    curr_elem = card.find(class_=re.compile(r"currency", re.I))
+    currency = _text(curr_elem) or "EGP"
+
+    # URL
+    link_elem = (card.find("a", class_=re.compile(r"productBoxLink", re.I))
+                 or card.find("a", href=re.compile(r"/p(/|\?|$)")))
+    url = None
+    if link_elem and link_elem.get("href"):
+        href = link_elem["href"]
+        url = href if href.startswith("http") else BASE_URL + href
+        url = url.split("?")[0]
+
+    sku_match = SKU_RE.search(url or "")
+
+    # Rating (raw text)
+    rate_elem = card.find(class_=re.compile(r"textCtr|rating", re.I))
+    rating = _text(rate_elem)
+
+    # Image
     image_url = None
+    img_elem = card.find("img")
     if img_elem:
-
         image_url = img_elem.get("src") or img_elem.get("data-src")
         if image_url and image_url.startswith("//"):
             image_url = "https:" + image_url
+        if image_url and image_url.startswith("data:"):  # lazy-load placeholder
+            image_url = img_elem.get("data-src")
 
     return {
-        "title": product_name,
-        "price": product_price,
+        "title": title,
+        "price": price,
         "currency": currency,
-        "url": product_url,
+        "url": url,
         "source": "noon",
-        "scraped_at": scraped_time,
-        "availability": stock_text,
-        "rating": product_rate,
+        "category": category,
+        "source_product_id": sku_match.group(1) if sku_match else None,
+        "scraped_at": scraped_at,
+        "availability": _find_stock_text(card),   # None = listing didn't say
+        "rating": rating,
         "image_url": image_url,
     }
 
 
-def run_noon_scraper() -> list:
+def parse_listing(html: str, scraped_at: str, category: str = "mobiles") -> list:
+    soup = BeautifulSoup(html, "html.parser")
+    return [parse_product_card(card, scraped_at, category) for card in soup.find_all("div", PRODUCT_BOX)]
 
-    print("[NOON] Starting Noon iPhone scraper...")
+
+def page_url(page: int, listing_url: str = DEFAULT_LISTING_URL) -> str:
+    base = listing_url.split("?")[0]
+    return base if page == 1 else f"{base}?page={page}"
+
+
+# ----------------------------
+# Browser
+# ----------------------------
+
+def build_driver():
+    import undetected_chromedriver as uc
+
     options = uc.ChromeOptions()
     options.add_argument("--lang=en-US")
+    options.page_load_strategy = "eager"   # don't wait for ads/trackers
     options.add_experimental_option(
         "prefs",
         {
             "profile.default_content_setting_values.notifications": 2,
             "profile.managed_default_content_settings.popups": 2,
+            "profile.managed_default_content_settings.images": 2,  # don't download images
         },
     )
-    
-    driver = uc.Chrome(options=options)
-    all_products = []
+    driver = uc.Chrome(options=options, headless=HEADLESS)
+    driver.set_page_load_timeout(45)
+    return driver
+
+
+def _scroll_to_bottom(driver, steps: int = 6, pause: float = 0.35):
+    """Scroll in steps so lazy-loaded cards/images get their real attributes."""
+    for i in range(1, steps + 1):
+        driver.execute_script(f"window.scrollTo(0, document.body.scrollHeight * {i / steps});")
+        time.sleep(pause)
+
+
+def _fetch_stock_from_product_page(driver, url: str):
+    try:
+        driver.get(url)
+        return _find_stock_text(BeautifulSoup(driver.page_source, "html.parser"))
+    except Exception as exc:
+        print(f"[NOON WARN] could not open product page {url}: {exc}")
+        return None
+
+
+def run_noon_scraper(listing_url: str = DEFAULT_LISTING_URL, category: str = "mobiles",
+                     max_pages: int = 10) -> list:
+    """Scrape one listing (one target from config/scrape_targets.py) across its pages."""
+    from selenium.common.exceptions import TimeoutException
+    from selenium.webdriver.common.by import By
+    from selenium.webdriver.support import expected_conditions as EC
+    from selenium.webdriver.support.ui import WebDriverWait
+
+    if MAX_PAGES_OVERRIDE:
+        max_pages = int(MAX_PAGES_OVERRIDE)
+    print(f"[NOON] Starting scraper: category={category}, max_pages={max_pages}, "
+          f"details={FETCH_DETAILS}, headless={HEADLESS}")
+    started = time.time()
+    driver = build_driver()
+    products, seen = [], set()
 
     try:
-        url = "https://www.noon.com/egypt-en/electronics-and-mobiles/mobiles-and-accessories/mobiles-20905/apple/"
-        driver.get(url)
-        
-        WebDriverWait(driver, 15).until(
-            EC.presence_of_all_elements_located((By.XPATH, "//div[@data-qa='plp-product-box']"))
-        )
-        
-        soup = BeautifulSoup(driver.page_source, "html.parser")
-        products_elements = soup.find_all("div", {"data-qa": "plp-product-box"})
-        
-        print(f"[NOON] Found {len(products_elements)} products on page.")
+        for page in range(1, max_pages + 1):
+            url = page_url(page, listing_url)
+            try:
+                driver.get(url)
+                WebDriverWait(driver, PAGE_TIMEOUT).until(
+                    EC.presence_of_all_elements_located((By.XPATH, "//div[@data-qa='plp-product-box']"))
+                )
+            except TimeoutException:
+                print(f"[NOON] No products on page {page} - stopping.")
+                break
 
-        for p_elem in products_elements:
-            product_data = extract_single_product(p_elem, driver)
-            all_products.append(product_data)
+            _scroll_to_bottom(driver)
+            scraped_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
+            page_products = parse_listing(driver.page_source, scraped_at, category)
 
-    except Exception as e:
-        print(f"[NOON ERROR] Failed during scraping: {e}")
+            new = [p for p in page_products if (p["source_product_id"] or p["url"]) not in seen]
+            for p in new:
+                seen.add(p["source_product_id"] or p["url"])
+            products.extend(new)
+            print(f"[NOON] Page {page}: {len(page_products)} cards, {len(new)} new")
+
+            if not new:   # Noon repeats the last page when you go past the end
+                break
+            time.sleep(random.uniform(*PAGE_DELAY))
+
+        if FETCH_DETAILS:
+            for p in products:
+                if p["url"] and p["availability"] is None:
+                    p["availability"] = _fetch_stock_from_product_page(driver, p["url"])
+                    time.sleep(random.uniform(*DETAIL_DELAY))
+
+    except Exception as exc:
+        print(f"[NOON ERROR] Failed during scraping: {exc}")
     finally:
         driver.quit()
 
-    return all_products
+    print(f"[NOON] Done: {len(products)} products in {time.time() - started:.0f}s")
+    return products
 
 
 if __name__ == "__main__":
