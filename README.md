@@ -1,164 +1,312 @@
-# Cross Price
+<div align="center">
 
-**Automated Product Price Comparison & Data Engineering Platform**
+<img src="docs/assets/banner.svg" alt="CrossPrice - daily price intelligence for Egyptian e-commerce" width="100%">
 
-Cross Price is an end-to-end data engineering platform that automatically collects, cleans, matches, and analyzes product prices across multiple e-commerce stores, helping users find the best deals quickly and reliably.
+<br>
 
----
+<img src="https://img.shields.io/badge/Python-3.12-3776AB?style=for-the-badge&logo=python&logoColor=white" alt="Python 3.12">
+<img src="https://img.shields.io/badge/Apache_Spark-4.1.1-E25A1C?style=for-the-badge&logo=apachespark&logoColor=white" alt="Apache Spark 4.1.1">
+<img src="https://img.shields.io/badge/Apache_Iceberg-1.11-4A90E2?style=for-the-badge" alt="Apache Iceberg 1.11">
+<img src="https://img.shields.io/badge/Trino-450-DD00A1?style=for-the-badge&logo=trino&logoColor=white" alt="Trino 450">
+<img src="https://img.shields.io/badge/MinIO-S3-C72E49?style=for-the-badge&logo=minio&logoColor=white" alt="MinIO">
+<img src="https://img.shields.io/badge/Docker-Compose-2496ED?style=for-the-badge&logo=docker&logoColor=white" alt="Docker Compose">
 
-## 📌 Project Overview
+<img src="https://img.shields.io/badge/Bronze-live-3fb950?style=flat-square" alt="Bronze live">
+<img src="https://img.shields.io/badge/Silver-live-3fb950?style=flat-square" alt="Silver live">
+<img src="https://img.shields.io/badge/Gold-in_progress-d29922?style=flat-square" alt="Gold in progress">
+<img src="https://img.shields.io/badge/Airflow-planned-8b97b3?style=flat-square" alt="Airflow planned">
+<img src="https://img.shields.io/badge/tests-87_passing-3fb950?style=flat-square" alt="87 tests passing">
 
-E-commerce prices change constantly and vary across stores. Cross Price solves this by scraping product data from multiple sources on a daily schedule, processing it through a layered data pipeline (Bronze → Silver → Gold), and presenting a clear, up-to-date price comparison through a web interface and API.
+<br>
 
-This project is built with a **Data Engineering-first** mindset: the website is only the final consumer layer, while the core of the project is an automated, scheduled data pipeline.
+**[Overview](#-overview)** ·
+**[Data flow](#-data-flow)** ·
+**[Quick start](#-quick-start)** ·
+**[Data model](#-data-model)** ·
+**[Data quality](#-data-quality)** ·
+**[Project structure](#-project-structure)** ·
+**[Roadmap](#-roadmap)** ·
+**[Team](#-team)**
 
-### Goals
-- Automatically collect product prices from multiple e-commerce websites (currently: Amazon, Noon)
-- Match the same product across different stores
-- Track price history and detect price drops
-- Ensure data quality through validation and quarantine of bad records
-- Present results through a simple web interface and REST API
-
-### Current Scope
-- **Category:** Mobile phones (first phase — designed to be extendable to other categories later)
-- **Sources:** Amazon, Noon
-
----
-
-## 🚀 Features (Planned)
-
-- [x] Project architecture & data contract defined
-- [ ] Automated scraping (Amazon, Noon)
-- [ ] Raw data ingestion into Data Lake (Bronze)
-- [ ] Data cleaning & standardization (Silver)
-- [ ] Product matching & deduplication (Silver)
-- [ ] Data validation & quarantine
-- [ ] Data Warehouse loading — Star Schema (Gold)
-- [ ] Scheduled orchestration (Airflow DAG, daily run)
-- [ ] REST API for price comparison data
-- [ ] Web dashboard for browsing comparisons
-- [ ] Price history tracking
-- [ ] Pipeline monitoring & alerts
-
-> Update this checklist as features are implemented.
+</div>
 
 ---
 
-## 🏗️ Architecture
+## 📌 Overview
 
-Cross Price follows a **Medallion Architecture** (Bronze → Silver → Gold), split across two storage systems:
+Phone prices in Egypt change every day and differ between stores. **CrossPrice** scrapes the same phones from **Amazon.eg** and **Noon** every night, cleans and validates them, and keeps a full price history in a lakehouse, so the cheapest store for any model can be answered with one SQL query.
 
-![Architecture Diagram](docs/architecture.png)
+It is built **data-engineering first**: the website is only the last consumer. The core is a scheduled, layered pipeline (**Bronze → Silver → Gold**) where every run is reproducible, re-runnable and checked for quality.
 
-**Flow summary:**
+<table>
+<tr>
+<td width="25%" align="center"><h3>874</h3><sub>raw rows in Bronze</sub></td>
+<td width="25%" align="center"><h3>855</h3><sub>clean rows in Silver</sub></td>
+<td width="25%" align="center"><h3>2.2%</h3><sub>quarantined, with reasons</sub></td>
+<td width="25%" align="center"><h3>0</h3><sub>duplicates on re-run</sub></td>
+</tr>
+</table>
+<p align="center"><sub>First full Silver run: 8 scrape days, 8 Oct → 18 Nov 2026.</sub></p>
 
-1. **Sources** (Amazon, Noon) → scraped via **Selenium (Python)** → raw data held in-memory as JSON
-2. **Data Lake — MinIO**
-   - 🥉 **Bronze**: raw JSON, as-is
-   - 🥈 **Silver**: after Cleaning → Validation → Matching, stored as Parquet
-3. **Data Warehouse — SQL Server**
-   - 🥇 **Gold**: Star Schema (`fact_price`, `dim_product`, `dim_platform`, `dim_date`)
-4. **Serving API** (FastAPI) → **Website** (Frontend)
+**What makes it solid**
 
-**Key principle:** Bronze and Silver (raw + cleaned data) live in **MinIO** (object storage), while only the final, business-ready Gold layer is loaded into **SQL Server** (the relational Data Warehouse). The whole pipeline is orchestrated by **Apache Airflow**, scheduled to run daily.
-
-See `docs/architecture.png` and `docs/data_contract.md` for full details.
-
----
-
-## 🛠️ Tech Stack
-
-| Layer | Technology |
-|---|---|
-| Scraping / Data Collection | Python + Selenium |
-| Orchestration | Apache Airflow |
-| Data Lake (Bronze/Silver) | MinIO (S3-compatible object storage) |
-| File Formats | JSON (Bronze), Parquet (Silver) |
-| Processing | Python (Pandas) |
-| Data Warehouse (Gold) | SQL Server — Star Schema |
-| Backend / API | FastAPI |
-| Frontend | HTML + CSS + JavaScript |
-| Containerization | Docker & Docker Compose |
-| Version Control | Git + GitHub |
+- **One set of cleaning rules.** `transform/cleaning.py` is plain, unit-tested Python, and Spark applies the same functions. The rules are never written twice.
+- **Nothing is silently dropped.** Every rejected row lands in `quarantine` with *all* the reasons it failed, not just the first one.
+- **Safe to re-run.** Re-processing a day replaces that day atomically (Iceberg snapshot). Running it twice never duplicates rows.
+- **Quality gate.** If more than 20% of a run is rejected (for example, a store changed its page layout), `products` is not touched and the job exits with code 1 so the scheduler flags it.
+- **Same stack on every machine.** One `docker compose up` gives MinIO, the Iceberg catalog, Trino and Spark with the right jars.
 
 ---
 
-## 📂 Project Structure
+## 🔄 Data flow
 
-```
-cross-price/
-├── docker-compose.yml          # SQL Server + Airflow + MinIO
-├── .env.example                 # Environment variable names (no secrets)
-├── .gitignore
-├── README.md
-│
-├── dags/                        # Airflow DAGs — orchestrates the full pipeline
-│   └── mobile_pipeline_dag.py
-│
-├── scrapers/                    # Data collection (→ produces Bronze)
-│   ├── amazon_scraper.py
-│   └── noon_scraper.py
-│
-├── ingestion/                   # Uploads raw scraped data to MinIO (Bronze)
-│   └── upload_to_minio.py
-│
-├── transform/                   # Cleaning, validation, matching (→ produces Silver)
-│   ├── cleaning.py
-│   ├── validation.py
-│   └── product_matching.py
-│
-├── warehouse/                   # Star Schema + loaders (→ produces Gold)
-│   ├── schema.sql
-│   └── loaders/
-│       └── load_to_sql_server.py
-│
-├── api/                         # FastAPI backend
-│   └── main.py
-│
-├── frontend/                    # Web interface
-│   ├── front.html
-│   ├── front_cs.css
-│   └── front_javasc.js
-│
-├── tests/                       # Unit tests
-│   └── test_mini.py
-│
-└── docs/                        # Documentation
-    ├── architecture.png
-    ├── data_contract.md
-    └── sprint_notes/
-```
+<div align="center">
+<img src="docs/assets/data-flow.svg" alt="CrossPrice data flow: sources to scrapers to Bronze to Spark to Silver, Gold, Trino and serving" width="100%">
+</div>
+
+| Layer | Where | Format | What happens | Status |
+|---|---|---|---|---|
+| 🌐 **Sources** | Amazon.eg, Noon | HTML | Search and listing pages per category | ✅ Live |
+| 🤖 **Scrapers** | Your machine (Chrome) | Python dicts | Selenium + BeautifulSoup. Values stay raw. A run with fewer than `MIN_PRODUCTS_PER_RUN` products fails instead of uploading | ✅ Live |
+| 🥉 **Bronze** | MinIO `bronze/<source>/<category>/dt=YYYY-MM-DD/` | JSON | One file per run, append-only, with run metadata | ✅ Live |
+| ⚙️ **Spark** | `crossprice-spark` container | — | Parse titles, convert types, dedupe per day, validate, quality gate | ✅ Live |
+| 🥈 **Silver** | MinIO `iceberg/silver/` | Iceberg (Parquet) | `products`, `quarantine`, `run_log` | ✅ Live |
+| 🥇 **Gold** | MinIO `iceberg/gold/` | Iceberg (Parquet) | Star schema: `fact_price` + dimensions, cross-store matching | 🚧 Building |
+| 🔎 **Trino** | `trino` container | SQL | One query engine over every Iceberg table | ✅ Live |
+| 🖥️ **Serving** | FastAPI + web app | JSON / HTML | Best price per phone, price history | 📋 Planned |
+| ⏰ **Airflow** | Scheduler | — | Runs everything nightly at 01:00 Cairo time | 📋 Planned |
 
 ---
 
-## ⚙️ Getting Started
+## 🛠️ Tech stack
 
-### Prerequisites
-- [Docker](https://www.docker.com/) & Docker Compose
-- Git
+| Area | Technology | Why |
+|---|---|---|
+| Scraping | Python, Selenium (undetected-chromedriver), BeautifulSoup | Both stores render with JavaScript |
+| Object storage | MinIO (S3 API) | Local S3. The same code works on AWS S3 |
+| Table format | Apache Iceberg (REST catalog) | Atomic writes, day-level overwrite, snapshots, time travel |
+| Processing | Apache Spark 4.1.1 (PySpark) | Scales from a laptop to a cluster without code changes |
+| Query engine | Trino 450 | SQL on the lakehouse for analysis and for the API |
+| Orchestration | Apache Airflow | Nightly schedule, retries, alerts *(planned)* |
+| Serving | FastAPI + HTML/CSS/JS | *(planned)* |
+| Packaging | Docker Compose | One command, same versions on every machine |
+| Testing | pytest | 87 tests: title parsing, cleaning, validation, writer |
 
-### Installation
+---
+
+## 🚀 Quick start
+
+> **Prerequisites:** [Docker Desktop](https://www.docker.com/), Python 3.12+, Google Chrome (for the scrapers) and Git.
+
+**1. Clone and configure**
+
 ```bash
-# Clone the repository
 git clone https://github.com/<your-org>/cross-price.git
 cd cross-price
-
-# Create your local environment file
-cp .env.example .env
-# then fill in your own local credentials inside .env
+cp .env.example .env          # PowerShell: Copy-Item .env.example .env
 ```
 
-### Running the Project
+Fill the empty values in `.env`, at least `MINIO_ROOT_USER` and `MINIO_ROOT_PASSWORD` (8+ characters). `.env` is git-ignored; never commit it.
+
+**2. Start the stack**
+
 ```bash
-# Start all services (SQL Server, Airflow, MinIO)
-docker compose up
-
-# MinIO Console:      http://localhost:9001
-# Airflow Webserver:  http://localhost:8080
-# SQL Server:         localhost:1433
+docker compose up -d --build   # first run builds the Spark image (~5-10 min)
+docker compose ps              # all 4 services "running"
 ```
 
-> ⚠️ Each team member runs their own local environment — the database and MinIO data are **not shared** between machines during development. Only the code and schema (via Git) are shared. A shared deployment environment will be set up before final submission.
+| Service | URL |
+|---|---|
+| MinIO console | http://localhost:9001 |
+| Iceberg REST catalog | http://localhost:8181/v1/config |
+| Trino | http://localhost:8085 |
+| Spark UI (while a job runs) | http://localhost:4040 |
+
+**3. Bronze: scrape**
+
+```bash
+python -m pip install -r requirements.txt
+python scripts/run_amazon_ingestion.py
+python scripts/run_noon_ingestion.py
+python scripts/check_minio.py
+```
+
+**4. Silver: run the Spark job**
+
+```powershell
+# Windows PowerShell
+.\scripts\run_spark_job.ps1 spark_jobs/bronze_to_silver.py --date 2026-11-18
+.\scripts\run_spark_job.ps1 spark_jobs/bronze_to_silver.py --all
+```
+
+```bash
+# Linux / macOS / Git Bash
+./scripts/run_spark_job.sh spark_jobs/bronze_to_silver.py --all
+```
+
+<details>
+<summary><b>Job options</b></summary>
+
+| Option | Meaning |
+|---|---|
+| `--date YYYY-MM-DD` | Process one day (default: today in Cairo) |
+| `--all` | Process every day found in Bronze |
+| `--category mobiles` | Category to process |
+| `--dry-run` | Run every check and print the report, write nothing |
+| `--max-quarantine-rate 0.2` | Quality gate (also `MAX_QUARANTINE_RATE` in `.env`) |
+
+</details>
+
+**5. Query with SQL**
+
+```bash
+docker exec -it trino trino --catalog iceberg --schema silver
+```
+
+```sql
+-- rows per day and store
+SELECT dt, source, count(*) FROM products GROUP BY 1, 2 ORDER BY 1, 2;
+
+-- cheapest store per model and storage today
+SELECT model, storage, source, min(price) AS best_price
+FROM products
+WHERE dt = current_date AND condition = 'New'
+GROUP BY 1, 2, 3
+ORDER BY model, storage, best_price;
+
+-- did last night's run pass?
+SELECT run_id, status, valid_rows, quarantine_rate FROM run_log ORDER BY run_at DESC LIMIT 5;
+```
+
+**6. Tests**
+
+```bash
+python -m pytest tests -v                      # fast tests, no Spark needed
+RUN_SPARK_TESTS=1 python -m pytest tests -v    # + Spark tests (pyspark + Java 17)
+```
+
+> [!WARNING]
+> - **Bronze is append-only.** Never edit or delete files under `bronze/`.
+> - **Never delete files under `iceberg/` from the MinIO console.** It breaks the table. Drop tables from Trino or Spark instead.
+> - `docker compose down` keeps all data. `docker compose down -v` **deletes** MinIO data and the catalog.
+
+---
+
+## 🧱 Data model
+
+### Bronze: raw, as scraped
+
+`price-intelligence-lake/bronze/<source>/<category>/dt=YYYY-MM-DD/products_<UTC time>_<run id>.json`
+
+`dt` is the Cairo calendar day of the run. Every file carries `record-count`, `run-id`, `source` and `category` as object metadata.
+
+### Silver: Iceberg tables (`iceberg.silver.*` in Trino)
+
+| Table | Content | Partitioned by | Write mode |
+|---|---|---|---|
+| `products` | Valid rows, one per product per store per day | `dt`, `source` | Replace processed days |
+| `quarantine` | Rejected rows + `quarantine_reasons` | `dt` | Replace processed days |
+| `run_log` | One row per run: counts, quarantine rate, status | — | Append |
+
+<details>
+<summary><b><code>products</code> columns (25)</b></summary>
+
+| Group | Columns |
+|---|---|
+| Identity | `source`, `category`, `source_product_id` (ASIN / Noon SKU), `title`, `url`, `image_url` |
+| Parsed from title | `brand`, `model`, `storage`, `storage_gb`, `color`, `sim_type`, `version`, `condition` |
+| Facts | `price` (decimal 12,2), `currency`, `rating`, `stock_status` |
+| Time | `scraped_at` (UTC timestamp), `dt` (date) |
+| Quality | `quality_flags` (warnings kept on valid rows) |
+| Lineage | `price_raw`, `availability_raw`, `scraped_at_raw`, `source_file` |
+
+</details>
+
+### Gold: star schema *(in progress)*
+
+`fact_price` (one row per product per store per day) with `dim_product`, `dim_platform` and `dim_date`. The planned cross-store match key is **brand + model + storage + condition**.
+
+---
+
+## ✅ Data quality
+
+Every row is checked against **all** rules. Errors send it to `quarantine`; warnings keep it in Silver and add a flag.
+
+| Type | Rules |
+|---|---|
+| ❌ **Error → quarantine** | missing title · missing / invalid URL · invalid source · missing product id · missing price · price outside 1,000-500,000 EGP · currency not EGP · missing / future `scraped_at` · invalid rating · missing brand · missing model · **missing storage** |
+| ⚠️ **Warning → kept** | missing color · missing rating · unknown stock status · title may contain scraping noise |
+| 🚦 **Quality gate** | quarantine rate > `MAX_QUARANTINE_RATE` (20%) → `products` untouched, run logged as `failed_quality`, exit code 1 |
+
+> Storage is an error, not a warning: in phones it drives the price. This rule is what catches accessories listed as "iPhone 15 Plus" for 117 EGP.
+
+---
+
+## 📂 Project structure
+
+```text
+cross-price/
+├── docker-compose.yml         # MinIO + Iceberg REST + Trino + Spark (one command)
+├── docker/
+│   ├── spark/Dockerfile       # Spark 4.1.1 + Iceberg + S3A jars baked in
+│   └── trino/catalog/         # Trino -> Iceberg catalog config
+├── .env.example               # every setting, no secrets
+├── requirements.txt           # scrapers + tests (runs on your machine)
+│
+├── config/
+│   └── scrape_targets.py      # what to scrape: one line per category / store
+├── scrapers/                  # Amazon + Noon (Selenium, raw values)
+├── ingestion/                 # MinIO client + upload to Bronze
+├── transform/
+│   ├── cleaning.py            # THE cleaning rules (pure Python, tested)
+│   └── product_matching.py    # cross-store matching (Gold, in progress)
+├── spark_jobs/
+│   ├── bronze_to_silver.py    # the Silver job: read -> clean -> validate -> write
+│   ├── bronze_reader.py
+│   ├── silver_cleaning.py     # applies transform/cleaning.py in Spark
+│   ├── silver_validation.py   # error + warning rules
+│   ├── silver_writer.py       # Iceberg writes, run_log
+│   └── spark_session.py       # MinIO + Iceberg catalog config
+├── scripts/
+│   ├── run_amazon_ingestion.py
+│   ├── run_noon_ingestion.py
+│   ├── run_spark_job.ps1      # run a Spark job (Windows)
+│   ├── run_spark_job.sh       # run a Spark job (Linux / macOS)
+│   └── check_minio.py         # what is in the bucket
+├── tests/                     # pytest (Spark tests opt-in: RUN_SPARK_TESTS=1)
+├── dags/                      # Airflow DAG (planned)
+├── api/                       # FastAPI (planned)
+├── frontend/                  # web app (planned)
+└── docs/                      # diagrams, data contract
+```
+
+---
+
+## 🗺️ Roadmap
+
+Timeline: **27 Sep 2026 → 25 Nov 2026**, 10-day sprints.
+
+- [x] **Sprint 1:** environment, repository, data contract, first scraping tests
+- [x] **Sprint 2:** scrapers for Amazon + Noon, Bronze layer on MinIO
+- [x] **Sprint 3:** Spark cleaning, validation, quarantine, Iceberg Silver, tests
+- [ ] **Sprint 4:** cross-store matching + Gold star schema
+- [ ] **Sprint 5:** FastAPI + web app + price history
+- [ ] **Sprint 6:** Airflow schedule, monitoring, final demo
+
+---
+
+## 🤝 Contributing
+
+- **Branches:** `main` (stable) · one branch per member / feature. Every change to `main` goes through a Pull Request with one review.
+- **Commits:** the title is the version only, details go in the body.
+
+  | Change | Bump | Example |
+  |---|---|---|
+  | Breaking / new layer | Major | `v2.0.0` |
+  | New feature | Minor | `v2.3.0` |
+  | Fix | Patch | `v2.2.1` |
+
+- **Definition of done:** runs in Docker, tests pass, documented.
 
 ---
 
@@ -166,43 +314,13 @@ docker compose up
 
 | Name | Role |
 |---|---|
-| Ali Saad | Team Leader |
+| **Ali Saad** | Team Leader |
 | Ibrahim Alaa | Team Member |
 | George Bassem | Team Member |
 | Anas Mahmoud | Team Member |
 | Ahmed Hani | Team Member |
 
----
-
-## 🗺️ Roadmap (Agile — 10-day Sprints)
-
-Project timeline: **27/9/2026 → 25/11/2026**
-
-- [x] Sprint 1 — Environment setup, repo structure, data contract, initial scraping tests
-- [x] Sprint 2 — Full ingestion pipeline (scrapers + Airflow DAG) into Bronze layer
-- [x] Sprint 3 — Cleaning, validation, quarantine, unit tests (Silver layer)
-- [ ] Sprint 4 — Product matching + Data Warehouse loading (Gold layer)
-- [ ] Sprint 5 — API + Frontend + Price history (Serving layer)
-- [ ] Sprint 6 — Monitoring, dashboard, bug fixing, documentation, final demo
-
-See `docs/sprint_notes/` for detailed sprint logs.
-
----
-
-## 🤝 Contributing
-
-- **Branches:** `main` (stable) · `dev` (integration) · `feature/*` (individual work)
-- No direct pushes to `main` or `dev` — all changes go through Pull Requests with at least one review
-- **Definition of Done:** runs inside Docker, reviewed, documented, and merged
-
----
-
-## 📄 License
-
-TBD
-
----
-
-## 📬 Contact
-
-For questions about this project, reach out to the team lead, **Ali Saad**, or any team member listed above.
+<div align="center">
+<br>
+<sub>Built with ☕ in Egypt · questions → <b>Ali Saad</b> or any team member</sub>
+</div>

@@ -1,13 +1,101 @@
+# CrossPrice local stack - the same on every machine.
+#
+#   docker compose up -d --build        (first time: builds the Spark image, ~5-10 min)
+#   docker compose ps                   (everything should be "running")
+#
+#   MinIO console   http://localhost:9001   (user/password from .env)
+#   Iceberg catalog http://localhost:8181/v1/config
+#   Trino           http://localhost:8085   or: docker exec -it trino trino --catalog iceberg --schema silver
+#   Spark jobs      .\scripts\run_spark_job.ps1 spark_jobs/bronze_to_silver.py --all     (Windows)
+#                   ./scripts/run_spark_job.sh  spark_jobs/bronze_to_silver.py --all     (Linux / Mac)
+#
+# The scrapers are NOT in Docker: they need a real Chrome, so they run on your machine
+# (python scripts/run_noon_ingestion.py) and write to MinIO on localhost:9000.
+#
+# The bucket is created by the first scraper upload (ingestion/upload_to_minio.py).
+# All settings come from .env (copy .env.example to .env first).
+
+name: crossprice
+
 services:
+  # ---------------------------------------------------------------- storage
   minio:
-    image: quay.io/minio/minio
+    # quay.io/minio/minio now requires a login, so the public Chainguard build is the default.
+    image: ${MINIO_IMAGE:-cgr.dev/chainguard/minio:latest}
     container_name: minio
     command: server /data --console-address ":9001"
-    ports:
-      - "9000:9000"
-      - "9001:9001"
     environment:
-      MINIO_ROOT_USER: admin
-      MINIO_ROOT_PASSWORD: change-me-please
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:?set MINIO_ROOT_USER in .env}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?set MINIO_ROOT_PASSWORD in .env (8+ characters)}
+    ports:
+      - "9000:9000"   # S3 API (scrapers on your machine use localhost:9000)
+      - "9001:9001"   # web console
     volumes:
-      - ./minio-data:/data
+      - minio-data:/data
+    networks: [lakehouse]
+    restart: unless-stopped
+
+  # ---------------------------------------------------------------- Iceberg catalog
+  # Keeps the list of tables (name -> current metadata file) in SQLite on a volume,
+  # so tables survive restarts. The table files themselves live in MinIO under iceberg/.
+  iceberg-rest:
+    image: tabulario/iceberg-rest:0.6.0
+    container_name: iceberg-rest
+    user: root
+    depends_on: [minio]
+    environment:
+      CATALOG_URI: jdbc:sqlite:/catalog/iceberg_catalog.db
+      CATALOG_WAREHOUSE: s3://${MINIO_BUCKET_NAME:-price-intelligence-lake}/iceberg/
+      CATALOG_IO__IMPL: org.apache.iceberg.aws.s3.S3FileIO
+      CATALOG_S3_ENDPOINT: http://minio:9000
+      CATALOG_S3_PATH__STYLE__ACCESS: "true"
+      AWS_ACCESS_KEY_ID: ${MINIO_ROOT_USER}
+      AWS_SECRET_ACCESS_KEY: ${MINIO_ROOT_PASSWORD}
+      AWS_REGION: us-east-1
+    ports:
+      - "8181:8181"
+    volumes:
+      - iceberg-catalog:/catalog
+    networks: [lakehouse]
+    restart: unless-stopped
+
+  # ---------------------------------------------------------------- SQL
+  trino:
+    image: trinodb/trino:450
+    container_name: trino
+    depends_on: [iceberg-rest]
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
+    ports:
+      - "8085:8080"
+    volumes:
+      - ./docker/trino/catalog/iceberg.properties:/etc/trino/catalog/iceberg.properties:ro
+    networks: [lakehouse]
+    restart: unless-stopped
+
+  # ---------------------------------------------------------------- Spark
+  # Idle container with Spark 4.1.1 + Iceberg + S3A jars. Jobs are started in it by
+  # scripts/run_spark_job.ps1 / .sh (they copy the code in and pass .env values).
+  spark:
+    build: ./docker/spark
+    image: crossprice-spark:4.1.1
+    container_name: crossprice-spark
+    depends_on: [iceberg-rest]
+    ports:
+      - "${SPARK_UI_PORT:-4040}:4040"   # Spark UI while a job is running (SPARK_UI_PORT in .env if 4040 is taken)
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    networks: [lakehouse]
+    restart: unless-stopped
+
+volumes:
+  # Fixed names (not prefixed with "crossprice_") so data stays the same volume
+  # even if the stack is recreated or was first started with plain `docker run`.
+  minio-data:
+    name: minio-data
+  iceberg-catalog:
+    name: iceberg-catalog
+
+networks:
+  lakehouse: {}   # created as "crossprice_lakehouse"
