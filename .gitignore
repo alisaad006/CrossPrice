@@ -1,6 +1,19 @@
+# Secrets
 .env
-__pycache__
-.pytest_cache/
-minio-data/
+
+# Python
+__pycache__/
 *.pyc
+.pytest_cache/
 .venv/
+
+# Local data / scraper debug output
+minio-data/
+iphone.json
+*.log
+
+# IDE / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

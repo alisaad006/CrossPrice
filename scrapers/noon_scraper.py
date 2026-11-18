@@ -112,6 +112,43 @@ def page_url(page: int, listing_url: str = DEFAULT_LISTING_URL) -> str:
 # Browser
 # ----------------------------
 
+def installed_chrome_major_version():
+    """Major version of the installed Chrome (e.g. 157), or None if it can't be found.
+
+    undetected-chromedriver downloads the NEWEST driver by default; when Chrome on
+    the PC hasn't updated yet the two don't match and Chrome refuses to start.
+    Override with CHROME_VERSION_MAIN in .env if detection fails.
+    """
+    forced = os.getenv("CHROME_VERSION_MAIN")
+    if forced and forced.strip().isdigit():
+        return int(forced)
+    version = None
+    try:
+        if os.name == "nt":
+            import winreg
+            for hive in (winreg.HKEY_CURRENT_USER, winreg.HKEY_LOCAL_MACHINE):
+                try:
+                    with winreg.OpenKey(hive, r"Software\Google\Chrome\BLBeacon") as key:
+                        version = winreg.QueryValueEx(key, "version")[0]
+                        break
+                except OSError:
+                    continue
+        else:
+            import subprocess
+            for exe in ("google-chrome", "google-chrome-stable", "chromium", "chromium-browser"):
+                try:
+                    version = subprocess.run([exe, "--version"], capture_output=True, text=True,
+                                             timeout=10).stdout
+                    if version:
+                        break
+                except (OSError, subprocess.SubprocessError):
+                    continue
+    except Exception:
+        return None
+    match = re.search(r"(\d+)\.", version or "")
+    return int(match.group(1)) if match else None
+
+
 def build_driver():
     import undetected_chromedriver as uc
 
@@ -126,7 +163,11 @@ def build_driver():
             "profile.managed_default_content_settings.images": 2,  # don't download images
         },
     )
-    driver = uc.Chrome(options=options, headless=HEADLESS)
+    chrome_major = installed_chrome_major_version()
+    if chrome_major:
+        print(f"[NOON] Chrome {chrome_major} found - using the matching ChromeDriver")
+    # version_main=None lets undetected-chromedriver pick the newest driver (old behaviour)
+    driver = uc.Chrome(options=options, headless=HEADLESS, version_main=chrome_major)
     driver.set_page_load_timeout(45)
     return driver
 
