@@ -14,7 +14,7 @@ sys.path.append(str(Path(__file__).resolve().parent.parent))
 
 from ingestion.upload_to_minio import EmptyScrapeError, bronze_partition_date, upload_to_bronze
 from config.scrape_targets import AMAZON_TARGETS, NOON_TARGETS
-from scrapers.amazon_scraper import build_search_url, is_relevant_title
+from scrapers.amazon_scraper import build_search_url, get_next_page, is_relevant_title
 from scrapers.noon_scraper import page_url, parse_listing
 
 
@@ -140,7 +140,7 @@ def test_noon_page_url():
 
 def test_scrape_targets_are_valid():
     for t in AMAZON_TARGETS:
-        assert t["category"] and t["search_term"]
+        assert t["category"] and (t.get("search_terms") or t.get("search_term"))
     for t in NOON_TARGETS:
         assert t["category"] and t["url"].startswith("https://www.noon.com/")
     # same categories on both sides, so they can be matched later
@@ -153,3 +153,88 @@ def test_amazon_search_url_and_filter():
     assert is_relevant_title("Apple iPhone 16 128GB", only_iphones=True)
     assert not is_relevant_title("iPhone 16 Silicone Case", only_iphones=True)
     assert is_relevant_title("Lenovo IdeaPad Slim 3", only_iphones=False)
+
+
+@pytest.mark.parametrize("title", [
+    "Apple iPhone 16e 128GB White",
+    "iPhone 16 Pro Max 256GB 6.9-inch Super Retina XDR display",   # "display" + storage = phone
+    "Apple iPhone Air (256 GB) - Sky Blue",
+    "Apple iPhone 13, 128GB, Midnight (Renewed) Battery Health 90%",
+    "Apple iPhone 17 Pro (256 GB) - Cosmic Orange Standard Edition",  # "stand" inside a word
+    "Apple iPhone XR 64GB",
+    "iPhone Duo 256GB Star White",
+    "موبايل ابل ايفون 15 برو 256 جيجا",
+])
+def test_amazon_filter_keeps_real_phones(title):
+    assert is_relevant_title(title, only_iphones=True)
+
+
+@pytest.mark.parametrize("title", [
+    "Spigen Ultra Hybrid case for iPhone 15",
+    "iPhone 13 replacement screen",
+    "iPhone 16 battery",
+    "Tempered Glass Screen Protector iPhone 16 Pro",
+    "Car mount holder compatible with iPhone 14",
+    "iPhone 16 Pro Max LCD display replacement",
+    "جراب ايفون 15",
+])
+def test_amazon_filter_drops_accessories(title):
+    assert not is_relevant_title(title, only_iphones=True)
+
+
+def test_amazon_search_terms_are_merged_and_deduplicated(monkeypatch):
+    import scripts.run_amazon_ingestion as runner
+
+    results = {
+        "iPhone": [{"source_product_id": "A1"}, {"source_product_id": "A2"}],
+        "iPhone 16": [{"source_product_id": "A2"}, {"source_product_id": "A3"}],
+    }
+    monkeypatch.setattr(runner, "scrape_amazon", lambda search_term, **kw: results[search_term])
+    monkeypatch.setattr(runner, "pause_between_terms", lambda: None)
+    monkeypatch.setattr(runner, "create_session", lambda: None)
+
+    merged = runner.scrape_target({"category": "mobiles", "search_terms": ["iPhone", "iPhone 16"]})
+    assert [p["source_product_id"] for p in merged] == ["A1", "A2", "A3"]
+
+
+def test_amazon_stops_when_blocked(monkeypatch):
+    import scripts.run_amazon_ingestion as runner
+
+    called = []
+    monkeypatch.setattr(runner, "scrape_amazon", lambda search_term, **kw: called.append(search_term) or [])
+    monkeypatch.setattr(runner, "pause_between_terms", lambda: None)
+    monkeypatch.setattr(runner, "create_session", lambda: None)
+
+    runner.scrape_target({"category": "mobiles", "search_terms": ["a", "b", "c", "d"]})
+    assert called == ["a", "b"]   # two empty searches in a row -> stop
+
+
+def test_amazon_next_page_keeps_the_search():
+    from bs4 import BeautifulSoup
+    soup = BeautifulSoup('<a class="s-pagination-next" href="/s?k=iPhone&amp;page=2&amp;qid=1">Next</a>', "html.parser")
+    assert get_next_page(soup) == "https://www.amazon.eg/s?k=iPhone&page=2&qid=1"
+
+
+def test_amazon_bot_check_page_stops_the_run(monkeypatch):
+    import scripts.run_amazon_ingestion as runner
+    from scrapers.amazon_scraper import AmazonBlocked, is_challenge_page
+
+    akamai = ('<meta http-equiv="refresh" content="5; URL=\'/s?k=iPhone&bm-verify=AAQ\'" />'
+              '<script>xhr.open("POST", "/_sec/verify?provider=interstitial", false);</script>')
+    assert is_challenge_page(akamai)
+
+    called = []
+
+    def fake(search_term, **kw):
+        called.append(search_term)
+        if search_term == "b":
+            raise AmazonBlocked("x")
+        return [{"source_product_id": search_term}]
+
+    monkeypatch.setattr(runner, "scrape_amazon", fake)
+    monkeypatch.setattr(runner, "pause_between_terms", lambda: None)
+    monkeypatch.setattr(runner, "create_session", lambda: None)
+
+    merged = runner.scrape_target({"category": "mobiles", "search_terms": ["a", "b", "c"]})
+    assert called == ["a", "b"]                       # stopped right after the bot check
+    assert [p["source_product_id"] for p in merged] == ["a"]   # keeps what it had

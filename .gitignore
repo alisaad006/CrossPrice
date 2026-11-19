@@ -10,6 +10,7 @@ __pycache__/
 # Local data / scraper debug output
 minio-data/
 iphone.json
+debug/
 *.log
 
 # IDE / OS
