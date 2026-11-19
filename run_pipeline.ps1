@@ -3,7 +3,7 @@
 docker compose up -d
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-uv run python -m scrapers.run amazon_scraper
+uv run python -m scrapers.run amazon_scraper --max-pages 3
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
 # Builds the Spark image (cached after the first run), then runs
