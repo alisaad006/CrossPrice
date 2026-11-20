@@ -107,11 +107,11 @@ export function Product({ groups, loading }: { groups: ProductGroup[]; loading: 
           <>
             <div className="chart">
               <ResponsiveContainer width="100%" height={280}>
-                <LineChart data={history} margin={{ top: 10, right: 16, left: 0, bottom: 0 }}>
+                <LineChart data={history} margin={{ top: 10, right: 16, left: 8, bottom: 0 }}>
                   <CartesianGrid strokeDasharray="3 3" opacity={0.3} />
                   <XAxis dataKey="date" />
-                  <YAxis domain={['auto', 'auto']} tickFormatter={(v) => `${(v / 1000).toFixed(1)}k`} width={48} />
-                  <Tooltip formatter={(v) => formatPrice(Number(v))} />
+                  <YAxis domain={['auto', 'auto']} tickFormatter={(v) => `${Math.round(v / 1000)}k`} width={56} />
+                  <Tooltip formatter={(v) => formatPrice(Number(v))} labelStyle={{ color: '#1f2937', fontWeight: 600 }} />
                   <Legend />
                   <Line type="monotone" dataKey="amazon" name="Amazon.eg" stroke="#d97706" strokeWidth={3} connectNulls dot={false} />
                   <Line type="monotone" dataKey="noon" name="Noon" stroke="#5145e5" strokeWidth={3} strokeDasharray="6 4" connectNulls dot={false} />

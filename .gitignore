@@ -25,3 +25,6 @@ frontend/test-results/
 frontend/playwright-report/
 frontend/.env
 frontend/*.tsbuildinfo
+
+# Demo videos (large; shared outside git)
+presentation/*.mp4
