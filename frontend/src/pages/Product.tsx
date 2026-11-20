@@ -1,0 +1,154 @@
+import { useEffect, useState } from 'react';
+import { Link, useParams } from 'react-router-dom';
+import { ArrowRight, ArrowUpRight } from 'lucide-react';
+import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { PhoneImage } from '../components/PhoneImage';
+import { productProvider } from '../lib/api';
+import type { PricePoint, ProductGroup } from '../types/product';
+import { STORES, conditionLabel, formatDate, formatPrice, stockLabel, storeColor, storeLabel } from '../lib/utils';
+
+export function Product({ groups, loading }: { groups: ProductGroup[]; loading: boolean }) {
+  const { id = '' } = useParams();
+  const group = groups.find((g) => g.id === id);
+  const [history, setHistory] = useState<PricePoint[]>([]);
+
+  useEffect(() => {
+    let alive = true;
+    setHistory([]);
+    if (group) productProvider.getHistory(group.id).then((h) => alive && setHistory(h)).catch(() => alive && setHistory([]));
+    return () => {
+      alive = false;
+    };
+  }, [group?.id]);
+
+  if (loading) {
+    return <div className="container page"><div className="empty-state"><div className="spinner" /><p>Loading prices…</p></div></div>;
+  }
+  if (!group) {
+    return (
+      <div className="container page">
+        <div className="empty-state">
+          <h1>Phone not found</h1>
+          <p>It may not be listed today. Browse all phones to find a similar one.</p>
+          <Link to="/phones" className="button primary">Browse phones</Link>
+        </div>
+      </div>
+    );
+  }
+
+  const values = history.flatMap((p) => [p.amazon, p.noon]).filter((v): v is number => v !== null);
+  const title = [group.storage, conditionLabel(group.condition)].filter(Boolean).join(' · ');
+
+  return (
+    <div className="container page">
+      <small className="breadcrumb"><Link to="/">Home</Link> / <Link to="/phones">Phones</Link> / {group.model}</small>
+
+      <section className="product-detail">
+        <div className="detail-image">
+          <PhoneImage src={group.imageUrl} alt={`${group.model} ${group.storage ?? ''}`} size="large" />
+          {group.colors.length > 0 && <p className="color-list">Available in {group.colors.join(', ')}</p>}
+        </div>
+
+        <div className="detail-info">
+          <small>{group.brand} · {title}</small>
+          <h1>{group.model}</h1>
+          <p>Prices updated {formatDate(group.updatedAt)} · {group.offers.length} {group.offers.length === 1 ? 'offer' : 'offers'}</p>
+
+          <div className="detail-offers">
+            {STORES.map((store) => {
+              const offer = group.byStore[store];
+              const best = group.onBothStores && group.cheapest?.store === store;
+              if (!offer) {
+                return (
+                  <div className="offer-card missing" key={store}>
+                    <div>
+                      <span><i className="store-dot" style={{ background: storeColor(store) }} />{storeLabel(store)}</span>
+                      <small>Not sold at {storeLabel(store)} today</small>
+                    </div>
+                  </div>
+                );
+              }
+              return (
+                <div className={best ? 'offer-card best' : 'offer-card'} key={store}>
+                  <div>
+                    <span><i className="store-dot" style={{ background: storeColor(store) }} />{storeLabel(store)}</span>
+                    {best && <span className="cheapest">Cheapest today</span>}
+                    <strong>{formatPrice(offer.price, offer.currency)}</strong>
+                    <small>
+                      {stockLabel(offer.stock)}
+                      {offer.rating ? ` · rating ${offer.rating}` : ''}
+                      {offer.color ? ` · ${offer.color}` : ''}
+                    </small>
+                  </div>
+                  <a href={offer.url} target="_blank" rel="noopener noreferrer" className={best ? 'button primary' : 'button secondary'}>
+                    {best ? 'Buy' : 'View'} at {storeLabel(store)} <ArrowUpRight size={15} />
+                  </a>
+                </div>
+              );
+            })}
+          </div>
+
+          {group.onBothStores && group.cheapest && (
+            <div className="saving-banner">
+              You save by buying at {storeLabel(group.cheapest.store)} <strong>{formatPrice(group.savings)}</strong>
+            </div>
+          )}
+        </div>
+      </section>
+
+      <section className="history-card" aria-labelledby="history-title">
+        <div className="section-heading">
+          <div>
+            <h2 id="history-title">Price history</h2>
+            <p className="muted">Lowest price at each store, day by day</p>
+          </div>
+        </div>
+        {history.length > 1 ? (
+          <>
+            <div className="chart">
+              <ResponsiveContainer width="100%" height={280}>
+                <LineChart data={history} margin={{ top: 10, right: 16, left: 0, bottom: 0 }}>
+                  <CartesianGrid strokeDasharray="3 3" opacity={0.3} />
+                  <XAxis dataKey="date" />
+                  <YAxis domain={['auto', 'auto']} tickFormatter={(v) => `${(v / 1000).toFixed(1)}k`} width={48} />
+                  <Tooltip formatter={(v) => formatPrice(Number(v))} />
+                  <Legend />
+                  <Line type="monotone" dataKey="amazon" name="Amazon.eg" stroke="#d97706" strokeWidth={3} connectNulls dot={false} />
+                  <Line type="monotone" dataKey="noon" name="Noon" stroke="#5145e5" strokeWidth={3} strokeDasharray="6 4" connectNulls dot={false} />
+                </LineChart>
+              </ResponsiveContainer>
+            </div>
+            <div className="history-stats">
+              <div><small>Lowest seen</small><strong>{formatPrice(Math.min(...values))}</strong></div>
+              <div><small>Highest seen</small><strong>{formatPrice(Math.max(...values))}</strong></div>
+              <div><small>Gap today</small><strong>{formatPrice(group.savings)}</strong></div>
+            </div>
+          </>
+        ) : (
+          <p className="muted history-empty">Price history for this phone will appear here after a few days of updates.</p>
+        )}
+      </section>
+
+      <section className="details-grid">
+        <div className="surface">
+          <h2>Phone details</h2>
+          {[
+            ['Brand', group.brand],
+            ['Model', group.model],
+            ['Storage', group.storage ?? 'Not listed'],
+            ['Condition', conditionLabel(group.condition)],
+            ['Colors found', group.colors.join(', ') || 'Not listed'],
+            ['Last updated', formatDate(group.updatedAt)],
+          ].map(([k, v]) => (
+            <div className="detail-line" key={k}><span>{k}</span><strong>{v}</strong></div>
+          ))}
+        </div>
+        <div className="surface">
+          <h2>How we compare</h2>
+          <p>We only compare offers for the same model, storage and condition, so the saving you see is real. Prices are set by each store and may change when you open the offer.</p>
+          <Link to="/about#faq">Questions? Read the FAQ <ArrowRight size={15} /></Link>
+        </div>
+      </section>
+    </div>
+  );
+}

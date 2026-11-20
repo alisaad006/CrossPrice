@@ -1,0 +1,101 @@
+import { useState } from 'react';
+import { Link } from 'react-router-dom';
+import { ArrowRight } from 'lucide-react';
+import { PhoneImage } from '../components/PhoneImage';
+import type { ProductGroup, Store } from '../types/product';
+import { STORES, conditionLabel, formatPrice, storeColor, storeLabel } from '../lib/utils';
+
+export function Compare({ groups, loading }: { groups: ProductGroup[]; loading: boolean }) {
+  const [filter, setFilter] = useState<'all' | Store>('all');
+  const [sort, setSort] = useState<'saving' | 'price'>('saving');
+
+  const matched = groups.filter((g) => g.onBothStores);
+  const rows = matched
+    .filter((g) => filter === 'all' || g.cheapest?.store === filter)
+    .sort((a, b) => (sort === 'price' ? (a.cheapest?.price ?? 0) - (b.cheapest?.price ?? 0) : b.savings - a.savings));
+  const wins = (s: Store) => matched.filter((g) => g.cheapest?.store === s).length;
+  const biggest = Math.max(0, ...matched.map((g) => g.savings));
+
+  return (
+    <div className="container page">
+      <div className="page-head">
+        <div>
+          <small className="breadcrumb">Home / Compare</small>
+          <h1>Compare smarter<span>.</span></h1>
+          <p>Every phone sold by both Amazon.eg and Noon today, side by side, with how much you save.</p>
+        </div>
+      </div>
+
+      <div className="compare-stats">
+        <div><strong>{matched.length}</strong><small>phones on both stores</small></div>
+        <div><strong>{wins('amazon')}<i className="store-dot amazon" /></strong><small>cheaper at Amazon.eg</small></div>
+        <div><strong>{wins('noon')}<i className="store-dot noon" /></strong><small>cheaper at Noon</small></div>
+        <div><strong>{formatPrice(biggest)}</strong><small>biggest gap today</small></div>
+      </div>
+
+      <div className="compare-toolbar">
+        <div className="filter-tabs" role="group" aria-label="Show">
+          {([['all', 'All'], ['amazon', 'Cheaper at Amazon.eg'], ['noon', 'Cheaper at Noon']] as const).map(([v, label]) => (
+            <button type="button" className={filter === v ? 'active' : ''} aria-pressed={filter === v} onClick={() => setFilter(v)} key={v}>
+              {label}
+            </button>
+          ))}
+        </div>
+        <label>
+          Sort
+          <select value={sort} onChange={(e) => setSort(e.target.value as 'saving' | 'price')}>
+            <option value="saving">Biggest saving</option>
+            <option value="price">Lowest price</option>
+          </select>
+        </label>
+      </div>
+
+      <div className="compare-list" aria-busy={loading}>
+        {rows.map((g) => {
+          const max = Math.max(...STORES.map((s) => g.byStore[s]?.price ?? 0));
+          return (
+            <div className="compare-row" key={g.id}>
+              <div className="compare-product">
+                <div className="mini-photo small"><PhoneImage src={g.imageUrl} alt="" /></div>
+                <div>
+                  <strong>{g.model}</strong>
+                  <small>{[g.storage, conditionLabel(g.condition)].filter(Boolean).join(' · ')}</small>
+                </div>
+              </div>
+              <div className="store-prices">
+                {STORES.map((s) => {
+                  const price = g.byStore[s]?.price ?? null;
+                  const best = g.cheapest?.store === s;
+                  return (
+                    <div className="store-price" key={s}>
+                      <span><i className="store-dot" style={{ background: storeColor(s) }} />{storeLabel(s)}</span>
+                      <span className="bar-track" aria-hidden="true">
+                        <span className={best ? 'bar best' : 'bar'} style={{ width: `${price && max ? Math.round((price / max) * 100) : 0}%` }} />
+                      </span>
+                      <strong className={best ? 'best-price' : ''}>{formatPrice(price)}</strong>
+                    </div>
+                  );
+                })}
+              </div>
+              <div className="saving-pill">
+                Save {formatPrice(g.savings)}
+                <small>at {g.cheapest ? storeLabel(g.cheapest.store) : '—'}</small>
+              </div>
+              <Link to={`/product/${encodeURIComponent(g.id)}`} className="round-link" aria-label={`View ${g.model} ${g.storage ?? ''}`}>
+                <ArrowRight size={16} />
+              </Link>
+            </div>
+          );
+        })}
+      </div>
+
+      {!loading && !rows.length && (
+        <div className="empty-state">
+          <h3>No phones to compare here today</h3>
+          <p>None of today’s phones match this filter. Try “All”.</p>
+        </div>
+      )}
+      {!loading && rows.length > 0 && <p className="muted note">Shorter bar means a lower price. The cheaper store’s bar is green.</p>}
+    </div>
+  );
+}

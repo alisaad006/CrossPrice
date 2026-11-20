@@ -1,0 +1,26 @@
+import type { Condition, Store } from '../types/product';
+
+export const STORES: Store[] = ['amazon', 'noon'];
+
+export const formatPrice = (price: number | null | undefined, currency = 'EGP') =>
+  price == null
+    ? '—'
+    : `${currency} ${new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 }).format(price)}`;
+
+export const storeLabel = (s: Store) => (s === 'amazon' ? 'Amazon.eg' : 'Noon');
+export const storeColor = (s: Store) => (s === 'amazon' ? '#ff9900' : '#f4e600');
+
+export const conditionLabel = (c: Condition) =>
+  c === 'refurbished' ? 'Refurbished' : c === 'used' ? 'Used' : 'New';
+
+export const stockLabel = (s: string) =>
+  s === 'in_stock' ? 'In stock' : s === 'low_stock' ? 'Only a few left' : s === 'out_of_stock' ? 'Out of stock' : 'Check availability on the store';
+
+/** "2026-11-19T01:10:00+02:00" -> "19 Nov 2026" */
+export const formatDate = (iso: string | null | undefined) => {
+  if (!iso) return '—';
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime())
+    ? iso
+    : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Africa/Cairo' });
+};
