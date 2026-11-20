@@ -1,0 +1,104 @@
+"""The four serving tables the API reads, rebuilt by Spark at the end of every Gold run.
+
+Why tables and not Trino views: our Iceberg REST catalog (tabulario/iceberg-rest 0.6.0) has no
+view endpoints, so `CREATE VIEW` fails in Trino ("No route for request: GET v1/namespaces/gold/views/...").
+The tables have exactly the names and columns of the views in warehouse/views/*.sql and
+docs/data_contract.md, so the API does not change. If the catalog is upgraded to one that supports
+views, drop these four tables and run scripts/create_gold_views.ps1 instead.
+
+They are always built from the WHOLE Gold tables (all days), not from the batch just processed,
+so running a single day still gives a correct history and latest-day view.
+"""
+
+from pyspark.sql import DataFrame, SparkSession, Window
+from pyspark.sql import functions as F
+
+SERVING_TABLES = ["v_latest_prices", "v_price_comparison", "v_price_history", "v_matched_products"]
+
+
+def _latest_day(fact: DataFrame) -> DataFrame:
+    latest = fact.agg(F.max("dt").alias("_latest"))
+    return fact.join(latest, fact.dt == latest._latest).drop("_latest")
+
+
+def build_latest_prices(fact, dim_product, dim_listing, dim_platform) -> DataFrame:
+    """Cheapest offer per product per store on the latest day (ties: smaller listing_key)."""
+    day = _latest_day(fact)
+    by_store = Window.partitionBy("product_key", "platform_key")
+    ranked = (day.withColumn("listings", F.count(F.lit(1)).over(by_store))
+                 .withColumn("rn", F.row_number().over(by_store.orderBy("price", "listing_key")))
+                 .filter("rn = 1"))
+    return (ranked.join(dim_product.select("product_key", "brand", "model", "storage", "storage_gb", "condition"), "product_key")
+                  .join(dim_platform.select("platform_key", "platform_name"), "platform_key")
+                  .join(dim_listing.select("listing_key", "url", "image_url", "color"), "listing_key", "left")
+                  .select("product_key", "brand", "model", "storage", F.col("storage_gb").cast("int"), "condition",
+                          "platform_key", "platform_name", "dt", F.col("price").cast("decimal(12,2)"),
+                          "url", "image_url", "color", F.col("listings").cast("long")))
+
+
+def build_price_comparison(fact, dim_product) -> DataFrame:
+    """Products sold by both stores on the latest day, side by side (a tie counts as amazon)."""
+    lowest = _latest_day(fact).groupBy("product_key", "dt").agg(
+        F.min(F.when(F.col("platform_key") == "amazon", F.col("price"))).alias("amazon_price"),
+        F.min(F.when(F.col("platform_key") == "noon", F.col("price"))).alias("noon_price"))
+    both = lowest.filter(F.col("amazon_price").isNotNull() & F.col("noon_price").isNotNull())
+    saving = F.abs(F.col("amazon_price") - F.col("noon_price"))
+    return (both.join(dim_product.select("product_key", "brand", "model", "storage", "storage_gb", "condition"), "product_key")
+                .select("product_key", "brand", "model", "storage", F.col("storage_gb").cast("int"), "condition", "dt",
+                        F.col("amazon_price").cast("decimal(12,2)"), F.col("noon_price").cast("decimal(12,2)"),
+                        F.when(F.col("amazon_price") <= F.col("noon_price"), "amazon").otherwise("noon").alias("cheapest_platform"),
+                        saving.cast("decimal(13,2)").alias("saving"),
+                        F.round(saving * 100.0 / F.greatest("amazon_price", "noon_price"), 1).cast("double").alias("saving_pct")))
+
+
+def build_price_history(fact) -> DataFrame:
+    """Lowest price of a product on a store, for every day in Gold."""
+    return (fact.groupBy("product_key", "platform_key", "dt", "date_key")
+                .agg(F.min("price").cast("decimal(12,2)").alias("price"))
+                .select("product_key", "platform_key", "dt", F.col("date_key").cast("int"), "price"))
+
+
+def build_matched_products(fact, dim_product, dim_listing) -> DataFrame:
+    """Every product with its listings, stores, colors and whether both stores sell it."""
+    facts = fact.groupBy("product_key").agg(
+        F.countDistinct("listing_key").cast("long").alias("listings"),
+        F.array_sort(F.collect_set("platform_key")).alias("platforms"),
+        F.min("dt").alias("first_seen"), F.max("dt").alias("last_seen"))
+    colors = dim_listing.groupBy("product_key").agg(F.array_sort(F.collect_set("color")).alias("colors"))  # set drops nulls
+    return (facts.join(dim_product.select("product_key", "brand", "model", "storage", "storage_gb", "condition"), "product_key")
+                 .join(colors, "product_key", "left")
+                 .select("product_key", "brand", "model", "storage", F.col("storage_gb").cast("int"), "condition", "listings",
+                         "platforms",
+                         F.coalesce("colors", F.array().cast("array<string>")).alias("colors"),
+                         (F.array_contains("platforms", "amazon") & F.array_contains("platforms", "noon")).alias("on_both_stores"),
+                         "first_seen", "last_seen"))
+
+
+def build_serving(fact, dim_product, dim_listing, dim_platform) -> dict:
+    return {
+        "v_latest_prices": build_latest_prices(fact, dim_product, dim_listing, dim_platform),
+        "v_price_comparison": build_price_comparison(fact, dim_product),
+        "v_price_history": build_price_history(fact),
+        "v_matched_products": build_matched_products(fact, dim_product, dim_listing),
+    }
+
+
+def refresh_serving_tables(spark: SparkSession, catalog: str = None, local_output: str = None) -> dict:
+    """Rebuild the four tables from the whole Gold layer. Returns {name: location}."""
+    if local_output:
+        base = local_output.rstrip("/")
+        read = lambda n: spark.read.parquet(f"{base}/{n}")  # noqa: E731
+    else:
+        read = lambda n: spark.table(f"{catalog}.gold.{n}")  # noqa: E731
+    tables = build_serving(read("fact_price"), read("dim_product"), read("dim_listing"), read("dim_platform"))
+    out = {}
+    for name, df in tables.items():
+        if local_output:
+            df.write.mode("overwrite").parquet(f"{base}/{name}")
+            out[name] = f"{base}/{name}"
+        else:
+            target = f"{catalog}.gold.{name}"
+            df = spark.createDataFrame(df.collect(), df.schema)   # small; same planning issue as gold_dims._materialise
+            df.writeTo(target).tableProperty("format-version", "2").createOrReplace()
+            out[name] = target
+    return out

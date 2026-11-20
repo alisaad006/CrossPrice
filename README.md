@@ -13,9 +13,9 @@
 
 <img src="https://img.shields.io/badge/Bronze-live-3fb950?style=flat-square" alt="Bronze live">
 <img src="https://img.shields.io/badge/Silver-live-3fb950?style=flat-square" alt="Silver live">
-<img src="https://img.shields.io/badge/Gold-in_progress-d29922?style=flat-square" alt="Gold in progress">
+<img src="https://img.shields.io/badge/Gold-live-3fb950?style=flat-square" alt="Gold live">
 <img src="https://img.shields.io/badge/Airflow-planned-8b97b3?style=flat-square" alt="Airflow planned">
-<img src="https://img.shields.io/badge/tests-87_passing-3fb950?style=flat-square" alt="87 tests passing">
+<img src="https://img.shields.io/badge/tests-164_passing-3fb950?style=flat-square" alt="164 tests passing">
 
 <br>
 
@@ -71,7 +71,7 @@ It is built **data-engineering first**: the website is only the last consumer. T
 | 🥉 **Bronze** | MinIO `bronze/<source>/<category>/dt=YYYY-MM-DD/` | JSON | One file per run, append-only, with run metadata | ✅ Live |
 | ⚙️ **Spark** | `crossprice-spark` container | — | Parse titles, convert types, dedupe per day, validate, quality gate | ✅ Live |
 | 🥈 **Silver** | MinIO `iceberg/silver/` | Iceberg (Parquet) | `products`, `quarantine`, `run_log` | ✅ Live |
-| 🥇 **Gold** | MinIO `iceberg/gold/` | Iceberg (Parquet) | Star schema: `fact_price` + dimensions, cross-store matching | 🚧 Building |
+| 🥇 **Gold** | MinIO `iceberg/gold/` | Iceberg (Parquet) | Star schema: `fact_price` + 4 dimensions, cross-store matching, 4 serving tables for the API | ✅ Live |
 | 🔎 **Trino** | `trino` container | SQL | One query engine over every Iceberg table | ✅ Live |
 | 🖥️ **Serving** | FastAPI + web app | JSON / HTML | Best price per phone, price history | 📋 Planned |
 | ⏰ **Airflow** | Scheduler | — | Runs everything nightly at 01:00 Cairo time | 📋 Planned |
@@ -222,9 +222,19 @@ RUN_SPARK_TESTS=1 python -m pytest tests -v    # + Spark tests (pyspark + Java 1
 
 </details>
 
-### Gold: star schema *(in progress)*
+### Gold: star schema
 
-`fact_price` (one row per product per store per day) with `dim_product`, `dim_platform` and `dim_date`. The planned cross-store match key is **brand + model + storage + condition**.
+`fact_price` (one row per listing per day) with `dim_product`, `dim_listing`, `dim_platform` and `dim_date`. Two listings are the **same product** when category + brand + model + storage + condition match (color is ignored); see `transform/product_matching.py`. The API reads only the four serving tables (`v_*`). Full column list: [`docs/data_contract.md`](docs/data_contract.md).
+
+```powershell
+.\scripts\run_spark_job.ps1 spark_jobs/silver_to_gold.py --all          # build / rebuild Gold
+.\scripts\run_spark_job.ps1 spark_jobs/silver_to_gold.py                # today only
+.\scripts\run_spark_job.ps1 spark_jobs/matching_report.py               # which phones matched, which did not
+```
+
+Every run also rebuilds the 4 tables the API reads (`v_latest_prices`, `v_price_comparison`, `v_price_history`, `v_matched_products`). They are tables, not Trino views, because our Iceberg REST catalog has no view support; see the data contract.
+
+Gold runs 7 checks (row count = Silver, unique listing per day, no empty keys, known store, known date, valid price, every key exists in dim_product / dim_listing) before writing anything; one failure writes nothing and exits 1.
 
 ---
 
@@ -259,21 +269,31 @@ cross-price/
 ├── ingestion/                 # MinIO client + upload to Bronze
 ├── transform/
 │   ├── cleaning.py            # THE cleaning rules (pure Python, tested)
-│   └── product_matching.py    # cross-store matching (Gold, in progress)
+│   └── product_matching.py    # cross-store matching rule + product / listing keys
 ├── spark_jobs/
 │   ├── bronze_to_silver.py    # the Silver job: read -> clean -> validate -> write
 │   ├── bronze_reader.py
 │   ├── silver_cleaning.py     # applies transform/cleaning.py in Spark
 │   ├── silver_validation.py   # error + warning rules
 │   ├── silver_writer.py       # Iceberg writes, run_log
+│   ├── silver_to_gold.py      # the Gold job: keys -> dims + fact -> checks -> write
+│   ├── gold_tables.py         # fact_price, dim_date, dim_platform builders
+│   ├── gold_dims.py           # dim_product, dim_listing (MERGE INTO)
+│   ├── gold_checks.py         # the 7 Gold checks
+│   ├── gold_writer.py         # Gold writes (day replace, create-or-replace)
+│   ├── gold_views.py          # the 4 serving tables the API reads
+│   ├── matching_report.py     # matched / one-store / near-miss report
 │   └── spark_session.py       # MinIO + Iceberg catalog config
 ├── scripts/
 │   ├── run_amazon_ingestion.py
 │   ├── run_noon_ingestion.py
 │   ├── run_spark_job.ps1      # run a Spark job (Windows)
 │   ├── run_spark_job.sh       # run a Spark job (Linux / macOS)
+│   ├── run_tests_in_spark.ps1 # run the Spark tests inside the container
+│   ├── create_gold_views.ps1  # Trino views, for a future catalog with view support
 │   └── check_minio.py         # what is in the bucket
 ├── tests/                     # pytest (Spark tests opt-in: RUN_SPARK_TESTS=1)
+├── warehouse/views/           # Trino definitions of the 4 serving tables
 ├── dags/                      # Airflow DAG (planned)
 ├── api/                       # FastAPI (planned)
 ├── frontend/                  # web app (planned)
@@ -289,7 +309,7 @@ Timeline: **27 Sep 2026 → 25 Nov 2026**, 10-day sprints.
 - [x] **Sprint 1:** environment, repository, data contract, first scraping tests
 - [x] **Sprint 2:** scrapers for Amazon + Noon, Bronze layer on MinIO
 - [x] **Sprint 3:** Spark cleaning, validation, quarantine, Iceberg Silver, tests
-- [ ] **Sprint 4:** cross-store matching + Gold star schema
+- [x] **Sprint 4:** cross-store matching + Gold star schema
 - [ ] **Sprint 5:** FastAPI + web app + price history
 - [ ] **Sprint 6:** Airflow schedule, monitoring, final demo
 
