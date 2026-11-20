@@ -6,6 +6,7 @@
 #   MinIO console   http://localhost:9001   (user/password from .env)
 #   Iceberg catalog http://localhost:8181/v1/config
 #   Trino           http://localhost:8085   or: docker exec -it trino trino --catalog iceberg --schema silver
+#   Airflow         http://localhost:8088   (daily pipeline: dags/mobile_pipeline_dag.py)
 #   API             http://localhost:8000/api/docs   (docker compose up -d --build api)
 #   Spark jobs      .\scripts\run_spark_job.ps1 spark_jobs/bronze_to_silver.py --all     (Windows)
 #                   ./scripts/run_spark_job.sh  spark_jobs/bronze_to_silver.py --all     (Linux / Mac)
@@ -109,6 +110,55 @@ services:
     networks: [lakehouse]
     restart: unless-stopped
 
+  # ---------------------------------------------------------------- Airflow
+  # Daily pipeline (dags/mobile_pipeline_dag.py): scrapers run here (Noon headless),
+  # Spark jobs run in crossprice-spark through the Docker socket. Local only: no login.
+  airflow-db:
+    image: postgres:16-alpine
+    container_name: airflow-db
+    environment:
+      POSTGRES_USER: airflow
+      POSTGRES_PASSWORD: ${AIRFLOW_DB_PASSWORD:-airflow}
+      POSTGRES_DB: airflow
+    volumes:
+      - airflow-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "airflow"]
+      interval: 5s
+      retries: 20
+    networks: [lakehouse]
+    restart: unless-stopped
+
+  airflow:
+    build:
+      context: .
+      dockerfile: docker/airflow/Dockerfile
+    image: crossprice-airflow:3.3.2
+    container_name: crossprice-airflow
+    command: standalone
+    user: "50000:0"            # group 0 can use the Docker socket
+    depends_on:
+      airflow-db:
+        condition: service_healthy
+    environment:
+      AIRFLOW__CORE__EXECUTOR: LocalExecutor
+      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://airflow:${AIRFLOW_DB_PASSWORD:-airflow}@airflow-db/airflow
+      AIRFLOW__CORE__DAGS_FOLDER: /opt/crossprice/dags
+      AIRFLOW__CORE__LOAD_EXAMPLES: "False"
+      AIRFLOW__CORE__DEFAULT_TIMEZONE: Africa/Cairo
+      AIRFLOW__CORE__SIMPLE_AUTH_MANAGER_ALL_ADMINS: "True"
+      AIRFLOW__DAG_PROCESSOR__REFRESH_INTERVAL: "30"
+      MINIO_ENDPOINT: minio:9000          # scrapers upload to MinIO inside the network
+      PYTHONPATH: /opt/crossprice
+    volumes:
+      - .:/opt/crossprice
+      - /var/run/docker.sock:/var/run/docker.sock
+    ports:
+      - "${AIRFLOW_PORT:-8088}:8080"
+    shm_size: 1gb
+    networks: [lakehouse]
+    restart: unless-stopped
+
 volumes:
   # Fixed names (not prefixed with "crossprice_") so data stays the same volume
   # even if the stack is recreated or was first started with plain `docker run`.
@@ -116,6 +166,8 @@ volumes:
     name: minio-data
   iceberg-catalog:
     name: iceberg-catalog
+  airflow-db:
+    name: airflow-db
 
 networks:
   lakehouse: {}   # created as "crossprice_lakehouse"

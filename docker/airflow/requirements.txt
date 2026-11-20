@@ -1,0 +1,8 @@
+# What the scrapers need inside the Airflow container (Spark jobs run in crossprice-spark).
+requests>=2.31
+beautifulsoup4>=4.12
+selenium>=4.20
+undetected-chromedriver>=3.5
+setuptools>=70
+minio>=7.2
+python-dotenv>=1.0

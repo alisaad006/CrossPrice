@@ -14,7 +14,7 @@
 <img src="https://img.shields.io/badge/Bronze-live-3fb950?style=flat-square" alt="Bronze live">
 <img src="https://img.shields.io/badge/Silver-live-3fb950?style=flat-square" alt="Silver live">
 <img src="https://img.shields.io/badge/Gold-live-3fb950?style=flat-square" alt="Gold live">
-<img src="https://img.shields.io/badge/Airflow-planned-8b97b3?style=flat-square" alt="Airflow planned">
+<img src="https://img.shields.io/badge/Airflow-live-3fb950?style=flat-square" alt="Airflow live">
 <img src="https://img.shields.io/badge/tests-164_passing-3fb950?style=flat-square" alt="164 tests passing">
 
 <br>
@@ -74,7 +74,7 @@ It is built **data-engineering first**: the website is only the last consumer. T
 | 🥇 **Gold** | MinIO `iceberg/gold/` | Iceberg (Parquet) | Star schema: `fact_price` + 4 dimensions, cross-store matching, 4 serving tables for the API | ✅ Live |
 | 🔎 **Trino** | `trino` container | SQL | One query engine over every Iceberg table | ✅ Live |
 | 🖥️ **Serving** | FastAPI + web app | JSON / HTML | Best price per phone, price history | 🚧 API live, web app on mock data |
-| ⏰ **Airflow** | Scheduler | — | Runs everything nightly at 01:00 Cairo time | 📋 Planned |
+| ⏰ **Airflow** | Scheduler | — | Runs everything daily at 07:30 Cairo time (Noon scraped at 07:00 on Windows) | ✅ Live |
 
 ---
 
@@ -87,7 +87,7 @@ It is built **data-engineering first**: the website is only the last consumer. T
 | Table format | Apache Iceberg (REST catalog) | Atomic writes, day-level overwrite, snapshots, time travel |
 | Processing | Apache Spark 4.1.1 (PySpark) | Scales from a laptop to a cluster without code changes |
 | Query engine | Trino 450 | SQL on the lakehouse for analysis and for the API |
-| Orchestration | Apache Airflow | Nightly schedule, retries, alerts *(planned)* |
+| Orchestration | Apache Airflow 3 | Daily schedule, retries, a failed run when a store is missing |
 | Serving | FastAPI (API) + React / TypeScript / Vite (web app) | Thin read-only API over Trino; the web app only calls the API |
 | Packaging | Docker Compose | One command, same versions on every machine |
 | Testing | pytest | 87 tests: title parsing, cleaning, validation, writer |
@@ -249,6 +249,25 @@ start http://localhost:8000/api/docs      # try every endpoint in the browser
 
 `/api/health`, `/api/offers`, `/api/products`, `/api/products/{product_key}`, `/api/products/{product_key}/history?days=30`, `/api/comparison`.
 
+### Daily pipeline (Airflow)
+
+Every day, without anyone running anything (`dags/mobile_pipeline_dag.py`, UI: http://localhost:8088):
+
+| Time (Cairo) | Where | Step |
+| --- | --- | --- |
+| 07:00 | Windows scheduled task | scrape Noon with real Chrome → Bronze (Noon refuses headless Chrome) |
+| 07:30 | Airflow | scrape Amazon.eg → Bronze, wait for Noon's file (until ~09:30) |
+| then | Airflow → Spark container | Bronze → Silver → Gold, then check the API |
+
+If one store fails, the other still reaches Gold, but the run is marked **failed** (task `all_stores_ok`).
+
+```powershell
+docker compose up -d --build airflow          # first time ~10 min, then turn the DAG on in the UI
+.\scripts\schedule_noon_scraper.ps1           # once: register the 07:00 Noon task (-Remove to delete)
+```
+
+Rebuild a day without scraping: *Trigger DAG w/ config* → `{"date": "2026-11-19", "scrape": false}`.
+
 ## ✅ Data quality
 
 Every row is checked against **all** rules. Errors send it to `quarantine`; warnings keep it in Silver and add a flag.
@@ -305,7 +324,7 @@ cross-price/
 │   └── check_minio.py         # what is in the bucket
 ├── tests/                     # pytest (Spark tests opt-in: RUN_SPARK_TESTS=1)
 ├── warehouse/views/           # Trino definitions of the 4 serving tables
-├── dags/                      # Airflow DAG (planned)
+├── dags/                      # Airflow DAG: daily scrape -> Bronze -> Silver -> Gold
 ├── api/                       # FastAPI over the Gold serving tables (docs/api_contract.md)
 ├── frontend/                  # web app (planned)
 └── docs/                      # diagrams, data contract

@@ -1,4 +1,5 @@
 import os
+from pathlib import Path
 import random
 import re
 import time
@@ -155,6 +156,11 @@ def build_driver():
     options = uc.ChromeOptions()
     options.add_argument("--lang=en-US")
     options.page_load_strategy = "eager"   # don't wait for ads/trackers
+    if os.getenv("CHROME_NO_SANDBOX", "false").lower() == "true":
+        # Inside Docker (Airflow): Chrome's sandbox can't start and /dev/shm is small.
+        options.add_argument("--no-sandbox")
+        options.add_argument("--disable-dev-shm-usage")
+        options.add_argument("--window-size=1366,900")
     options.add_experimental_option(
         "prefs",
         {
@@ -170,6 +176,18 @@ def build_driver():
     driver = uc.Chrome(options=options, headless=HEADLESS, version_main=chrome_major)
     driver.set_page_load_timeout(45)
     return driver
+
+
+def _save_debug_page(driver, page: int) -> None:
+    """Keep the HTML Noon returned when no products appeared (debug/noon/, ignored by git)."""
+    try:
+        folder = Path(__file__).resolve().parent.parent / "debug" / "noon"
+        folder.mkdir(parents=True, exist_ok=True)
+        path = folder / f"{datetime.now().strftime('%H%M%S')}_p{page}.html"
+        path.write_text(driver.page_source, encoding="utf-8")
+        print(f"[NOON] Saved the page to {path}")
+    except Exception as exc:
+        print(f"[NOON WARN] could not save debug page: {exc}")
 
 
 def _scroll_to_bottom(driver, steps: int = 6, pause: float = 0.35):
@@ -213,7 +231,8 @@ def run_noon_scraper(listing_url: str = DEFAULT_LISTING_URL, category: str = "mo
                     EC.presence_of_all_elements_located((By.XPATH, "//div[@data-qa='plp-product-box']"))
                 )
             except TimeoutException:
-                print(f"[NOON] No products on page {page} - stopping.")
+                print(f"[NOON] No products on page {page} - stopping. Page title: {driver.title!r}")
+                _save_debug_page(driver, page)
                 break
 
             _scroll_to_bottom(driver)
