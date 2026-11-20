@@ -1,0 +1,19 @@
+"""API settings, read from environment variables (docker-compose sets them)."""
+import os
+from dataclasses import dataclass, field
+
+
+def _list(value: str) -> list[str]:
+    return [v.strip() for v in value.split(",") if v.strip()]
+
+
+@dataclass(frozen=True)
+class Settings:
+    trino_host: str = field(default_factory=lambda: os.getenv("TRINO_HOST", "localhost"))
+    trino_port: int = field(default_factory=lambda: int(os.getenv("TRINO_PORT", "8085")))
+    trino_user: str = field(default_factory=lambda: os.getenv("TRINO_USER", "crossprice-api"))
+    trino_catalog: str = field(default_factory=lambda: os.getenv("TRINO_CATALOG", "iceberg"))
+    trino_schema: str = field(default_factory=lambda: os.getenv("TRINO_SCHEMA", "gold"))
+    cache_seconds: int = field(default_factory=lambda: int(os.getenv("API_CACHE_SECONDS", "60")))
+    cors_origins: list[str] = field(default_factory=lambda: _list(
+        os.getenv("CORS_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173")))

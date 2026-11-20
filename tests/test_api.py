@@ -1,0 +1,215 @@
+"""API tests with a fake Gold (no Trino needed). Contract: docs/api_contract.md."""
+import re
+
+import pytest
+
+fastapi = pytest.importorskip("fastapi")
+from fastapi.testclient import TestClient  # noqa: E402
+
+from api.config import Settings  # noqa: E402
+from api.db import _plain, cached  # noqa: E402
+from api.main import create_app  # noqa: E402
+from api.repository import GoldRepository  # noqa: E402
+
+P15 = "0ae588064346c810"
+P17 = "1b2c3d4e5f607182"
+LATEST = [
+    dict(product_key=P15, brand="Apple", model="iPhone 15", storage="128GB", storage_gb=128, condition="New",
+         platform_key="amazon", platform_name="Amazon.eg", dt="2026-11-19", price=45000.0,
+         url="https://www.amazon.eg/dp/B0X", image_url="https://img/a.jpg", color="Black", listings=2),
+    dict(product_key=P15, brand="Apple", model="iPhone 15", storage="128GB", storage_gb=128, condition="New",
+         platform_key="noon", platform_name="Noon", dt="2026-11-19", price=44500.0,
+         url="https://www.noon.com/x", image_url=None, color=None, listings=1),
+    dict(product_key=P17, brand="Apple", model="iPhone 17", storage="256GB", storage_gb=256, condition="Refurbished",
+         platform_key="noon", platform_name="Noon", dt="2026-11-19", price=50000.0,
+         url="https://www.noon.com/y", image_url=None, color="Blue", listings=1),
+]
+MATCHED = [
+    dict(product_key=P15, brand="Apple", model="iPhone 15", storage="128GB", storage_gb=128, condition="New",
+         listings=3, platforms=["amazon", "noon"], colors=["Black"], on_both_stores=True,
+         first_seen="2026-11-17", last_seen="2026-11-19"),
+    dict(product_key=P17, brand="Apple", model="iPhone 17", storage="256GB", storage_gb=256,
+         condition="Refurbished", listings=1, platforms=["noon"], colors=["Blue"], on_both_stores=False,
+         first_seen="2026-11-19", last_seen="2026-11-19"),
+]
+COMPARISON = [
+    dict(product_key=P15, brand="Apple", model="iPhone 15", storage="128GB", storage_gb=128, condition="New",
+         dt="2026-11-19", amazon_price=45000.0, noon_price=44500.0, cheapest_platform="noon", saving=500.0,
+         saving_pct=1.1),
+]
+HISTORY = [
+    dict(product_key=P15, platform_key="amazon", dt="2026-11-17", price=46000.0),
+    dict(product_key=P15, platform_key="noon", dt="2026-11-17", price=45500.0),
+    dict(product_key=P15, platform_key="amazon", dt="2026-11-18", price=45500.0),
+    dict(product_key=P15, platform_key="amazon", dt="2026-11-19", price=45000.0),
+    dict(product_key=P15, platform_key="noon", dt="2026-11-19", price=44500.0),
+]
+
+
+class FakeGold:
+    """Answers the repository's SQL from the lists above; records every call."""
+
+    def __init__(self, fail=False):
+        self.calls, self.fail = [], fail
+
+    def __call__(self, sql, params=()):
+        self.calls.append((sql, params))
+        if self.fail:
+            raise ConnectionError("trino down")
+        if "max(dt) AS dt FROM v_latest_prices" in sql:
+            return [{"dt": max(r["dt"] for r in LATEST)}]
+        if "FROM v_latest_prices" in sql:
+            rows = LATEST if "WHERE" not in sql else [r for r in LATEST if r["product_key"] == params[0]]
+            return sorted(rows, key=lambda r: r["price"]) if "ORDER BY price" in sql else rows
+        if "FROM v_matched_products" in sql:
+            if "product_key = ?" in sql:
+                return [r for r in MATCHED if r["product_key"] == params[0]]
+            if "on_both_stores = ?" in sql:
+                return [r for r in MATCHED if r["on_both_stores"] == params[0]]
+            return MATCHED
+        if "FROM v_price_comparison" in sql:
+            limit = int(re.search(r"LIMIT (\d+)", sql).group(1))
+            return COMPARISON[:limit]
+        if "FROM v_price_history" in sql:
+            key, offset = params
+            latest = max(r["dt"] for r in HISTORY)
+            from datetime import date, timedelta
+            start = (date.fromisoformat(latest) + timedelta(days=offset)).isoformat()
+            return [r for r in HISTORY if r["product_key"] == key and r["dt"] > start]
+        raise AssertionError(f"unexpected SQL: {sql}")
+
+
+@pytest.fixture
+def fake():
+    return FakeGold()
+
+
+@pytest.fixture
+def client(fake):
+    return TestClient(create_app(GoldRepository(fake), Settings()))
+
+
+def test_health_ok(client):
+    r = client.get("/api/health")
+    assert r.status_code == 200
+    assert r.json() == {"status": "ok", "latest_date": "2026-11-19"}
+
+
+def test_health_down():
+    c = TestClient(create_app(GoldRepository(FakeGold(fail=True)), Settings()))
+    r = c.get("/api/health")
+    assert r.status_code == 503 and r.json() == {"status": "down"}
+
+
+def test_offers_shape_matches_frontend_adapter(client):
+    r = client.get("/api/offers")
+    assert r.status_code == 200
+    offers = r.json()
+    assert len(offers) == 3
+    first = offers[0]
+    # fields frontend/src/lib/adapter.ts reads
+    for f in ("source", "source_product_id", "title", "brand", "model", "storage", "color", "condition",
+              "price", "currency", "stock_status", "url", "image_url", "dt", "product_key"):
+        assert f in first
+    assert first["source"] in ("amazon", "noon")
+    assert first["condition"] == "new"            # lower-case for the frontend
+    assert first["title"] == "Apple iPhone 15 128GB"
+    assert {o["source"] for o in offers if o["product_key"] == P15} == {"amazon", "noon"}
+
+
+def test_products_and_filter(client):
+    assert len(client.get("/api/products").json()) == 2
+    both = client.get("/api/products", params={"on_both_stores": "true"}).json()
+    assert [p["product_key"] for p in both] == [P15]
+    assert both[0]["platforms"] == ["amazon", "noon"] and both[0]["condition"] == "new"
+
+
+def test_product_detail_has_offers_cheapest_first(client):
+    r = client.get(f"/api/products/{P15}")
+    assert r.status_code == 200
+    body = r.json()
+    assert body["model"] == "iPhone 15" and body["on_both_stores"] is True
+    assert [o["source"] for o in body["offers"]] == ["noon", "amazon"]
+
+
+def test_product_not_found(client):
+    r = client.get("/api/products/ffffffffffffffff")
+    assert r.status_code == 404
+
+
+@pytest.mark.parametrize("bad", ["abc", "0AE588064346C810", "0ae588064346c810x", "'; DROP TABLE x;--"])
+def test_bad_product_key_rejected_before_sql(client, fake, bad):
+    r = client.get(f"/api/products/{bad}/history")
+    assert r.status_code in (404, 422)
+    assert not any("v_price_history" in sql for sql, _ in fake.calls)
+
+
+def test_history_pivots_stores_per_day(client):
+    r = client.get(f"/api/products/{P15}/history", params={"days": 30})
+    assert r.status_code == 200
+    assert r.json() == [
+        {"date": "2026-11-17", "amazon": 46000.0, "noon": 45500.0},
+        {"date": "2026-11-18", "amazon": 45500.0, "noon": None},
+        {"date": "2026-11-19", "amazon": 45000.0, "noon": 44500.0},
+    ]
+
+
+def test_history_days_window_and_params(client, fake):
+    r = client.get(f"/api/products/{P15}/history", params={"days": 1})
+    assert [p["date"] for p in r.json()] == ["2026-11-19"]
+    sql, params = fake.calls[-1]
+    assert params == (P15, -1) and "?" in sql        # values bound, not pasted into SQL
+
+
+@pytest.mark.parametrize("days", [0, 366, -5])
+def test_history_days_bounds(client, days):
+    assert client.get(f"/api/products/{P15}/history", params={"days": days}).status_code == 422
+
+
+def test_comparison(client):
+    r = client.get("/api/comparison", params={"limit": 10})
+    assert r.status_code == 200
+    row = r.json()[0]
+    assert row["cheapest_platform"] == "noon" and row["saving"] == 500.0 and row["saving_pct"] == 1.1
+    assert client.get("/api/comparison", params={"limit": 0}).status_code == 422
+
+
+def test_trino_down_gives_503_not_500():
+    c = TestClient(create_app(GoldRepository(FakeGold(fail=True)), Settings()))
+    for path in ("/api/offers", "/api/products", f"/api/products/{P15}", "/api/comparison"):
+        r = c.get(path)
+        assert r.status_code == 503, path
+        assert "trino" not in r.text.lower()      # no internals leaked
+
+
+def test_cors_allows_frontend_origin(client):
+    r = client.get("/api/health", headers={"Origin": "http://localhost:5173"})
+    assert r.headers.get("access-control-allow-origin") == "http://localhost:5173"
+    r = client.get("/api/health", headers={"Origin": "http://evil.example"})
+    assert "access-control-allow-origin" not in r.headers
+
+
+def test_cache_reuses_answer():
+    calls = []
+
+    def q(sql, params=()):
+        calls.append(sql)
+        return [{"n": len(calls)}]
+    c = cached(q, seconds=60)
+    assert c("SELECT 1", ()) == c("SELECT 1", ()) == [{"n": 1}]
+    c("SELECT 2", ())
+    assert len(calls) == 2
+
+
+def test_plain_converts_trino_types():
+    from datetime import date
+    from decimal import Decimal
+    assert _plain(Decimal("45000.50")) == 45000.5
+    assert _plain(date(2026, 11, 19)) == "2026-11-19"
+    assert _plain(["a", Decimal("1")]) == ["a", 1.0]
+
+
+def test_openapi_lists_all_endpoints(client):
+    paths = set(client.get("/api/openapi.json").json()["paths"])
+    assert paths == {"/api/health", "/api/offers", "/api/products", "/api/products/{product_key}",
+                     "/api/products/{product_key}/history", "/api/comparison"}

@@ -73,7 +73,7 @@ It is built **data-engineering first**: the website is only the last consumer. T
 | 🥈 **Silver** | MinIO `iceberg/silver/` | Iceberg (Parquet) | `products`, `quarantine`, `run_log` | ✅ Live |
 | 🥇 **Gold** | MinIO `iceberg/gold/` | Iceberg (Parquet) | Star schema: `fact_price` + 4 dimensions, cross-store matching, 4 serving tables for the API | ✅ Live |
 | 🔎 **Trino** | `trino` container | SQL | One query engine over every Iceberg table | ✅ Live |
-| 🖥️ **Serving** | FastAPI + web app | JSON / HTML | Best price per phone, price history | 📋 Planned |
+| 🖥️ **Serving** | FastAPI + web app | JSON / HTML | Best price per phone, price history | 🚧 API live, web app on mock data |
 | ⏰ **Airflow** | Scheduler | — | Runs everything nightly at 01:00 Cairo time | 📋 Planned |
 
 ---
@@ -88,7 +88,7 @@ It is built **data-engineering first**: the website is only the last consumer. T
 | Processing | Apache Spark 4.1.1 (PySpark) | Scales from a laptop to a cluster without code changes |
 | Query engine | Trino 450 | SQL on the lakehouse for analysis and for the API |
 | Orchestration | Apache Airflow | Nightly schedule, retries, alerts *(planned)* |
-| Serving | FastAPI + HTML/CSS/JS | *(planned)* |
+| Serving | FastAPI (API) + React / TypeScript / Vite (web app) | Thin read-only API over Trino; the web app only calls the API |
 | Packaging | Docker Compose | One command, same versions on every machine |
 | Testing | pytest | 87 tests: title parsing, cleaning, validation, writer |
 
@@ -238,6 +238,17 @@ Gold runs 7 checks (row count = Silver, unique listing per day, no empty keys, k
 
 ---
 
+### API
+
+Read-only JSON over the four Gold serving tables, through Trino. Endpoints and examples: [`docs/api_contract.md`](docs/api_contract.md).
+
+```powershell
+docker compose up -d --build api          # first time / after code changes
+start http://localhost:8000/api/docs      # try every endpoint in the browser
+```
+
+`/api/health`, `/api/offers`, `/api/products`, `/api/products/{product_key}`, `/api/products/{product_key}/history?days=30`, `/api/comparison`.
+
 ## ✅ Data quality
 
 Every row is checked against **all** rules. Errors send it to `quarantine`; warnings keep it in Silver and add a flag.
@@ -295,7 +306,7 @@ cross-price/
 ├── tests/                     # pytest (Spark tests opt-in: RUN_SPARK_TESTS=1)
 ├── warehouse/views/           # Trino definitions of the 4 serving tables
 ├── dags/                      # Airflow DAG (planned)
-├── api/                       # FastAPI (planned)
+├── api/                       # FastAPI over the Gold serving tables (docs/api_contract.md)
 ├── frontend/                  # web app (planned)
 └── docs/                      # diagrams, data contract
 ```

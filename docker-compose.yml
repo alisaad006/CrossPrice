@@ -6,6 +6,7 @@
 #   MinIO console   http://localhost:9001   (user/password from .env)
 #   Iceberg catalog http://localhost:8181/v1/config
 #   Trino           http://localhost:8085   or: docker exec -it trino trino --catalog iceberg --schema silver
+#   API             http://localhost:8000/api/docs   (docker compose up -d --build api)
 #   Spark jobs      .\scripts\run_spark_job.ps1 spark_jobs/bronze_to_silver.py --all     (Windows)
 #                   ./scripts/run_spark_job.sh  spark_jobs/bronze_to_silver.py --all     (Linux / Mac)
 #
@@ -86,6 +87,25 @@ services:
       - "${SPARK_UI_PORT:-4040}:4040"   # Spark UI while a job is running (SPARK_UI_PORT in .env if 4040 is taken)
     extra_hosts:
       - "host.docker.internal:host-gateway"
+    networks: [lakehouse]
+    restart: unless-stopped
+
+  # ---------------------------------------------------------------- API
+  # Read-only JSON over the Gold serving tables (docs/api_contract.md). Talks to Trino inside the network.
+  api:
+    build:
+      context: .
+      dockerfile: api/Dockerfile
+    image: crossprice-api:1.0
+    container_name: crossprice-api
+    depends_on: [trino]
+    environment:
+      TRINO_HOST: trino
+      TRINO_PORT: "8080"
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173,http://127.0.0.1:5173}
+      API_CACHE_SECONDS: ${API_CACHE_SECONDS:-60}
+    ports:
+      - "${API_PORT:-8000}:8000"
     networks: [lakehouse]
     restart: unless-stopped
 
