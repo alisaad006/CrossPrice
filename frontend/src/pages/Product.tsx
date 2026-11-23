@@ -7,6 +7,12 @@ import { productProvider } from '../lib/api';
 import type { PricePoint, ProductGroup } from '../types/product';
 import { STORES, conditionLabel, formatDate, formatPrice, stockLabel, storeColor, storeLabel } from '../lib/utils';
 
+/** "2026-11-20" -> "20 Nov" (short axis labels that fit on phones). */
+const formatDay = (d: string) => {
+  const t = new Date(`${d}T00:00:00`);
+  return Number.isNaN(t.getTime()) ? d : t.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+};
+
 export function Product({ groups, loading }: { groups: ProductGroup[]; loading: boolean }) {
   const { id = '' } = useParams();
   const group = groups.find((g) => g.id === id);
@@ -107,12 +113,12 @@ export function Product({ groups, loading }: { groups: ProductGroup[]; loading: 
           <>
             <div className="chart">
               <ResponsiveContainer width="100%" height={280}>
-                <LineChart data={history} margin={{ top: 10, right: 16, left: 8, bottom: 0 }}>
+                <LineChart data={history} margin={{ top: 10, right: 18, left: 4, bottom: 4 }}>
                   <CartesianGrid strokeDasharray="3 3" opacity={0.3} />
-                  <XAxis dataKey="date" />
-                  <YAxis domain={['auto', 'auto']} tickFormatter={(v) => `${Math.round(v / 1000)}k`} width={56} />
+                  <XAxis dataKey="date" tick={{ fontSize: 11 }} tickMargin={8} tickFormatter={(d: string) => formatDay(d)} minTickGap={18} />
+                  <YAxis domain={['auto', 'auto']} tickFormatter={(v) => `${Math.round(v / 1000)}k`} width={48} tick={{ fontSize: 11 }} />
                   <Tooltip formatter={(v) => formatPrice(Number(v))} labelStyle={{ color: '#1f2937', fontWeight: 600 }} />
-                  <Legend />
+                  <Legend verticalAlign="top" align="right" height={30} iconType="plainline" wrapperStyle={{ fontSize: 12 }} />
                   <Line type="monotone" dataKey="amazon" name="Amazon.eg" stroke="#d97706" strokeWidth={3} connectNulls dot={false} />
                   <Line type="monotone" dataKey="noon" name="Noon" stroke="#5145e5" strokeWidth={3} strokeDasharray="6 4" connectNulls dot={false} />
                 </LineChart>

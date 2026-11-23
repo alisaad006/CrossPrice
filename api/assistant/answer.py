@@ -9,9 +9,16 @@ COND = {"new": {"ar": "جديد", "en": "new"}, "used": {"ar": "مستعمل", "
 NEEDS_MODEL = ("price", "compare", "history")
 
 
+FSI, PDI = "\u2068", "\u2069"   # Unicode isolates: keep "iPhone 17 Pro Max 256GB" / "90,900" in order inside Arabic text
+
+
+def iso(s, lang):
+    return f"{FSI}{s}{PDI}" if lang == "ar" else s
+
+
 def egp(v, lang):
     s = f"{int(round(v)):,}"
-    return f"{s} جنيه" if lang == "ar" else f"EGP {s}"
+    return f"{iso(s, lang)} جنيه" if lang == "ar" else f"EGP {s}"
 
 
 def storage_label(gb):
@@ -19,10 +26,9 @@ def storage_label(gb):
 
 
 def phone_name(o, lang, with_cond=True):
-    parts = [o["model"], o.get("storage") or storage_label(o.get("storage_gb"))]
-    if with_cond and o.get("condition"):
-        parts.append(COND.get(o["condition"], {}).get(lang, o["condition"]))
-    return " ".join(p for p in parts if p)
+    name = " ".join(p for p in (o["model"], o.get("storage") or storage_label(o.get("storage_gb"))) if p)
+    cond = COND.get(o["condition"], {}).get(lang, o["condition"]) if with_cond and o.get("condition") else ""
+    return (iso(name, lang) + (" " + cond if cond else "")).strip()
 
 
 def match(o, e, use_store=True, use_storage=True, use_cond=True):

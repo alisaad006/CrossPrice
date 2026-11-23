@@ -7,7 +7,6 @@ import { Phones } from './pages/Phones';
 import { Compare } from './pages/Compare';
 import { Product } from './pages/Product';
 import { About } from './pages/About';
-import { Ask } from './pages/Ask';
 import { groupOffers } from './lib/adapter';
 import { isApiMode, productProvider } from './lib/api';
 import type { Offer } from './types/product';
@@ -60,7 +59,6 @@ function App() {
           <Route path="phones" element={<Phones groups={groups} loading={loading} />} />
           <Route path="compare" element={<Compare groups={groups} loading={loading} />} />
           <Route path="product/:id" element={<Product groups={groups} loading={loading} />} />
-          <Route path="ask" element={<Ask />} />
           <Route path="about" element={<About />} />
           <Route path="*" element={<NotFound />} />
         </Route>

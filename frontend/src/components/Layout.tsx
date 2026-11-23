@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { ArrowRight, Menu, Moon, Sun, X } from 'lucide-react';
+import { ChatWidget } from './ChatWidget';
 
 const THEME_KEY = 'crossprice-theme';
 
@@ -50,7 +51,6 @@ export function Layout() {
           <NavLink to="/" end>Home</NavLink>
           <NavLink to="/phones">Phones</NavLink>
           <NavLink to="/compare">Compare</NavLink>
-          <NavLink to="/ask">Ask</NavLink>
           <NavLink to="/about">About</NavLink>
         </nav>
         <div className="nav-actions">
@@ -111,6 +111,7 @@ export function Layout() {
           <span>Prices and availability are set by each store and may change.</span>
         </div>
       </footer>
+      <ChatWidget />
     </div>
   );
 }
