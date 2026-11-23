@@ -1,0 +1,95 @@
+"""Question → intent + entities.  The trained model finds WHAT is asked and WHICH words are the phone,
+storage, condition, store and budget; small normalisers turn those words into clean values."""
+import os, re
+from .text import tokenize, is_arabic
+from . import vocab as V
+from .model import Assistant
+
+MODEL_PATH = os.path.join(os.path.dirname(__file__), "model.npz")
+FRANCO = {"arkhas", "eh", "3ayez", "fein", "bkam", "se3r", "kam", "wala", "mnen", "a4tery", "ta7t", "alf", "ageeb", "ma3aya", "3andoko",
+          "ezayak", "shokran", "a2al", "le7ad", "gedid", "mosta3mal", "3orood", "akbar", "tawfeer", "nezel", "tele3", "se3ro"}
+_model = None
+
+
+def get_model():
+    global _model
+    if _model is None:
+        _model, _ = Assistant.load(MODEL_PATH)
+    return _model
+
+
+def spans(tokens, tags):
+    out, cur, kind = [], [], None
+    for t, g in zip(tokens, tags):
+        if g.startswith("B-") or (g.startswith("I-") and g[2:] != kind):
+            if cur: out.append((kind, cur))
+            cur, kind = [t], g[2:]
+        elif g.startswith("I-"):
+            cur.append(t)
+        else:
+            if cur: out.append((kind, cur))
+            cur, kind = [], None
+    if cur: out.append((kind, cur))
+    return out
+
+
+def read_model(words):
+    num, extra = None, []
+    for w in words:
+        if re.fullmatch(r"1[1-8]", w): num = w
+        elif re.fullmatch(r"1[1-8]e", w): num = w[:-1]; extra.append("e")
+        elif w in V.VARIANT_READ: extra.append(V.VARIANT_READ[w])
+    if num is None:
+        for name in ("Air", "Duo", "SE"):
+            if name in extra: return f"iPhone {name}", True
+        return None, False
+    name = f"iPhone {num}" + ("e" if "e" in extra else "")
+    if "Pro" in extra or "Max" in extra: name += " Pro"
+    if "Max" in extra: name += " Max"
+    elif "Plus" in extra: name += " Plus"
+    elif "mini" in extra: name += " mini"
+    return name, name in V.MODELS
+
+
+def read_storage(words):
+    for i, w in enumerate(words):
+        if w.isdigit():
+            n = int(w)
+            if n in (1, 2) and (i + 1 < len(words) and words[i + 1] in V.TB_WORDS): return n * 1024
+            if n in (1, 2): return n * 1024
+            if n in (64, 128, 256, 512): return n
+    return None
+
+
+def read_price(words):
+    nums = [int(w) for w in words if w.isdigit()]
+    if not nums: return None
+    v = nums[0]
+    if any(w in V.THOUSAND_WORDS for w in words) or v < 1000:
+        v *= 1000
+    return v if 1000 <= v <= 500000 else None
+
+
+def parse(question: str, model: Assistant = None):
+    tokens = tokenize(question)[:40]
+    model = model or get_model()
+    intent, conf, tags = model.predict(tokens)
+    ent = {"model": None, "exact_model": False, "storage_gb": None, "condition": None, "store": None, "max_price": None, "min_price": None}
+    for kind, words in spans(tokens, tags):
+        if kind == "MODEL" and ent["model"] is None:
+            ent["model"], ent["exact_model"] = read_model(words)
+        elif kind == "STORAGE" and ent["storage_gb"] is None:
+            ent["storage_gb"] = read_storage(words)
+        elif kind == "COND" and ent["condition"] is None:
+            ent["condition"] = next((V.COND_READ[w] for w in words if w in V.COND_READ), None)
+        elif kind == "STORE" and ent["store"] is None:
+            ent["store"] = next((V.STORE_READ[w] for w in words if V.STORE_READ.get(w)), None)
+        elif kind == "PRICE":
+            v = read_price(words)
+            if v:
+                i = tokens.index(words[0])
+                before = set(tokens[max(0, i - 3):i])
+                ent["min_price" if before & V.MIN_WORDS else "max_price"] = v
+    lang = "ar" if is_arabic(question) or (set(tokens) & FRANCO) else "en"
+    return {"question": question, "tokens": tokens, "tags": tags, "intent": intent, "confidence": round(conf, 3),
+            "entities": ent, "lang": lang}

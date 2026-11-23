@@ -1,4 +1,4 @@
-"""API tests with a fake Gold (no Trino needed). Contract: docs/api_contract.md."""
+"""API tests with a fake Gold (no Trino needed). Real-data check: debug/run_api_check or docs/api_contract.md."""
 import re
 
 import pytest
@@ -212,4 +212,4 @@ def test_plain_converts_trino_types():
 def test_openapi_lists_all_endpoints(client):
     paths = set(client.get("/api/openapi.json").json()["paths"])
     assert paths == {"/api/health", "/api/offers", "/api/products", "/api/products/{product_key}",
-                     "/api/products/{product_key}/history", "/api/comparison"}
+                     "/api/products/{product_key}/history", "/api/comparison", "/api/ask"}

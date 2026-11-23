@@ -77,3 +77,32 @@ export interface PricePoint {
   amazon: number | null;
   noon: number | null;
 }
+
+/** One phone offer inside an assistant answer (same fields as /api/offers). */
+export interface AskOffer {
+  product_key: string;
+  model: string;
+  storage: string | null;
+  storage_gb: number | null;
+  condition: string | null;
+  source: Store;
+  store_name: string;
+  price: number;
+  url: string | null;
+  image_url: string | null;
+  dt: string | null;
+}
+
+/** Reply of GET /api/ask. */
+export interface AskReply {
+  intent: string;
+  confidence?: number;
+  lang: 'ar' | 'en';
+  answer: string;
+  offers: AskOffer[];
+  rows: unknown[];
+  history: PricePoint[];
+  suggestions?: string[];
+  /** The phone this answer was about; sent back with the next question so follow-ups work. */
+  context?: { model: string; exact_model?: boolean; storage_gb: number | null; condition: string | null };
+}

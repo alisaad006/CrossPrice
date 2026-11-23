@@ -50,6 +50,7 @@ export function Layout() {
           <NavLink to="/" end>Home</NavLink>
           <NavLink to="/phones">Phones</NavLink>
           <NavLink to="/compare">Compare</NavLink>
+          <NavLink to="/ask">Ask</NavLink>
           <NavLink to="/about">About</NavLink>
         </nav>
         <div className="nav-actions">

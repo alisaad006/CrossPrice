@@ -1,0 +1,211 @@
+"""Turn intent + entities into an answer, using ONLY the Gold serving tables (through GoldRepository).
+Every number in an answer comes from the data; the model never invents a price."""
+import re
+
+OTHER_BRANDS = re.compile(r"samsung|سامسونج|galaxy|جالاكسي|xiaomi|شاومي|redmi|ريدمي|oppo|اوبو|realme|ريلمي|huawei|هواوي|honor|هونر|"
+                          r"pixel|بيكسل|infinix|انفينكس|vivo|فيفو|nokia|نوكيا|motorola|tecno|تكنو")
+STORE = {"amazon": {"ar": "أمازون", "en": "Amazon.eg"}, "noon": {"ar": "نون", "en": "Noon"}}
+COND = {"new": {"ar": "جديد", "en": "new"}, "used": {"ar": "مستعمل", "en": "used"}, "refurbished": {"ar": "مجدد", "en": "refurbished"}}
+NEEDS_MODEL = ("price", "compare", "history")
+
+
+def egp(v, lang):
+    s = f"{int(round(v)):,}"
+    return f"{s} جنيه" if lang == "ar" else f"EGP {s}"
+
+
+def storage_label(gb):
+    return None if not gb else (f"{gb // 1024}TB" if gb >= 1024 else f"{gb}GB")
+
+
+def phone_name(o, lang, with_cond=True):
+    parts = [o["model"], o.get("storage") or storage_label(o.get("storage_gb"))]
+    if with_cond and o.get("condition"):
+        parts.append(COND.get(o["condition"], {}).get(lang, o["condition"]))
+    return " ".join(p for p in parts if p)
+
+
+def match(o, e, use_store=True, use_storage=True, use_cond=True):
+    if e.get("model"):
+        if e.get("exact_model"):
+            if o["model"] != e["model"]: return False
+        elif not o["model"].startswith(e["model"]): return False
+    if use_storage and e.get("storage_gb") and o.get("storage_gb") != e["storage_gb"]: return False
+    if use_cond and e.get("condition") and o.get("condition") != e["condition"]: return False
+    if use_store and e.get("store") and o.get("source") != e["store"]: return False
+    if e.get("max_price") and o["price"] > e["max_price"]: return False
+    if e.get("min_price") and o["price"] < e["min_price"]: return False
+    return True
+
+
+def card(o):
+    return {k: o.get(k) for k in ("product_key", "model", "storage", "storage_gb", "condition", "source", "store_name", "price", "url", "image_url", "dt")}
+
+
+def filtered(offers, e):
+    """Offers that match; if nothing matches, relax storage, then condition, then store — and say what was relaxed."""
+    steps = [dict(), dict(use_storage=False), dict(use_storage=False, use_cond=False), dict(use_storage=False, use_cond=False, use_store=False)]
+    for i, kw in enumerate(steps):
+        found = [o for o in offers if o.get("price") and match(o, e, **kw)]
+        if found:
+            relaxed = [k for k, flag in (("storage", "use_storage"), ("condition", "use_cond"), ("store", "use_store"))
+                       if kw.get(flag) is False and e.get({"storage": "storage_gb", "condition": "condition", "store": "store"}[k])]
+            return found, relaxed
+    return [], []
+
+
+def say(lang, ar, en):
+    return ar if lang == "ar" else en
+
+
+def relaxed_note(relaxed, lang):
+    if not relaxed: return ""
+    names = {"storage": ("المساحة", "storage"), "condition": ("الحالة", "condition"), "store": ("المتجر", "store")}
+    items = [names[r][0 if lang == "ar" else 1] for r in relaxed]
+    return say(lang, f" (مالقيتش نفس {' و'.join(items)} بالظبط، فده أقرب حاجة)", f" (no exact match for the {' and '.join(items)}, so this is the closest)")
+
+
+def answer(parsed, repo, context=None):
+    lang, intent, e = parsed["lang"], parsed["intent"], dict(parsed["entities"])
+    q = parsed["question"]
+    # follow-up questions ("and its price history?") reuse the phone from the previous answer
+    if context and not e.get("model") and intent in NEEDS_MODEL + ("cheapest",):
+        for k in ("model", "exact_model", "storage_gb", "condition"):
+            if context.get(k) is not None and e.get(k) in (None, False): e[k] = context[k]
+    # a bare phone name ("iPhone 15 Pro 256GB") is a price question
+    if parsed["confidence"] < 0.6 and e.get("model") and intent not in NEEDS_MODEL:
+        intent = "price"
+    out = {"intent": intent, "confidence": parsed["confidence"], "entities": e, "lang": lang, "offers": [], "rows": [], "history": []}
+
+    if OTHER_BRANDS.search(q.lower()):
+        out.update(intent="other", answer=say(lang, "حاليًا بنقارن أسعار الآيفون بس بين أمازون ونون. اسألني عن أي موديل آيفون.",
+                                                "For now CrossPrice compares iPhone prices only (Amazon.eg vs Noon). Ask me about any iPhone."))
+        return out
+    if intent == "other":
+        out["answer"] = say(lang, "أهلًا! أنا مساعد CrossPrice. اسألني مثلًا: «أرخص آيفون 15 برو»، «آيفون 16 بكام؟»، «أمازون ولا نون لآيفون 17؟» أو «إيه أحسن العروض النهارده؟»",
+                            "Hi! I'm the CrossPrice assistant. Try: “cheapest iPhone 15 Pro”, “how much is the iPhone 16?”, “Amazon or Noon for iPhone 17?” or “best deals today”.")
+        out["suggestions"] = suggestions(lang)
+        return out
+    if intent in NEEDS_MODEL and not e.get("model"):
+        out["answer"] = say(lang, "أي موبايل تقصد؟ اكتب الموديل، مثلًا: آيفون 16 برو 256.", "Which phone do you mean? Add the model, e.g. iPhone 16 Pro 256GB.")
+        return out
+
+    offers = repo.offers()
+    if intent == "deals":
+        return _deals(out, repo, e, lang)
+    found, relaxed = filtered(offers, e)
+    if not found:
+        out["answer"] = say(lang, "مالقيتش موبايل بالمواصفات دي في أسعار النهارده.", "I couldn't find a phone like that in today's prices.")
+        if e.get("max_price"):
+            out["answer"] += say(lang, " جرّب ميزانية أعلى شوية.", " Try a slightly higher budget.")
+        return out
+    found.sort(key=lambda o: o["price"])
+    note = relaxed_note(relaxed, lang)
+
+    if intent == "cheapest":
+        # no condition asked → people usually mean a new phone; mention a cheaper refurbished/used one separately
+        new = [o for o in found if o.get("condition") == "new"]
+        alt = None
+        if not e.get("condition") and new:
+            alt = found[0] if found[0].get("condition") != "new" else None
+            found = new
+        best = found[0]
+        other = next((o for o in offers if o["product_key"] == best["product_key"] and o["source"] != best["source"]), None)
+        txt = say(lang, f"أرخص {phone_name(best, lang)}: {egp(best['price'], lang)} في {STORE[best['source']]['ar']}",
+                  f"Cheapest {phone_name(best, lang)}: {egp(best['price'], lang)} on {STORE[best['source']]['en']}")
+        if other:
+            diff = other["price"] - best["price"]
+            txt += say(lang, f"، وفي {STORE[other['source']]['ar']} بـ {egp(other['price'], lang)} — يعني توفّر {egp(diff, lang)}.",
+                       f"; {STORE[other['source']]['en']} has it for {egp(other['price'], lang)} — you save {egp(diff, lang)}.")
+        else:
+            txt += say(lang, " (موجود في متجر واحد بس النهارده).", " (only one store has it today).")
+        if alt:
+            txt += say(lang, f" ولو مش لازم جديد: {phone_name(alt, lang)} بـ {egp(alt['price'], lang)} في {STORE[alt['source']]['ar']}.",
+                       f" If it doesn't have to be new: {phone_name(alt, lang)} for {egp(alt['price'], lang)} on {STORE[alt['source']]['en']}.")
+        out.update(answer=txt + note, offers=[card(o) for o in ([best] + ([alt] if alt else []) + found[1:3])], context=_ctx(best))
+        return out
+
+    if intent in ("price", "compare"):
+        groups = {}
+        for o in found:
+            groups.setdefault(o["product_key"], []).append(o)
+        ranked = sorted(groups.values(), key=lambda g: (g[0]["condition"] != "new", g[0].get("storage_gb") or 0))
+        lines = []
+        for g in ranked[:4]:
+            by = {o["source"]: o for o in sorted(g, key=lambda o: -o["price"])}
+            parts = [f"{STORE[s][lang]} {egp(o['price'], lang)}" for s, o in sorted(by.items(), key=lambda kv: kv[1]["price"])]
+            lines.append(f"{phone_name(g[0], lang)}: " + " · ".join(parts))
+        head = ranked[0]
+        by = {o["source"]: o for o in head}
+        if intent == "compare" and len(by) == 2:
+            a, n = by["amazon"]["price"], by["noon"]["price"]
+            win = "noon" if n < a else "amazon"
+            txt = say(lang, f"{phone_name(head[0], lang)} أرخص في {STORE[win]['ar']} بفرق {egp(abs(a - n), lang)} "
+                            f"({STORE['amazon']['ar']} {egp(a, lang)} · {STORE['noon']['ar']} {egp(n, lang)}).",
+                      f"{phone_name(head[0], lang)} is cheaper on {STORE[win]['en']} by {egp(abs(a - n), lang)} "
+                      f"(Amazon.eg {egp(a, lang)} · Noon {egp(n, lang)}).") if a != n else \
+                say(lang, f"{phone_name(head[0], lang)} بنفس السعر في المتجرين: {egp(a, lang)}.", f"{phone_name(head[0], lang)} costs the same on both: {egp(a, lang)}.")
+        elif intent == "compare":
+            s = next(iter(by))
+            txt = say(lang, f"{phone_name(head[0], lang)} موجود في {STORE[s]['ar']} بس النهارده بـ {egp(by[s]['price'], lang)}.",
+                      f"{phone_name(head[0], lang)} is only on {STORE[s]['en']} today, at {egp(by[s]['price'], lang)}.")
+        else:
+            txt = say(lang, "الأسعار النهارده:\n", "Today's prices:\n") + "\n".join(lines)
+        out.update(answer=txt + note, offers=[card(o) for o in sorted(head, key=lambda o: o["price"])], rows=lines, context=_ctx(head[0]))
+        return out
+
+    if intent == "history":
+        target = next((o for o in found if o.get("condition") == "new"), found[0]) if not e.get("condition") else found[0]
+        pts = repo.history(target["product_key"], 30)
+        out.update(history=pts, offers=[card(target)], context=_ctx(target))
+        txt = say(lang, f"{phone_name(target, lang)} آخر {len(pts)} يوم عندنا:", f"{phone_name(target, lang)} over the last {len(pts)} days we have:")
+        for s in ("noon", "amazon"):
+            vals = [(p["date"], p[s]) for p in pts if p.get(s)]
+            if len(vals) >= 2:
+                (d0, v0), (d1, v1) = vals[0], vals[-1]
+                lo = min(v for _, v in vals)
+                move = say(lang, "نزل" if v1 < v0 else ("طلع" if v1 > v0 else "ثابت"), "down" if v1 < v0 else ("up" if v1 > v0 else "flat"))
+                txt += say(lang, f"\n{STORE[s]['ar']}: {move} من {egp(v0, lang)} ({d0}) لـ {egp(v1, lang)} ({d1}) · أقل سعر {egp(lo, lang)}",
+                           f"\n{STORE[s]['en']}: {move} from {egp(v0, lang)} ({d0}) to {egp(v1, lang)} ({d1}) · lowest {egp(lo, lang)}")
+            elif vals:
+                txt += say(lang, f"\n{STORE[s]['ar']}: يوم واحد بس ({egp(vals[0][1], lang)})", f"\n{STORE[s]['en']}: one day only ({egp(vals[0][1], lang)})")
+        out["answer"] = txt + note
+        return out
+
+    # browse: cheapest offer per phone, cheapest phones first
+    best = {}
+    for o in found:
+        if o["product_key"] not in best: best[o["product_key"]] = o
+    items = list(best.values())[:8]
+    cond = e.get("max_price") and say(lang, f" تحت {egp(e['max_price'], lang)}", f" under {egp(e['max_price'], lang)}") or ""
+    txt = say(lang, f"لقيت {len(best)} موبايل{cond}. أرخصهم:", f"I found {len(best)} phones{cond}. Cheapest first:")
+    for o in items[:5]:
+        txt += f"\n• {phone_name(o, lang)} — {egp(o['price'], lang)} ({STORE[o['source']][lang]})"
+    out.update(answer=txt + note, offers=[card(o) for o in items])
+    return out
+
+
+def _deals(out, repo, e, lang):
+    rows = repo.comparison(200)
+    rows = [r for r in rows if match({**r, "source": None, "price": min(r["amazon_price"], r["noon_price"])}, e, use_store=False)]
+    if not rows:
+        out["answer"] = say(lang, "مفيش موبايلات في المتجرين بالمواصفات دي النهارده.", "No phone like that is on both stores today.")
+        return out
+    top = rows[:5]
+    txt = say(lang, "أكبر توفير النهارده:", "Biggest savings today:")
+    for r in top:
+        win = r["cheapest_platform"]
+        txt += say(lang, f"\n• {phone_name(r, lang)} — وفّر {egp(r['saving'], lang)} ({r['saving_pct']}%) في {STORE[win]['ar']}",
+                   f"\n• {phone_name(r, lang)} — save {egp(r['saving'], lang)} ({r['saving_pct']}%) on {STORE[win]['en']}")
+    out.update(answer=txt, rows=top)
+    return out
+
+
+def _ctx(o):
+    return {"model": o["model"], "exact_model": True, "storage_gb": o.get("storage_gb"), "condition": o.get("condition")}
+
+
+def suggestions(lang):
+    return (["أرخص آيفون 15 برو", "آيفون 16 بكام؟", "أمازون ولا نون لآيفون 17 برو ماكس؟", "إيه أحسن العروض النهارده؟", "معايا 40 ألف أجيب إيه؟"]
+            if lang == "ar" else
+            ["cheapest iPhone 15 Pro", "how much is the iPhone 16?", "Amazon or Noon for iPhone 17 Pro Max?", "best deals today", "what can I get under 40k?"])

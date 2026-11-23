@@ -65,7 +65,8 @@ with DAG(
         mode="reschedule",                     # frees the worker between checks
         poke_interval=5 * 60,
         timeout=2 * 60 * 60,                   # give the 07:00 Windows task until ~09:30
-        retries=0,
+        retries=3,                             # MinIO may still be starting right after the PC wakes up
+        retry_delay=timedelta(minutes=2),
     )
     bronze_to_silver = BashOperator(
         task_id="bronze_to_silver",

@@ -28,3 +28,6 @@ frontend/*.tsbuildinfo
 
 # Demo videos (large; shared outside git)
 presentation/*.mp4
+
+# Assistant model: rebuilt from code (python -m api.assistant.train / docker build)
+api/assistant/model.npz

@@ -16,13 +16,24 @@ from pyspark.sql import functions as F
 SERVING_TABLES = ["v_latest_prices", "v_price_comparison", "v_price_history", "v_matched_products"]
 
 
+MAX_STORE_AGE_DAYS = 3   # a store whose newest day is older than this (vs. the newest day overall) is left out
+
+
 def _latest_day(fact: DataFrame) -> DataFrame:
-    latest = fact.agg(F.max("dt").alias("_latest"))
-    return fact.join(latest, fact.dt == latest._latest).drop("_latest")
+    """Each store's newest day. If one store was not scraped today (e.g. the Noon task did not run),
+    its last prices are still shown instead of the store disappearing — but only if they are at most
+    MAX_STORE_AGE_DAYS older than the newest day overall."""
+    per_store = fact.groupBy(F.col("platform_key").alias("_p")).agg(F.max("dt").alias("_store_latest"))
+    overall = fact.agg(F.max("dt").alias("_latest"))
+    fresh = (per_store.crossJoin(overall)
+             .filter(F.col("_store_latest") >= F.date_sub(F.col("_latest"), MAX_STORE_AGE_DAYS))
+             .select("_p", "_store_latest"))
+    return (fact.join(fresh, (fact.platform_key == fresh._p) & (fact.dt == fresh._store_latest))
+                .drop("_p", "_store_latest"))
 
 
 def build_latest_prices(fact, dim_product, dim_listing, dim_platform) -> DataFrame:
-    """Cheapest offer per product per store on the latest day (ties: smaller listing_key)."""
+    """Cheapest offer per product per store on that store's newest day (ties: smaller listing_key)."""
     day = _latest_day(fact)
     by_store = Window.partitionBy("product_key", "platform_key")
     ranked = (day.withColumn("listings", F.count(F.lit(1)).over(by_store))
@@ -37,8 +48,9 @@ def build_latest_prices(fact, dim_product, dim_listing, dim_platform) -> DataFra
 
 
 def build_price_comparison(fact, dim_product) -> DataFrame:
-    """Products sold by both stores on the latest day, side by side (a tie counts as amazon)."""
-    lowest = _latest_day(fact).groupBy("product_key", "dt").agg(
+    """Products sold by both stores (each store's newest day), side by side (a tie counts as amazon)."""
+    lowest = _latest_day(fact).groupBy("product_key").agg(
+        F.max("dt").alias("dt"),
         F.min(F.when(F.col("platform_key") == "amazon", F.col("price"))).alias("amazon_price"),
         F.min(F.when(F.col("platform_key") == "noon", F.col("price"))).alias("noon_price"))
     both = lowest.filter(F.col("amazon_price").isNotNull() & F.col("noon_price").isNotNull())

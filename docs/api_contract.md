@@ -91,6 +91,17 @@ Products sold by both stores on the latest day, biggest saving first (`v_price_c
 
 `cheapest_platform` is `amazon` on a tie. `saving_pct` = saving / higher price x 100, one decimal.
 
+## GET /ask?q=...  (assistant)
+
+A question in Arabic, English or Franco, answered from today's prices by the CrossPrice assistant
+(see [`assistant.md`](assistant.md)). `q`: 1-200 characters. Optional follow-up context from the previous reply:
+`model` (e.g. `iPhone 17 Pro Max`), `storage_gb`, `condition` (`new|used|refurbished`).
+
+Reply: `intent` (`cheapest`, `price`, `compare`, `history`, `deals`, `browse`, `other`), `confidence`, `lang` (`ar|en`),
+`entities` (model, storage_gb, condition, store, max_price), `answer` (text), `offers` (same fields as `/offers`),
+`history` (`[{date, amazon, noon}]` for history questions), `rows`, `context` (send back for follow-ups).
+503 if the model file is missing.
+
 ## Settings (environment)
 
 | Variable | Default | Meaning |

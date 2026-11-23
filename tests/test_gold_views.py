@@ -112,3 +112,23 @@ def test_full_job_writes_the_serving_tables(spark, tmp_path):
         assert (tmp_path / name).exists(), name
     comp = spark.read.parquet(f"{tmp_path}/v_price_comparison").collect()
     assert len(comp) == 1 and comp[0]["saving"] == Decimal("2100.00")
+
+
+def test_a_store_missing_today_keeps_its_last_prices(spark):
+    """Noon not scraped today: its prices from 2 days ago still show; a store 5 days old is dropped."""
+    D0, D4 = date(2026, 11, 14), date(2026, 11, 21)
+    rows = [r("amazon", "A17", "iPhone 17", 256, "Black", "69900", D4),
+            r("noon", "N17", "iPhone 17", 256, "Lavender", "68000", D2)]          # 2 days older
+    keyed = add_keys(spark.createDataFrame(rows, SCHEMA))
+    out = build_serving(build_fact_price(keyed, "r"), build_dim_product(keyed), build_dim_listing(keyed), build_dim_platform(spark))
+    latest = {(x.platform_key, x.dt) for x in out["v_latest_prices"].collect()}
+    assert latest == {("amazon", D4), ("noon", D2)}
+    comp = out["v_price_comparison"].collect()
+    assert len(comp) == 1 and comp[0].cheapest_platform == "noon" and comp[0].dt == D4
+
+    rows = [r("amazon", "A17", "iPhone 17", 256, "Black", "69900", D4),
+            r("noon", "N17", "iPhone 17", 256, "Lavender", "68000", D0)]          # 7 days older: too old
+    keyed = add_keys(spark.createDataFrame(rows, SCHEMA))
+    out = build_serving(build_fact_price(keyed, "r"), build_dim_product(keyed), build_dim_listing(keyed), build_dim_platform(spark))
+    assert {x.platform_key for x in out["v_latest_prices"].collect()} == {"amazon"}
+    assert out["v_price_comparison"].count() == 0

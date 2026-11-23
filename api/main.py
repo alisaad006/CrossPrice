@@ -13,9 +13,15 @@ from fastapi.responses import JSONResponse
 from api.config import Settings
 from api.db import cached, trino_query
 from api.repository import GoldRepository
+from api.assistant import vocab as assistant_vocab
 
 log = logging.getLogger("crossprice.api")
 KEY = Path(..., pattern=r"^[0-9a-f]{16}$", description="product_key (16 hex characters)")
+
+
+class UTF8JSON(JSONResponse):
+    """JSON with an explicit charset, so every client (also Windows PowerShell 5) reads Arabic correctly."""
+    media_type = "application/json; charset=utf-8"
 
 
 class DataSourceError(Exception):
@@ -29,7 +35,8 @@ def create_app(repo: GoldRepository | None = None, settings: Settings | None = N
 
     app = FastAPI(title="CrossPrice API", version="1.0.0",
                   description="iPhone prices from Amazon.eg and Noon, compared.",
-                  docs_url="/api/docs", openapi_url="/api/openapi.json", redoc_url=None)
+                  docs_url="/api/docs", openapi_url="/api/openapi.json", redoc_url=None,
+                  default_response_class=UTF8JSON)
     app.add_middleware(CORSMiddleware, allow_origins=settings.cors_origins, allow_methods=["GET"],
                        allow_headers=["*"])
 
@@ -86,6 +93,24 @@ def create_app(repo: GoldRepository | None = None, settings: Settings | None = N
     def comparison(limit: int = Query(50, ge=1, le=500), rp: GoldRepository = Depends(get_repo)):
         """Products sold by both stores, biggest saving first."""
         return safe(rp.comparison, limit)
+
+    @r.get("/ask")
+    def ask(q: str = Query(..., min_length=1, max_length=200, description="question in Arabic, English or Franco"),
+            model: str | None = Query(None, max_length=40, description="phone from the previous answer (follow-up questions)"),
+            storage_gb: int | None = Query(None, ge=16, le=4096),
+            condition: str | None = Query(None, pattern="^(new|used|refurbished)$"),
+            rp: GoldRepository = Depends(get_repo)):
+        """Ask in your own words: the CrossPrice assistant (a model trained from scratch) answers from today's prices."""
+        from api.assistant import nlu
+        from api.assistant.answer import answer
+        try:
+            parsed = nlu.parse(q)
+        except FileNotFoundError:
+            raise HTTPException(status_code=503, detail="The assistant is not trained yet.")
+        ctx = None
+        if model in assistant_vocab.MODELS:
+            ctx = {"model": model, "exact_model": True, "storage_gb": storage_gb, "condition": condition}
+        return safe(answer, parsed, rp, ctx)
 
     app.include_router(r)
     return app

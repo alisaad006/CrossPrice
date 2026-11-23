@@ -247,7 +247,11 @@ docker compose up -d --build api          # first time / after code changes
 start http://localhost:8000/api/docs      # try every endpoint in the browser
 ```
 
-`/api/health`, `/api/offers`, `/api/products`, `/api/products/{product_key}`, `/api/products/{product_key}/history?days=30`, `/api/comparison`.
+`/api/health`, `/api/offers`, `/api/products`, `/api/products/{product_key}`, `/api/products/{product_key}/history?days=30`, `/api/comparison`, `/api/ask?q=…`.
+
+### Assistant (Ask page)
+
+Ask in Arabic, English or Franco (“أرخص آيفون 15 برو”, “amazon or noon for iphone 17”). A small model trained **from scratch** (NumPy) understands the question; every answer comes from the Gold serving tables. Details and accuracy: [`docs/assistant.md`](docs/assistant.md). Retrain: `python -m api.assistant.train` (the API Docker build trains it automatically).
 
 ### Daily pipeline (Airflow)
 
