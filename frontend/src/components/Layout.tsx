@@ -18,7 +18,7 @@ function readTheme(): boolean {
 export function Brand() {
   return (
     <Link className="brand" to="/">
-      <span className="brand-icon" aria-hidden="true">C</span><span>Cross<span className="brand-accent">Price</span></span>
+      <img className="brand-logo" src="/logo.svg" alt="" width={30} height={30} /><span>Cross<span className="brand-accent">Price</span></span>
     </Link>
   );
 }
@@ -34,6 +34,7 @@ export function Layout() {
     } catch {
       /* storage blocked */
     }
+    document.documentElement.dataset.theme = dark ? 'dark' : 'light';
   }, [dark]);
 
   // Close the mobile menu and go to the top (or to #anchor) on every navigation.
@@ -51,6 +52,7 @@ export function Layout() {
           <NavLink to="/" end>Home</NavLink>
           <NavLink to="/phones">Phones</NavLink>
           <NavLink to="/compare">Compare</NavLink>
+          <NavLink to="/insights">Insights</NavLink>
           <NavLink to="/about">About</NavLink>
         </nav>
         <div className="nav-actions">
@@ -93,6 +95,7 @@ export function Layout() {
             <Link to="/phones">All phones</Link>
             <Link to="/compare">Compare prices</Link>
             <Link to="/phones?condition=refurbished">Refurbished phones</Link>
+            <Link to="/insights">Market insights</Link>
           </nav>
           <nav aria-label="Company">
             <strong>Company</strong>

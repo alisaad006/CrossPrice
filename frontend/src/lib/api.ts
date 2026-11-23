@@ -1,6 +1,7 @@
 import { adaptProducts } from './adapter';
 import { demoHistory, demoOffers } from './mockData';
 import type { AskReply, Offer, PricePoint } from '../types/product';
+import type { Insights, Pipeline } from '../types/insights';
 
 const base = (import.meta.env.VITE_API_BASE_URL as string | undefined)?.replace(/\/$/, '');
 const mode = (import.meta.env.VITE_DATA_MODE as string | undefined) ?? 'mock';
@@ -18,6 +19,7 @@ async function request<T>(path: string): Promise<T> {
  *   GET /products/{id}/history?days=N -> [{ date, amazon, noon }]
  *   GET /health                       -> { status }
  *   GET /ask?q=...                    -> AskReply (the assistant)
+ *   GET /insights, /insights/pipeline -> Insights, Pipeline (the Insights page)
  */
 export const productProvider = {
   async getOffers(): Promise<Offer[]> {
@@ -44,6 +46,17 @@ export const productProvider = {
     if (context?.storage_gb) params.set('storage_gb', String(context.storage_gb));
     if (context?.condition) params.set('condition', context.condition);
     return request<AskReply>(`/ask?${params.toString()}`);
+  },
+
+  /** Market insights from the warehouse. In mock mode: demo numbers built from the mock offers. */
+  async getInsights(): Promise<Insights> {
+    if (!isApiMode) return (await import('./mockInsights')).demoInsights();
+    return request<Insights>('/insights');
+  },
+
+  async getPipeline(): Promise<Pipeline> {
+    if (!isApiMode) return (await import('./mockInsights')).demoPipeline();
+    return request<Pipeline>('/insights/pipeline');
   },
 
   async health(): Promise<{ status: string }> {

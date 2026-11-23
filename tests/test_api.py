@@ -46,6 +46,21 @@ HISTORY = [
 ]
 
 
+INSIGHT_ROWS = {
+    "v_market_daily": [dict(dt="2026-11-19", amazon_products=1, noon_products=1, amazon_listings=1, noon_listings=1,
+                            compared=1, amazon_cheaper=0, noon_cheaper=1, same_price=0, avg_saving=500.0,
+                            avg_saving_pct=1.1)],
+    "v_price_moves": [dict(product_key=P15, model="iPhone 15", storage_gb=128, condition="New",
+                           platform_key="noon", price_now=44500.0, price_before=45500.0, change=-1000.0,
+                           change_pct=-2.2)],
+    "v_generation_index": [], "v_storage_ladder": [], "v_condition_gap": [], "v_price_bands": [],
+    "v_color_premium": [], "v_competition": [], "v_stock": [],
+    "v_pipeline_daily": [dict(dt="2026-11-19", platform_key="noon", rows=10, products=5, loaded_at="x")],
+    "v_quality_daily": None,          # not built yet
+    "v_runs": [],
+}
+
+
 class FakeGold:
     """Answers the repository's SQL from the lists above; records every call."""
 
@@ -56,6 +71,13 @@ class FakeGold:
         self.calls.append((sql, params))
         if self.fail:
             raise ConnectionError("trino down")
+        if "GROUP BY platform_key, platform_name" in sql:
+            return [dict(platform_key="amazon", platform_name="Amazon.eg", offers=1, dt="2026-11-19")]
+        for table, rows in INSIGHT_ROWS.items():
+            if f"FROM {table} " in sql:
+                if rows is None:
+                    raise RuntimeError(f"Table 'iceberg.gold.{table}' does not exist")
+                return [dict(r) for r in rows]
         if "max(dt) AS dt FROM v_latest_prices" in sql:
             return [{"dt": max(r["dt"] for r in LATEST)}]
         if "FROM v_latest_prices" in sql:
@@ -212,4 +234,26 @@ def test_plain_converts_trino_types():
 def test_openapi_lists_all_endpoints(client):
     paths = set(client.get("/api/openapi.json").json()["paths"])
     assert paths == {"/api/health", "/api/offers", "/api/products", "/api/products/{product_key}",
-                     "/api/products/{product_key}/history", "/api/comparison", "/api/ask"}
+                     "/api/products/{product_key}/history", "/api/comparison", "/api/ask",
+                     "/api/insights", "/api/insights/pipeline"}
+
+
+def test_insights_has_every_section(client):
+    body = client.get("/api/insights").json()
+    assert body["missing"] == []
+    assert body["market_daily"][0]["noon_cheaper"] == 1
+    assert body["price_moves"][0]["condition"] == "new"          # lower-cased like the other endpoints
+    assert body["stores"][0]["platform_key"] == "amazon"
+    assert {"generation_index", "storage_ladder", "condition_gap", "price_bands", "color_premium",
+            "competition", "stock"} <= set(body)
+
+
+def test_pipeline_reports_a_missing_table_instead_of_failing(client):
+    body = client.get("/api/insights/pipeline").json()
+    assert body["quality_daily"] is None and body["missing"] == ["quality_daily"]
+    assert body["pipeline_daily"][0]["rows"] == 10
+
+
+def test_insights_503_when_trino_down():
+    c = TestClient(create_app(GoldRepository(FakeGold(fail=True)), Settings()))
+    assert c.get("/api/insights").status_code == 503

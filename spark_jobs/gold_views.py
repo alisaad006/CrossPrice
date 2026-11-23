@@ -95,14 +95,31 @@ def build_serving(fact, dim_product, dim_listing, dim_platform) -> dict:
     }
 
 
+def _optional(spark: SparkSession, catalog, name: str, local_output):
+    """A Silver table the insights use if it exists (it does not in some local tests)."""
+    if local_output:
+        return None
+    try:
+        df = spark.table(f"{catalog}.{name}")
+        df.limit(0).collect()
+        return df
+    except Exception:  # table missing: that insight is skipped
+        return None
+
+
 def refresh_serving_tables(spark: SparkSession, catalog: str = None, local_output: str = None) -> dict:
-    """Rebuild the four tables from the whole Gold layer. Returns {name: location}."""
+    """Rebuild the serving and insight tables from the whole Gold layer. Returns {name: location}."""
     if local_output:
         base = local_output.rstrip("/")
         read = lambda n: spark.read.parquet(f"{base}/{n}")  # noqa: E731
     else:
         read = lambda n: spark.table(f"{catalog}.gold.{n}")  # noqa: E731
-    tables = build_serving(read("fact_price"), read("dim_product"), read("dim_listing"), read("dim_platform"))
+    fact, dim_product, dim_listing = read("fact_price"), read("dim_product"), read("dim_listing")
+    tables = build_serving(fact, dim_product, dim_listing, read("dim_platform"))
+    from spark_jobs.gold_insights import build_insights   # here, so gold_insights can import _latest_day
+    tables.update(build_insights(fact, dim_product, dim_listing,
+                                 quarantine=_optional(spark, catalog, "silver.quarantine", local_output),
+                                 run_log=_optional(spark, catalog, "silver.run_log", local_output)))
     out = {}
     for name, df in tables.items():
         if local_output:

@@ -94,6 +94,17 @@ def create_app(repo: GoldRepository | None = None, settings: Settings | None = N
         """Products sold by both stores, biggest saving first."""
         return safe(rp.comparison, limit)
 
+    @r.get("/insights")
+    def insights(rp: GoldRepository = Depends(get_repo)):
+        """Market insights from the warehouse: store duel per day, price moves, generations, storage ladder,
+        new vs refurbished, price bands, color premium, sellers per phone, stock."""
+        return safe(rp.insights)
+
+    @r.get("/insights/pipeline")
+    def pipeline(rp: GoldRepository = Depends(get_repo)):
+        """Data monitor: rows per day per store in Gold, Silver quarantine reasons, recent Silver runs."""
+        return safe(rp.pipeline)
+
     @r.get("/ask")
     def ask(q: str = Query(..., min_length=1, max_length=200, description="question in Arabic, English or Franco"),
             model: str | None = Query(None, max_length=40, description="phone from the previous answer (follow-up questions)"),

@@ -50,6 +50,8 @@ def parse_args(argv=None):
     p.add_argument("--no-dims", action="store_true",
                    help="skip dim_product / dim_listing (fact_price, dim_date, dim_platform only)")
     p.add_argument("--with-dims", action="store_true", help=argparse.SUPPRESS)   # old flag, dims are on by default
+    p.add_argument("--serving-only", action="store_true",
+                   help="only rebuild the serving and insight tables (v_*) from the Gold already there")
     p.add_argument("--silver-path", default=None, help="read Silver Parquet from here instead of Iceberg (tests)")
     p.add_argument("--local-output", default=None, help="write Parquet folders here instead of Iceberg (tests)")
     return p.parse_args(argv)
@@ -144,7 +146,7 @@ def process(spark, silver, *, run_id: str, dry_run: bool = False, catalog: str =
             written.update({n: f"{catalog}.gold.{n}" for n in ("dim_product", "dim_listing")})
     written.update(write_gold(spark, fact, dim_date, dim_platform, days, catalog=catalog, local_output=local_output))
     if with_dims:
-        # the 4 tables the API reads (v_latest_prices, ...), rebuilt from ALL of Gold, not just this batch
+        # the tables the API reads (v_latest_prices, ..., and the insight tables), rebuilt from ALL of Gold, not just this batch
         written.update(refresh_serving_tables(spark, catalog=catalog, local_output=local_output))
     print("[GOLD] written:")
     for name, target in written.items():
@@ -156,6 +158,12 @@ def main():
     args = parse_args()
     spark = get_spark("crossprice-silver-to-gold")
     run_id = new_run_id()
+    if args.serving_only:
+        written = refresh_serving_tables(spark, catalog=ICEBERG_CATALOG, local_output=args.local_output)
+        for name, target in written.items():
+            print(f"[GOLD]   {name:<18} -> {target}")
+        spark.stop()
+        sys.exit(0)
     print(f"[GOLD] category={args.category} date={'ALL' if args.all else args.date}")
 
     silver = load_silver(spark, args).cache()

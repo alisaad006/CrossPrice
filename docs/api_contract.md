@@ -102,6 +102,32 @@ Reply: `intent` (`cheapest`, `price`, `compare`, `history`, `deals`, `browse`, `
 `history` (`[{date, amazon, noon}]` for history questions), `rows`, `context` (send back for follow-ups).
 503 if the model file is missing.
 
+## GET /insights  (Insights page)
+
+Everything the website's Insights page draws, in one response. Each key is the rows of one Gold insight table
+(columns: [`data_contract.md`](data_contract.md) section 2b); `condition` is lower-case like the other endpoints.
+
+| key | table | what it holds |
+| --- | --- | --- |
+| `stores` | v_latest_prices | offers per store on its newest day |
+| `market_daily` | v_market_daily | per day: products/listings per store, how often each store is cheaper, average gap |
+| `price_moves` | v_price_moves | per product per store: price now vs. about a week ago, min/max of the last 30 days |
+| `generation_index` | v_generation_index | per day, generation, condition: average and lowest price |
+| `storage_ladder` | v_storage_ladder | cost of each step up in storage, and per extra GB |
+| `condition_gap` | v_condition_gap | new vs. refurbished vs. used for the same phone |
+| `price_bands` | v_price_bands | phones per price band per store |
+| `color_premium` | v_color_premium | colors dearer than the cheapest color of the same phone |
+| `competition` | v_competition | listings per phone per store and the price spread between them |
+| `stock` | v_stock | listings per stock status per store |
+
+`missing`: names of sections whose table does not exist yet (that key is `null`; they appear after the next Gold run).
+503 only when every table fails (Trino down).
+
+## GET /insights/pipeline  (Data monitor tab)
+
+`pipeline_daily` (v_pipeline_daily: rows and products per day per store in Gold), `quality_daily` (v_quality_daily:
+quarantined rows per day, store and reason), `runs` (v_runs: the last 60 Silver runs), `missing` as above.
+
 ## Settings (environment)
 
 | Variable | Default | Meaning |

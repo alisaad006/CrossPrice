@@ -184,6 +184,27 @@ Example: `0ae588064346c810 | noon | 2026-11-19 | 20261119 | 44500.00`
 
 Example: `0ae588064346c810 | Apple | iPhone 15 | 128GB | 128 | New | 2 | [amazon, noon] | [Black] | true | 2026-11-17 | 2026-11-19`
 
+## 2b. Insight tables (the Insights page)
+
+Built by `spark_jobs/gold_insights.py` at the end of every Gold run (same place and rules as the views above:
+tables, rebuilt from all of Gold; `--serving-only` rebuilds them without reprocessing a day). "Latest" means each
+store's newest day, at most 3 days older than the newest day overall (like v_latest_prices).
+
+| Table | Grain | Columns |
+| --- | --- | --- |
+| v_market_daily | dt | amazon_products, noon_products, amazon_listings, noon_listings, compared, amazon_cheaper, noon_cheaper, same_price, avg_saving (EGP), avg_saving_pct |
+| v_price_moves | product + store | product columns, platform_key, now_dt, price_now, before_dt, price_before (earliest day in the 7 days before now_dt, null if none), change, change_pct, min_price, max_price, range_pct, days_seen (last 30 days) |
+| v_generation_index | dt + generation + condition | avg_price, min_price, products. Generation = "iPhone 15" from "iPhone 15 Pro Max". Only days on which every store was scraped |
+| v_storage_ladder | model + condition + storage | product_key, price (lowest of both stores), prev_gb, extra_price, price_per_extra_gb |
+| v_condition_gap | model + storage | new_price, refurbished_price, used_price, refurbished_discount_pct, used_discount_pct (only phones sold new and in another condition) |
+| v_price_bands | store + band | band (`< 30K`, `30K-50K`, `50K-80K`, `80K +`), band_order, products |
+| v_color_premium | product + color | price, cheapest_color_price, premium, premium_pct, colors (only products with 2+ colors) |
+| v_competition | product + store | listings, min_price, max_price, spread_pct |
+| v_stock | store + stock_status | listings |
+| v_pipeline_daily | dt + store | rows, products, loaded_at |
+| v_quality_daily | dt + store + reason | rows (from silver.quarantine; one row per failed check) |
+| v_runs | run | the last 60 rows of silver.run_log |
+
 ## 3. Rules
 
 - **Matching rule** (`transform/product_matching.py`): two listings are the same product when category, brand, model, storage_gb and condition match. Color, SIM type and region version are ignored. Model names are made comparable first (`iPhone 17 Promax` = `iPhone 17 Pro Max`, `Renewed` = `Refurbished`). Check the result on real data with `spark_jobs/matching_report.py`.

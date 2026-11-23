@@ -77,10 +77,14 @@ export function Compare({ groups, loading }: { groups: ProductGroup[]; loading: 
                   );
                 })}
               </div>
-              <div className="saving-pill">
-                Save {formatPrice(g.savings)}
-                <small>at {g.cheapest ? storeLabel(g.cheapest.store) : '—'}</small>
-              </div>
+              {g.savings > 0 ? (
+                <div className="saving-pill">
+                  Save {formatPrice(g.savings)}
+                  <small>at {g.cheapest ? storeLabel(g.cheapest.store) : '—'}</small>
+                </div>
+              ) : (
+                <div className="saving-pill even">Same price<small>on both stores</small></div>
+              )}
               <Link to={`/product/${encodeURIComponent(g.id)}`} className="round-link" aria-label={`View ${g.model} ${g.storage ?? ''}`}>
                 <ArrowRight size={16} />
               </Link>

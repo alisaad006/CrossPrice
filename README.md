@@ -232,7 +232,11 @@ RUN_SPARK_TESTS=1 python -m pytest tests -v    # + Spark tests (pyspark + Java 1
 .\scripts\run_spark_job.ps1 spark_jobs/matching_report.py               # which phones matched, which did not
 ```
 
-Every run also rebuilds the 4 tables the API reads (`v_latest_prices`, `v_price_comparison`, `v_price_history`, `v_matched_products`). They are tables, not Trino views, because our Iceberg REST catalog has no view support; see the data contract.
+Every run also rebuilds the 4 tables the API reads (`v_latest_prices`, `v_price_comparison`, `v_price_history`, `v_matched_products`) and 12 **insight tables** for the website's Insights page (store duel per day, price moves, generations, storage ladder, new vs. refurbished, price bands, color premium, sellers, stock, and a data monitor). They are tables, not Trino views, because our Iceberg REST catalog has no view support; see the data contract (section 2b for the insights).
+
+```powershell
+.\scripts\run_spark_job.ps1 spark_jobs/silver_to_gold.py --serving-only   # rebuild only the v_* tables
+```
 
 Gold runs 7 checks (row count = Silver, unique listing per day, no empty keys, known store, known date, valid price, every key exists in dim_product / dim_listing) before writing anything; one failure writes nothing and exits 1.
 
@@ -247,7 +251,11 @@ docker compose up -d --build api          # first time / after code changes
 start http://localhost:8000/api/docs      # try every endpoint in the browser
 ```
 
-`/api/health`, `/api/offers`, `/api/products`, `/api/products/{product_key}`, `/api/products/{product_key}/history?days=30`, `/api/comparison`, `/api/ask?q=…`.
+`/api/health`, `/api/offers`, `/api/products`, `/api/products/{product_key}`, `/api/products/{product_key}/history?days=30`, `/api/comparison`, `/api/insights`, `/api/insights/pipeline`, `/api/ask?q=…`.
+
+### Insights page
+
+`/insights` on the website: three tabs drawn from the insight tables. **Market** (which store is cheaper each day, average gap, biggest price moves this week, price trend per generation, most volatile prices, stock), **Buying guide** (is more storage worth it, new vs. refurbished, what each generation costs, phones by budget, color premium, sellers vs. price gap), **Data monitor** (rows per day per store, quarantine reasons, recent Silver runs).
 
 ### Assistant (Ask page)
 

@@ -1,4 +1,4 @@
-"""Reads the four Gold serving tables (v_*). SQL lives here and nowhere else.
+"""Reads the Gold serving and insight tables (v_*). SQL lives here and nowhere else.
 
 Columns: docs/data_contract.md section 2. Responses: docs/api_contract.md.
 """
@@ -47,6 +47,50 @@ def to_product(row: dict) -> dict:
 def to_comparison(row: dict) -> dict:
     out = to_product(row)
     out.update({k: row[k] for k in ("dt", "amazon_price", "noon_price", "cheapest_platform", "saving", "saving_pct")})
+    return out
+
+
+# ------------------------------------------------------------------ insights (spark_jobs/gold_insights.py)
+INSIGHT_QUERIES = {
+    "stores": "SELECT platform_key, platform_name, count(*) AS offers, max(dt) AS dt "
+              "FROM v_latest_prices GROUP BY platform_key, platform_name ORDER BY platform_key",
+    "market_daily": "SELECT * FROM v_market_daily ORDER BY dt",
+    "price_moves": "SELECT * FROM v_price_moves ORDER BY model, storage_gb, condition, platform_key",
+    "generation_index": "SELECT * FROM v_generation_index ORDER BY dt, generation, condition",
+    "storage_ladder": "SELECT * FROM v_storage_ladder ORDER BY model, condition, storage_gb",
+    "condition_gap": "SELECT * FROM v_condition_gap ORDER BY model, storage_gb",
+    "price_bands": "SELECT * FROM v_price_bands ORDER BY band_order, platform_key",
+    "color_premium": "SELECT * FROM v_color_premium ORDER BY model, storage_gb, condition, price",
+    "competition": "SELECT * FROM v_competition ORDER BY listings DESC, model",
+    "stock": "SELECT * FROM v_stock ORDER BY platform_key, stock_status",
+}
+PIPELINE_QUERIES = {
+    "pipeline_daily": "SELECT dt, platform_key, rows, products, loaded_at FROM v_pipeline_daily ORDER BY dt, platform_key",
+    "quality_daily": "SELECT * FROM v_quality_daily ORDER BY dt, platform_key, reason",
+    "runs": "SELECT * FROM v_runs ORDER BY run_at DESC",
+}
+
+
+def _lower_condition(rows: list[dict]) -> list[dict]:
+    for r in rows:
+        if "condition" in r:
+            r["condition"] = _condition(r["condition"])
+    return rows
+
+
+def _sections(query, queries: dict) -> dict:
+    """Run every query; a section whose table is missing comes back as null (listed in `missing`).
+    If all of them fail the data source is down, so the error is raised."""
+    out, missing, last_error = {}, [], None
+    for name, sql in queries.items():
+        try:
+            out[name] = _lower_condition([dict(r) for r in query(sql, ())])
+        except Exception as exc:  # table not built yet (Gold not re-run) or Trino down
+            out[name], last_error = None, exc
+            missing.append(name)
+    if len(missing) == len(queries):
+        raise last_error
+    out["missing"] = missing
     return out
 
 
@@ -105,3 +149,11 @@ class GoldRepository:
             if r["platform_key"] in ("amazon", "noon"):
                 point[r["platform_key"]] = r["price"]
         return list(by_day.values())
+
+    def insights(self) -> dict:
+        """Everything the Insights page draws, in one response."""
+        return _sections(self._q, INSIGHT_QUERIES)
+
+    def pipeline(self) -> dict:
+        """Data-monitor section: rows per day per store, quarantine reasons, recent Silver runs."""
+        return _sections(self._q, PIPELINE_QUERIES)

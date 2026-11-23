@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import { ArrowRight, Bolt, Heart, Scale, ShieldCheck } from 'lucide-react';
 import { SearchBar } from '../components/SearchBar';
+import { MarketTeaser } from '../components/MarketTeaser';
 import { ProductCard, ProductCardSkeleton } from '../components/ProductCard';
 import { PhoneImage } from '../components/PhoneImage';
 import type { ProductGroup } from '../types/product';
@@ -76,6 +77,8 @@ export function Home({ groups, loading }: { groups: ProductGroup[]; loading: boo
               : deals.map((g) => <ProductCard key={g.id} group={g} />)}
           </div>
         </section>
+
+        <MarketTeaser />
 
         {!loading && groups.length > 0 && (
           <section className="stats-grid" aria-label="Today in numbers">
