@@ -25,5 +25,24 @@ def normalise(s: str) -> str:
     return re.sub(r"\s+", " ", s).strip()
 
 
+# glued words people type: "promax", "بروماكس", "iphone15promax" (digits are split above)
+_GLUED = [(re.compile(r"\bpromax\b"), "pro max"), (re.compile(r"\bpro\s?max(?=\d)"), "pro max "),
+          (re.compile(r"\u0628\u0631\u0648\u0645\u0627\u0643\u0633"), "\u0628\u0631\u0648 \u0645\u0627\u0643\u0633"),  # بروماكس
+          (re.compile(r"\biphone(?=[a-z])"), "iphone "), (re.compile(r"\b(pro|max|plus|mini)(?=(pro|max|plus|mini)\b)"), r"\1 ")]
+# Arabic words glued to و / ب / ل / ال / لل / بال / وال: "للايفون", "وامازون", "بالايفون" -> the bare word
+_STEMS = ("ايفون", "ايفونات", "امازون", "نون", "اير", "برو", "ماكس", "بلس", "ميني")
+_PREFIX = re.compile(r"^(?:و|ب|ف)?(?:ال|لل|ل)?(?=(%s)$)" % "|".join(_STEMS))
+
+
+def _strip_prefix(t: str) -> str:
+    if t in _STEMS or len(t) < 4:
+        return t
+    m = _PREFIX.match(t)
+    return t[m.end():] if m and m.end() else t
+
+
 def tokenize(s: str) -> list:
-    return normalise(s).split()
+    s = normalise(s)
+    for rx, rep in _GLUED:
+        s = rx.sub(rep, s)
+    return [_strip_prefix(t) for t in s.split()]

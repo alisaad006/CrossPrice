@@ -150,17 +150,22 @@ class Net:
 
 
 class Assistant:
-    """Intent model + slot model together."""
+    """Intent model(s) + slot model(s). With several of each (an ensemble trained from different random starts),
+    their probabilities are averaged: the answer no longer depends on the luck of one training run."""
 
-    def __init__(self, intent: Net, slot: Net):
-        self.intent, self.slot = intent, slot
+    def __init__(self, intent, slot):
+        self.intents = intent if isinstance(intent, list) else [intent]
+        self.slots = slot if isinstance(slot, list) else [slot]
+        self.intent, self.slot = self.intents[0], self.slots[0]        # labels live here
 
     def predict(self, tokens):
         if not tokens:
             return "other", 1.0, []
-        pi = self.intent.predict([sentence_features(tokens)])[0]
+        sf = [sentence_features(tokens)]
+        pi = np.mean([m.predict(sf)[0] for m in self.intents], axis=0)
         k = int(pi.argmax())
-        ps = self.slot.predict([token_features(tokens, i) for i in range(len(tokens))])
+        tf = [token_features(tokens, i) for i in range(len(tokens))]
+        ps = np.mean([m.predict(tf) for m in self.slots], axis=0)
         tags = [self.slot.labels[int(j)] for j in ps.argmax(1)]
         for i, t in enumerate(tags):                      # I- without a B- before it → B-
             if t.startswith("I-") and (i == 0 or tags[i - 1][2:] != t[2:]):
@@ -168,8 +173,11 @@ class Assistant:
         return self.intent.labels[k], float(pi[k]), tags
 
     def save(self, path, meta):
-        arrays = {**self.intent.state("intent"), **self.slot.state("slot")}
-        meta = dict(meta, intent_labels=self.intent.labels, slot_labels=self.slot.labels, dim=DIM)
+        arrays = {}
+        for i, m in enumerate(self.intents): arrays.update(m.state(f"intent{i}"))
+        for i, m in enumerate(self.slots): arrays.update(m.state(f"slot{i}"))
+        meta = dict(meta, intent_labels=self.intent.labels, slot_labels=self.slot.labels, dim=DIM,
+                    members=[len(self.intents), len(self.slots)])
         np.savez_compressed(path, meta=np.frombuffer(json.dumps(meta).encode(), np.uint8), **arrays)
 
     @classmethod
@@ -177,4 +185,8 @@ class Assistant:
         a = np.load(path)
         meta = json.loads(bytes(a["meta"]).decode())
         assert meta["dim"] == DIM, "model was trained with another hash size"
-        return cls(Net.from_state(a, "intent", meta["intent_labels"]), Net.from_state(a, "slot", meta["slot_labels"])), meta
+        if "members" not in meta:                         # a model file from before the ensemble
+            return cls(Net.from_state(a, "intent", meta["intent_labels"]), Net.from_state(a, "slot", meta["slot_labels"])), meta
+        ni, ns = meta["members"]
+        return cls([Net.from_state(a, f"intent{i}", meta["intent_labels"]) for i in range(ni)],
+                   [Net.from_state(a, f"slot{i}", meta["slot_labels"]) for i in range(ns)]), meta

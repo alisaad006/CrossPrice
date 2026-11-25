@@ -66,15 +66,21 @@ def product_segments(r, lang, need_model=True, allow_store=True, allow_budget=Fa
     """iPhone phrase with optional storage / condition / store / budget, in a natural order."""
     segs = []
     model = pick(r, V.MODELS)
+    cond_first = r.random() < (0.22 if lang == "en" else 0.08)
+    if cond_first:
+        c = pick(r, list(V.COND))
+        segs.append((pick(r, V.COND[c][lang]), "COND"))
     has_model = need_model or r.random() < 0.7
     if has_model:
+        if r.random() < 0.12:
+            segs.append((pick(r, {"ar": ["ال", "الـ"], "en": ["the", "an", "a"], "fr": ["el"]}[lang]), None))
         segs.append((model_surface(r, lang, model), "MODEL"))
     else:
         segs.append((pick(r, {"ar": ["موبايل", "ايفون", "تليفون", "فون"], "en": ["iphone", "phone", "mobile"], "fr": ["mobile", "iphone"]}[lang]), None))
     extra = []
     if r.random() < 0.55:
         extra.append([(storage_surface(r, lang, pick(r, V.STORAGES)), "STORAGE")])
-    if r.random() < 0.4:
+    if not cond_first and r.random() < 0.4:
         c = pick(r, list(V.COND))
         extra.append([(pick(r, V.COND[c][lang]), "COND")])
     r.shuffle(extra)
@@ -82,7 +88,9 @@ def product_segments(r, lang, need_model=True, allow_store=True, allow_budget=Fa
         segs += e
     if allow_store and r.random() < 0.3:
         st = pick(r, list(V.STORE))
-        segs += [(pick(r, STORE_PREP[lang]), None), (pick(r, V.STORE[st][lang]), "STORE")]
+        if r.random() < 0.75:                              # "on noon" / just "noon"
+            segs.append((pick(r, STORE_PREP[lang]), None))
+        segs.append((pick(r, V.STORE[st][lang]), "STORE"))
     if allow_budget and r.random() < 0.35:
         segs += [(pick(r, BUDGET_WORDS[lang]), None), (price_surface(r, lang), "PRICE")]
     return segs
@@ -135,7 +143,72 @@ T = {
          "good morning", "what can you do", "help", "how are you", "ok", "bye", "what is your name", "who won the match"],
   "fr": ["ezayak", "3amel eh", "shokran", "enta meen", "salam", "ahlan"]},
 }
-BUDGET = {"ar": ["تحت {Pr}", "اقل من {Pr}", "في حدود {Pr}", "لحد {Pr}", "بحد اقصي {Pr}", "مايزيدش عن {Pr}"],
+MORE = {
+ "cheapest": {
+  "ar": ["اقل سعر في {P}", "عاوز اقل سعر ل {P}", "{P} ارخص سعر كام", "ارخص مكان فيه {P}", "ابعتلي ارخص {P}", "لو عايز {P} رخيص الاقيه فين",
+         "اوفر {P}", "اقل حاجه في {P}", "ارخص عرض علي {P}", "عايز {P} باقل سعر", "ممكن ارخص {P}", "دلني علي ارخص {P}"],
+  "en": ["lowest priced {P}", "whats the lowest price on {P}", "cheapest place to buy {P}", "lowest price on {P}", "{P} lowest price",
+         "best price on {P}", "where can i find {P} cheap", "need the cheapest {P}", "cheapest deal on {P}", "most affordable {P}"],
+  "fr": ["arkhas {P} fe", "3ayez {P} rekhees", "a2al se3r le {P}", "arkhas makan {P}"]},
+ "compare": {
+  "ar": ["اجيب {P} من امازون ولا من نون", "فرق سعر {P} بين نون وامازون", "انهي محل ارخص ل {P}", "انهي متجر ارخص في {P}",
+         "مين ارخص في {P} امازون ولا نون", "{P} نون ولا امازون", "{P} في امازون ارخص ولا في نون", "قارن بين امازون ونون في {P}",
+         "الفرق في سعر {P} بين امازون ونون", "اشتري {P} من فين احسن", "انهي موقع ارخص ل {P}", "امازون ارخص ولا نون في {P}"],
+  "en": ["noon vs amazon {P}", "amazon vs noon {P}", "{P} noon or amazon", "which is cheaper for {P} noon or amazon",
+         "should i get {P} from amazon or noon", "which site is cheaper for {P}", "which store has the better price on {P}",
+         "is {P} cheaper at noon than amazon", "{P} cheaper on noon or amazon", "compare {P} between stores", "difference in price for {P}"],
+  "fr": ["{P} noon wala amazon", "a4tery {P} men amazon wala noon", "{P} amazon wala noon arkhas", "anhy arkhas fe {P}"]},
+ "price": {
+  "ar": ["كام تمن {P}", "{P} تمنه كام", "بكام ال {P}", "{P} بكام دلوقتي", "عايز اعرف {P} بكام", "سعر {P} النهارده", "{P} سعره كام في السوق",
+         "هو {P} سعره كام", "قولي سعر {P}", "{P} بقي بكام"],
+  "en": ["how much for {P}", "what is {P} going for", "{P} price in egypt", "price for {P}", "{P} price today", "what does {P} sell for",
+         "what's {P} going for", "how much is {P} now", "current price of {P}", "{P} how much"],
+  "fr": ["bkam el {P}", "{P} b kam", "se3r {P} el naharda", "{P} tamano kam"]},
+ "history": {
+  "ar": ["هو سعر {P} بيقل", "سعر {P} بيزيد ولا بيقل", "{P} سعره بيقل ولا بيزيد", "هل سعر {P} نزل", "سعر {P} نزل", "{P} رخص", "{P} غلي",
+         "ورني تغير سعر {P}", "تاريخ اسعار {P}", "{P} سعره اتغير", "الايام اللي فاتت {P} سعره عمل ايه", "سعر {P} طلع"],
+  "en": ["{P} price trend last week", "has {P} price dropped", "did {P} get cheaper", "price changes for {P}", "is {P} getting cheaper",
+         "{P} price over the last days", "has the price of {P} gone up", "{P} price going down", "how much has {P} dropped"],
+  "fr": ["se3r {P} nezel wala la", "{P} re5es", "{P} se3ro ben2al", "tarikh se3r {P}"]},
+ "deals": {
+  "ar": ["فين العروض", "ايه احسن ديل", "عايز اشوف الخصومات", "فيه تخفيضات", "ايه اكتر حاجه عليها خصم", "اكبر توفير بين المتجرين",
+         "فين احسن عرض", "ايه اكبر فرق في الاسعار", "التخفيضات النهارده", "ايه الحاجات اللي نازله"],
+  "en": ["best offers right now", "where's the biggest discount", "any deals today", "top deals right now", "show me the biggest savings",
+         "best discount today", "what's on sale", "biggest price drops", "where do i save the most money"],
+  "fr": ["fein el 3orood", "akbar tawfeer fein", "3orood eh el naharda", "fe takhfeedat"]},
+ "browse": {
+  "ar": ["ايفونات {B}", "ايه الايفونات اللي {B}", "عايز ايفون {B}", "ميزانيتي {Pr}", "معايا {Pr}", "معايا {Pr} ايه افضل ايفون",
+         "ايه الموجود من {P}", "وريني كل موديلات {P}", "وريني موديلات {P}", "ايه المتاح من {P}", "ايفون {B} ايه المتاح",
+         "ايفونات ما بين {Pr} و {Pr}", "ايفون {B}", "موبايل ايفون {B}", "ايفونات فوق {Pr}", "ايفونات اكتر من {Pr}"],
+  "en": ["budget {Pr} which iphone", "my budget is {Pr}", "i have {Pr}", "what iphones can i get for {Pr}", "iphones between {Pr} and {Pr}", "iphone {B}",
+         "show me iphones up to {Pr}", "iphones above {Pr}", "iphones over {Pr}", "what iphone fits {Pr}", "which {P} models do you have",
+         "show me every {P}", "what can {Pr} buy me"],
+  "fr": ["ma3aya {Pr}", "budget {Pr}", "iphonat ta7t {Pr}", "ageeb eh b {Pr}"]},
+}
+for _intent, _langs in MORE.items():
+    for _lang, _tpls in _langs.items():
+        T[_intent][_lang] = T[_intent][_lang] + _tpls
+
+# chit-chat for "other": built from many topics, some with words that also appear in real questions (كام, النهارده)
+OTHER_PARTS = {
+ "ar": {"open": ["", "", "يا عم", "بقولك", "هو", "طب", "يا بوت", "لو سمحت"],
+        "body": ["الماتش النهارده الساعه كام", "الساعه كام", "الجو عامل ايه النهارده", "الجو حر اوي", "مين كسب الماتش", "الاهلي ولا الزمالك",
+                 "احكيلي نكته", "قولي حاجه تضحك", "انت بوت", "انت مين يا عم", "مين عملك", "اسمك ايه", "ايه اللي تقدر تعمله", "تعرف تعمل ايه",
+                 "ساعدني في الواجب", "اكتبلي بوست", "ترجملي الجمله دي", "ازاي اعمل كيكه", "الدولار بكام", "الذهب بكام النهارده",
+                 "صباح الفل", "مساء الفل", "صباح الخير", "مساء النور", "ايه الاخبار", "عامل ايه", "تمام", "اوك", "ههههه", "حلو", "طيب",
+                 "تسلم", "تسلم يا معلم", "شكرا يا باشا", "متشكر", "باي", "سلام", "اهلا", "هاي", "ازيك", "انا زهقان", "عايز افسح فين",
+                 "اقرب مطعم فين", "النت بطيء", "الكهربا قطعت", "فيلم حلو اتفرج عليه", "اغنيه حلوه", "عندي امتحان بكره"]},
+ "en": {"open": ["", "", "hey", "so", "yo", "please"],
+        "body": ["what time is it", "whats the weather", "what's up", "lol", "haha", "ok", "okay", "cool", "nice", "thx", "thanks", "ty",
+                 "thank you so much", "bye", "see you", "good night", "who are you", "are you a bot", "who built you", "what can you do",
+                 "tell me something funny", "tell me a joke", "can you help me with my homework", "write me a poem", "translate this to english",
+                 "who won the game", "what's the dollar rate", "gold price today", "how do i make pasta", "recommend a movie",
+                 "i'm bored", "how old are you", "where are you from", "what's your favorite color", "good morning", "hello there"]},
+ "fr": {"open": ["", "ya basha", "bos"],
+        "body": ["ezayak", "3amel eh", "shokran", "tamam", "enta meen", "el sa3a kam", "el gaw 3amel eh", "eh el akhbar", "hahaha", "salam",
+                 "ahlan", "sa7 el nom", "mesa2 el kheir", "2ollii nokta"]},
+}
+BUDGET = {"ar": ["تحت {Pr}", "اقل من {Pr}", "في حدود {Pr}", "لحد {Pr}", "بحد اقصي {Pr}", "مايزيدش عن {Pr}", "تحت ال {Pr}", "في حدود ال {Pr}"],
           "en": ["under {Pr}", "below {Pr}", "less than {Pr}", "up to {Pr}", "within {Pr}", "for {Pr}"],
           "fr": ["ta7t {Pr}", "a2al men {Pr}", "le7ad {Pr}"]}
 POLITE = {"ar": ["لو سمحت", "من فضلك", "يا باشا", "بسرعه", ""], "en": ["please", "pls", ""], "fr": ["law sama7t", "please", ""]}
@@ -182,14 +255,19 @@ def to_example(r, segs, intent, typo_rate=0.06):
 
 def generate(n=24000, seed=7):
     r = random.Random(seed)
-    weights = {"cheapest": 1.3, "compare": 1.0, "price": 1.0, "history": 0.9, "deals": 0.7, "browse": 1.0, "other": 0.6}
+    weights = {"cheapest": 1.3, "compare": 1.0, "price": 1.0, "history": 0.9, "deals": 0.7, "browse": 1.0, "other": 0.9}
     names = list(weights); cum = [weights[k] for k in names]
     out = []
     while len(out) < n:
         intent = r.choices(names, cum)[0]
         lang = r.choices(LANGS, [0.5, 0.35, 0.15])[0]
-        tpls = T[intent][lang]
-        ex = to_example(r, _render(r, lang, pick(r, tpls), intent), intent)
+        if intent == "other" and r.random() < 0.6:
+            parts = OTHER_PARTS[lang]
+            text = f"{pick(r, parts['open'])} {pick(r, parts['body'])}".strip()
+            ex = to_example(r, [(text, None)], intent, typo_rate=0.04)
+        else:
+            tpls = T[intent][lang]
+            ex = to_example(r, _render(r, lang, pick(r, tpls), intent), intent)
         if ex["tokens"]:
             out.append(ex)
     return out

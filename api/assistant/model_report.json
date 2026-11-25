@@ -1,11 +1,15 @@
 {
+  "ensemble_members": 3,
   "trained_on": 21600,
   "held_out": 2400,
-  "held_out_intent_accuracy": 0.9979,
-  "held_out_slot_f1": 0.9995,
+  "held_out_intent_accuracy": 0.9996,
+  "held_out_slot_f1": 0.9997,
   "hand_written_questions": 60,
   "hand_written_intent_accuracy": 1.0,
   "hand_written_entities_correct": 1.0,
-  "seconds": 34.8,
+  "hard_questions": 176,
+  "hard_dev_correct": 1.0,
+  "hard_test_correct": 1.0,
+  "seconds": 95.3,
   "misses": []
 }

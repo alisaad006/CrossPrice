@@ -8,6 +8,7 @@ import numpy as np
 from .data import generate, INTENTS, TAGS
 from .model import Net, Assistant, sentence_features, token_features
 from .eval_set import EVAL
+from .eval_hard import DEV as HARD_DEV, TEST as HARD_TEST
 from . import nlu
 
 HERE = os.path.dirname(__file__)
@@ -31,7 +32,7 @@ def _spans(tags):
     return out
 
 
-def main(n=24000, seed=7):
+def main(n=24000, seed=7, members=3):
     log = print
     t0 = time.time()
     data = generate(n, seed)
@@ -40,16 +41,18 @@ def main(n=24000, seed=7):
     train, test = data[:cut], data[cut:]
     log(f"questions: {len(train)} train / {len(test)} held-out")
 
-    log("intent model:")
-    intent = Net(INTENTS, seed=seed).fit([sentence_features(d["tokens"]) for d in train],
-                                         [INTENTS.index(d["intent"]) for d in train], epochs=6, batch=64, log=log)
-    log("slot model:")
+    sf, sy = [sentence_features(d["tokens"]) for d in train], [INTENTS.index(d["intent"]) for d in train]
     tf, ty = [], []
     for d in train:
         for i, t in enumerate(d["tags"]):
             tf.append(token_features(d["tokens"], i)); ty.append(TAGS.index(t))
-    slot = Net(TAGS, emb=48, hidden=64, seed=seed + 1).fit(tf, ty, epochs=4, batch=256, log=log)
-    model = Assistant(intent, slot)
+    intents, slots = [], []
+    for k in range(members):                              # same data, different random start and order
+        log(f"intent model {k + 1}/{members}:")
+        intents.append(Net(INTENTS, seed=seed + 10 * k).fit(sf, sy, epochs=6, batch=64, seed=seed + 10 * k, log=log))
+        log(f"slot model {k + 1}/{members}:")
+        slots.append(Net(TAGS, emb=48, hidden=64, seed=seed + 10 * k + 1).fit(tf, ty, epochs=4, batch=256, seed=seed + 10 * k + 1, log=log))
+    model = Assistant(intents, slots)
 
     # held-out (generated, but never seen)
     pi = [model.predict(d["tokens"]) for d in test]
@@ -64,10 +67,25 @@ def main(n=24000, seed=7):
         ok_int += good_i; ok_ent += good_e
         if not (good_i and good_e):
             misses.append({"q": q, "want": [want_intent, want], "got": [r["intent"], {k: v for k, v in r["entities"].items() if v}]})
-    report = {"trained_on": len(train), "held_out": len(test), "held_out_intent_accuracy": round(float(acc), 4),
+    # harder hand-written set (eval_hard.py): DEV was used while improving the model, TEST never was
+    hard = {}
+    for name, items in (("dev", HARD_DEV), ("test", HARD_TEST)):
+        good = 0
+        for q, want_intent, want in items:
+            r = nlu.parse(q, model)
+            ok = r["intent"] in (want_intent if isinstance(want_intent, tuple) else (want_intent,)) and \
+                all(r["entities"].get(k) == v for k, v in want.items())
+            good += ok
+            if not ok and name == "test":
+                misses.append({"q": q, "set": "hard_test", "want": [want_intent, want],
+                               "got": [r["intent"], {k: v for k, v in r["entities"].items() if v}]})
+        hard[name] = round(good / len(items), 4)
+    report = {"ensemble_members": members, "trained_on": len(train), "held_out": len(test), "held_out_intent_accuracy": round(float(acc), 4),
               "held_out_slot_f1": round(float(f1), 4), "hand_written_questions": len(EVAL),
               "hand_written_intent_accuracy": round(ok_int / len(EVAL), 4),
-              "hand_written_entities_correct": round(ok_ent / len(EVAL), 4), "seconds": round(time.time() - t0, 1),
+              "hand_written_entities_correct": round(ok_ent / len(EVAL), 4),
+              "hard_questions": len(HARD_DEV) + len(HARD_TEST), "hard_dev_correct": hard["dev"], "hard_test_correct": hard["test"],
+              "seconds": round(time.time() - t0, 1),
               "misses": misses}
     model.save(os.path.join(HERE, "model.npz"), {k: v for k, v in report.items() if k != "misses"})
     json.dump(report, open(os.path.join(HERE, "model_report.json"), "w"), ensure_ascii=False, indent=2)

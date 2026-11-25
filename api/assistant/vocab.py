@@ -41,3 +41,4 @@ STORE_READ = {"amazon": "amazon", "امازون": "amazon", "امزون": "amazo
 TB_WORDS = {"tb", "tera", "تيرا", "تيرابايت"}
 THOUSAND_WORDS = {"k", "thousand", "الف", "الاف", "alf"}
 MIN_WORDS = {"فوق", "اكتر", "اكثر", "above", "over", "more", "min", "minimum", "starting"}
+BETWEEN_WORDS = {"between", "بين", "ma", "ben"}       # "between 30k and 40k": the first number is the minimum

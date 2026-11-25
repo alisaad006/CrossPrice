@@ -22,9 +22,9 @@ Follow-ups work: after “أرخص آيفون 17 برو ماكس”, asking “�
 ## How it works
 
 ```
-question ─► normalise (Arabic letters, ١٢٣ → 123, iphone17 → iphone 17) ─► words
-words ─► Intent network ─► cheapest / price / compare / history / deals / browse / other
-words ─► Slot network  ─► a tag per word: B-MODEL I-MODEL B-STORAGE I-STORAGE B-COND B-STORE B-PRICE …
+question ─► normalise (Arabic letters, ١٢٣ → 123, iphone17 → iphone 17, 15promax → 15 pro max, للايفون → ايفون) ─► words
+words ─► 3 Intent networks (averaged) ─► cheapest / price / compare / history / deals / browse / other
+words ─► 3 Slot networks (averaged)  ─► a tag per word: B-MODEL I-MODEL B-STORAGE I-STORAGE B-COND B-STORE B-PRICE …
 tags  ─► small readers ─► model="iPhone 17 Pro Max", storage_gb=256, condition="new", max_price=40000
 intent + values ─► answer.py ─► SQL tables via the API repository ─► text + offer cards
 ```
@@ -35,19 +35,32 @@ Character n-grams make it tolerant to spelling: “iphon”, “ايفن” and 
 Training is written by hand: forward pass, backpropagation (checked against numerical gradients in the tests),
 Adam optimiser, mini-batches, feature dropout.
 
+**Ensemble:** three intent networks and three slot networks are trained on the same data from different random
+starts, and their probabilities are averaged. One network alone scores 98.9–100 % on the hard test set depending
+on the seed; the average of three is 100 % and no longer depends on that luck.
+
 **The data** (`api/assistant/data.py`): ~24,000 labelled questions generated from templates in three languages,
 with every phone in the catalogue, storage sizes, conditions, stores, budgets, polite words and random typos.
+Several ways to ask each thing (Egyptian, English, Franco), the condition before or after the phone, stores with or
+without "on/في", and a large mix of chit-chat for "other" (some of it with words like كام and النهارده).
 
 ## Results (`api/assistant/model_report.json`)
 
 | | |
 | --- | --- |
-| Held-out generated questions (2,400) | intent accuracy 99.8 % · slot F1 99.9 % |
-| Hand-written questions not made by the generator (60) | intent 100 % · entities 100 % |
-| Training time | ~35 s on a laptop CPU |
+| Held-out generated questions (2,400) | intent accuracy 99.96 % · slot F1 99.97 % |
+| Hand-written questions, first set (60, `eval_set.py`) | intent 100 % · entities 100 % |
+| **Hard hand-written questions, test half (88, `eval_hard.py`)** | **100 %** intent and entities (was 88.6 % before v3.3.0) |
+| Hard hand-written questions, dev half (88) | 100 % (used while improving, so not an honest score) |
+| Training time | ~95 s on a laptop CPU (3 + 3 networks) |
 
-The hand-written set is small; real users will find phrasings it misses. When that happens, add the phrasing to a
-template in `data.py` (or to `eval_set.py` as a test) and retrain.
+**How the accuracy was raised (v3.3.0).** The first 60 questions said 100 %, so a harder set of 176 was written to
+look like what people really type: slang, typos, glued words (“15promax”, “للايفون”), Arabic digits, chit-chat.
+It was split in two before any change: misses in the **dev** half were read and fixed in general ways (normaliser,
+more templates, more chit-chat, ensemble); the **test** half was only measured at the end. Test: 88.6 % → 100 %.
+
+The sets are still small and written by us; real users will find phrasings they miss. When that happens, add the
+phrasing to a template in `data.py` (or as a test question in `eval_hard.py`) and retrain.
 
 ## Run / retrain
 

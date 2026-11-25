@@ -160,3 +160,42 @@ def test_ask_endpoint():
 def test_history_prefers_new_when_no_condition():
     a = answer(parsed("history", model="iPhone 17 Pro Max", exact_model=True), FakeRepo())
     assert "جديد" in a["answer"] and a["offers"][0]["condition"] == "new"
+
+
+# ---------------------------------------------------------------- v3.3.0: glued words, ensemble, hard set
+def test_tokenize_unglues_words():
+    from api.assistant.text import tokenize
+    assert tokenize("ارخص 15promax") == ["ارخص", "15", "pro", "max"]
+    assert tokenize("iphone17promax") == ["iphone", "17", "pro", "max"]
+    assert tokenize("ارخص ايفون ١٥ بروماكس") == ["ارخص", "ايفون", "15", "برو", "ماكس"]
+    assert tokenize("للايفون اير من وامازون") == ["ايفون", "اير", "من", "امازون"]
+    assert tokenize("الماتش ونفس") == ["الماتش", "ونفس"]          # other words keep their letters
+
+
+@needs_model
+def test_between_sets_min_and_max():
+    r = nlu.parse("iphones between 30k and 40k")
+    assert r["entities"]["max_price"] == 40000 and r["entities"]["min_price"] == 30000
+
+
+def test_ensemble_saves_and_loads(tmp_path):
+    from api.assistant.model import Assistant, Net
+    nets = lambda labels: [Net(labels, emb=4, hidden=4, seed=s) for s in (1, 2)]  # noqa: E731
+    a = Assistant(nets(INTENTS), nets(TAGS))
+    a.save(str(tmp_path / "m.npz"), {})
+    b, meta = Assistant.load(str(tmp_path / "m.npz"))
+    assert meta["members"] == [2, 2] and len(b.intents) == 2
+    toks = ["ارخص", "ايفون", "15"]
+    (ia, ca, ta), (ib, cb, tb) = a.predict(toks), b.predict(toks)
+    assert ia == ib and ta == tb and abs(ca - cb) < 1e-3        # weights are stored as float16
+
+
+@needs_model
+def test_hard_test_set():
+    from api.assistant.eval_hard import TEST
+    bad = []
+    for q, want_intent, want in TEST:
+        r = nlu.parse(q)
+        if r["intent"] != want_intent or any(r["entities"].get(k) != v for k, v in want.items()):
+            bad.append(q)
+    assert len(bad) <= 2, bad          # 100 % today; allow a little room for retraining noise

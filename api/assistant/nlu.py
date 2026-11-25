@@ -89,7 +89,8 @@ def parse(question: str, model: Assistant = None):
             if v:
                 i = tokens.index(words[0])
                 before = set(tokens[max(0, i - 3):i])
-                ent["min_price" if before & V.MIN_WORDS else "max_price"] = v
+                low = before & V.MIN_WORDS or (before & V.BETWEEN_WORDS and ent["min_price"] is None)
+                ent["min_price" if low else "max_price"] = v
     lang = "ar" if is_arabic(question) or (set(tokens) & FRANCO) else "en"
     return {"question": question, "tokens": tokens, "tags": tags, "intent": intent, "confidence": round(conf, 3),
             "entities": ent, "lang": lang}
