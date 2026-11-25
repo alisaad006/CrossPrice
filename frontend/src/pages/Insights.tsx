@@ -4,7 +4,7 @@ import {
   Bar, BarChart, CartesianGrid, LabelList, Legend, Line, LineChart, ResponsiveContainer, Scatter, ScatterChart,
   Tooltip, XAxis, YAxis, ZAxis,
 } from 'recharts';
-import { Activity, ArrowDownRight, ArrowUpRight, Database, Info, LineChart as LineIcon, ShoppingBag } from 'lucide-react';
+import { PulseIcon, ArrowDownRightIcon, ArrowUpRightIcon, DatabaseIcon, InfoIcon, ChartLineIcon as LineIcon, ShoppingBagIcon } from '@phosphor-icons/react';
 import { isApiMode, productProvider } from '../lib/api';
 import { conditionLabel, formatPrice, storeLabel } from '../lib/utils';
 import type { Condition, Store } from '../types/product';
@@ -25,8 +25,8 @@ const STOCK = [
 
 const TABS = [
   { id: 'market', label: 'Market', icon: LineIcon },
-  { id: 'guide', label: 'Buying guide', icon: ShoppingBag },
-  { id: 'monitor', label: 'Data monitor', icon: Database },
+  { id: 'guide', label: 'Buying guide', icon: ShoppingBagIcon },
+  { id: 'monitor', label: 'Data monitor', icon: DatabaseIcon },
 ] as const;
 type Tab = (typeof TABS)[number]['id'];
 
@@ -74,7 +74,7 @@ function GroupedOptions({ items }: { items: { brand?: string; name: string }[] }
   );
 }
 
-const axisProps = { tick: { fontSize: 11, fill: C.axis }, axisLine: false, tickLine: false } as const;
+const axisProps = { tick: { fontSize: 12, fill: C.axis }, axisLine: false, tickLine: false } as const;
 const tooltipProps = {
   contentStyle: {
     background: 'var(--tooltip-bg)', border: '1px solid var(--line)', borderRadius: 12, fontSize: 12,
@@ -257,8 +257,8 @@ function Market({ data, brandPicked }: { data: InsightsData; brandPicked: boolea
         <Card id="moves" wide title="Biggest price moves this week" sub="Lowest price on each store today vs. about a week ago">
           {drops.length || rises.length ? (
             <div className="moves">
-              <MoveList title="Dropped" icon={<ArrowDownRight size={16} />} rows={drops} kind="down" />
-              <MoveList title="Went up" icon={<ArrowUpRight size={16} />} rows={rises} kind="up" />
+              <MoveList title="Dropped" icon={<ArrowDownRightIcon size={16} />} rows={drops} kind="down" />
+              <MoveList title="Went up" icon={<ArrowUpRightIcon size={16} />} rows={rises} kind="up" />
             </div>
           ) : <Empty>No price changes in the last week yet.</Empty>}
         </Card>
@@ -293,7 +293,7 @@ function Market({ data, brandPicked }: { data: InsightsData; brandPicked: boolea
                 <li key={`${m.product_key}-${m.platform_key}`}>
                   <div>
                     <Link to={`/product/${m.product_key}`}>{phone(m)}</Link>
-                    <small><StoreTag store={m.platform_key} /> {egp(m.min_price)} – {egp(m.max_price)}</small>
+                    <small><StoreTag store={m.platform_key} /> {egp(m.min_price)} to {egp(m.max_price)}</small>
                   </div>
                   <span className="range-bar" aria-hidden="true"><i style={{ width: `${Math.min(100, (m.range_pct ?? 0) * 4)}%` }} /></span>
                   <b>{pct(m.range_pct)}</b>
@@ -416,14 +416,14 @@ function Guide({ data }: { data: InsightsData }) {
                 <YAxis tickFormatter={k} {...axisProps} width={44} />
                 <Tooltip {...tooltipProps} formatter={(v) => [egp(Number(v)), 'Lowest price']} />
                 <Bar dataKey="price" fill={C.accent} radius={[4, 4, 0, 0]} maxBarSize={56}>
-                  <LabelList dataKey="price" position="top" formatter={(v) => k(Number(v))} style={{ fontSize: 11, fill: 'var(--sub)', fontWeight: 700 }} />
+                  <LabelList dataKey="price" position="top" formatter={(v) => k(Number(v))} style={{ fontSize: 12, fill: 'var(--sub)', fontWeight: 700 }} />
                 </Bar>
               </BarChart>
             </ResponsiveContainer>
-            <ul className="steps">
+            <ul className="steps-list">
               {ladder.filter((s) => s.extra_price != null).map((s) => (
                 <li key={s.storage_gb}>
-                  <span>{gb(s.prev_gb ?? 0)} → {s.label}</span>
+                  <span>{gb(s.prev_gb ?? 0)} to {s.label}</span>
                   <b className={(s.extra_price ?? 0) < 0 ? 'down' : ''}>{(s.extra_price ?? 0) >= 0 ? '+' : ''}{egp(s.extra_price)}</b>
                   <small>{s.price_per_extra_gb != null ? `${egp(s.price_per_extra_gb)} per extra GB` : ''}</small>
                 </li>
@@ -444,12 +444,12 @@ function Guide({ data }: { data: InsightsData }) {
               {(gapsHaveUsed && gapsHaveRefurb) && <Legend verticalAlign="top" align="left" height={28} iconType="circle" iconSize={8} wrapperStyle={{ fontSize: 12 }} />}
               {gapsHaveRefurb && (
                 <Bar dataKey="refurbished_discount_pct" name="Refurbished" fill={C.refurbished} radius={[0, 4, 4, 0]} maxBarSize={14}>
-                  <LabelList dataKey="refurbished_discount_pct" position="right" formatter={(v) => (v == null ? '' : `${Math.round(Number(v))}%`)} style={{ fontSize: 11, fill: 'var(--sub)' }} />
+                  <LabelList dataKey="refurbished_discount_pct" position="right" formatter={(v) => (v == null ? '' : `${Math.round(Number(v))}%`)} style={{ fontSize: 12, fill: 'var(--sub)' }} />
                 </Bar>
               )}
               {gapsHaveUsed && (
                 <Bar dataKey="used_discount_pct" name="Used" fill={C.used} radius={[0, 4, 4, 0]} maxBarSize={14}>
-                  <LabelList dataKey="used_discount_pct" position="right" formatter={(v) => (v == null ? '' : `${Math.round(Number(v))}%`)} style={{ fontSize: 11, fill: 'var(--sub)' }} />
+                  <LabelList dataKey="used_discount_pct" position="right" formatter={(v) => (v == null ? '' : `${Math.round(Number(v))}%`)} style={{ fontSize: 12, fill: 'var(--sub)' }} />
                 </Bar>
               )}
             </BarChart>
@@ -482,13 +482,13 @@ function Guide({ data }: { data: InsightsData }) {
               <CartesianGrid vertical={false} stroke={C.grid} />
               <XAxis dataKey="band" {...axisProps} />
               <YAxis allowDecimals={false} {...axisProps} />
-              <Tooltip {...tooltipProps} labelFormatter={(b) => `EGP ${b}`} />
+              <Tooltip {...tooltipProps} labelFormatter={(b) => `EGP ${String(b).replace('-', ' to ')}`} />
               <Legend verticalAlign="top" align="left" height={30} iconType="circle" iconSize={8} wrapperStyle={{ fontSize: 12 }} />
               <Bar dataKey="amazon" name="Amazon.eg" fill={C.amazon} radius={[4, 4, 0, 0]} maxBarSize={34}>
-                <LabelList dataKey="amazon" position="top" style={{ fontSize: 11, fill: 'var(--sub)' }} />
+                <LabelList dataKey="amazon" position="top" style={{ fontSize: 12, fill: 'var(--sub)' }} />
               </Bar>
               <Bar dataKey="noon" name="Noon" fill={C.noon} radius={[4, 4, 0, 0]} maxBarSize={34}>
-                <LabelList dataKey="noon" position="top" style={{ fontSize: 11, fill: 'var(--sub)' }} />
+                <LabelList dataKey="noon" position="top" style={{ fontSize: 12, fill: 'var(--sub)' }} />
               </Bar>
             </BarChart>
           </ResponsiveContainer>
@@ -520,7 +520,7 @@ function Guide({ data }: { data: InsightsData }) {
               <ScatterChart margin={{ top: 8, right: 16, left: -6, bottom: 12 }}>
                 <CartesianGrid stroke={C.grid} />
                 <XAxis type="number" dataKey="x" name="Listings" allowDecimals={false} {...axisProps}
-                  label={{ value: 'Listings (sellers)', position: 'insideBottom', offset: -8, fontSize: 11, fill: 'var(--muted)' }} />
+                  label={{ value: 'Listings (sellers)', position: 'insideBottom', offset: -8, fontSize: 12, fill: 'var(--muted)' }} />
                 <YAxis type="number" dataKey="y" name="Price gap" tickFormatter={(v) => `${v}%`} {...axisProps} width={44} />
                 <ZAxis range={[70, 70]} />
                 <Tooltip {...tooltipProps} cursor={{ strokeDasharray: '3 3' }}
@@ -543,7 +543,7 @@ function Guide({ data }: { data: InsightsData }) {
                 {crowded.map((c) => (
                   <li key={`${c.product_key}-${c.platform_key}`}>
                     <Link to={`/product/${c.product_key}`}>{phone(c)}</Link>
-                    <small><StoreTag store={c.platform_key} /> {c.listings} listings · {egp(c.min_price)} – {egp(c.max_price)}</small>
+                    <small><StoreTag store={c.platform_key} /> {c.listings} listings · {egp(c.min_price)} to {egp(c.max_price)}</small>
                   </li>
                 ))}
               </ol>
@@ -592,7 +592,7 @@ function Monitor() {
           note={last ? `${last.quarantine_rows} of ${last.cleaned_rows} rows` : undefined} />
         <Kpi label="Rows in Gold, latest day" value={lastDay ? lastDay.amazon + lastDay.noon : '—'}
           note={lastDay ? `${lastDay.label} · Amazon.eg ${lastDay.amazon} · Noon ${lastDay.noon}` : undefined} />
-        <Kpi label="Days collected" value={rows.length} note={rows.length ? `${rows[0].label} – ${lastDay?.label}` : undefined} />
+        <Kpi label="Days collected" value={rows.length} note={rows.length ? `${rows[0].label} to ${lastDay?.label}` : undefined} />
       </div>
       <div className="viz-grid">
         <Card id="rows" wide title="Rows reaching Gold, per day and store" sub="A missing bar means that store was not scraped that day">
@@ -618,7 +618,7 @@ function Monitor() {
                 <YAxis type="category" dataKey="reason" width={150} {...axisProps} />
                 <Tooltip {...tooltipProps} formatter={(v) => [v, 'Rows']} />
                 <Bar dataKey="n" fill={C.accent} radius={[0, 4, 4, 0]} maxBarSize={16}>
-                  <LabelList dataKey="n" position="right" style={{ fontSize: 11, fill: 'var(--sub)' }} />
+                  <LabelList dataKey="n" position="right" style={{ fontSize: 12, fill: 'var(--sub)' }} />
                 </Bar>
               </BarChart>
             </ResponsiveContainer>
@@ -728,14 +728,14 @@ export function Insights() {
         </div>
       </div>
       {brand !== 'all' && tab !== 'monitor' && (
-        <div className="demo-notice"><Info size={15} /> Showing {brand}. The store duel, average gap, stock and budget charts are for all brands.</div>
+        <div className="demo-notice"><InfoIcon size={15} /> Showing {brand}. The store duel, average gap, stock and budget charts are for all brands.</div>
       )}
 
       {!isApiMode && (
-        <div className="demo-notice"><Info size={15} /> Demo numbers. Connect the API (VITE_DATA_MODE=api) to see the real warehouse.</div>
+        <div className="demo-notice"><InfoIcon size={15} /> Demo numbers. Connect the API (VITE_DATA_MODE=api) to see the real warehouse.</div>
       )}
       {data && data.missing.length > 0 && (
-        <div className="demo-notice"><Activity size={15} /> Some insight tables are not built yet ({data.missing.join(', ')}). They appear after the next Gold run.</div>
+        <div className="demo-notice"><PulseIcon size={15} /> Some insight tables are not built yet ({data.missing.join(', ')}). They appear after the next Gold run.</div>
       )}
 
       {tab === 'monitor' ? <Monitor /> : failed ? (

@@ -1,98 +1,65 @@
-import { useState } from 'react';
-import { ShieldCheck } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { CheckCircleIcon, GithubLogoIcon } from '@phosphor-icons/react';
+import { Reveal } from '../components/Reveal';
 
-const STEPS = [
-  ['Search your phone', 'Type the phone you want, or browse all phones by brand, budget, storage and condition.'],
-  ['Compare both stores', 'See the Amazon.eg and Noon prices for the exact same phone, side by side.'],
-  ['Check the history', 'Find out if today’s price is a good deal before you buy.'],
-  ['Buy at the best price', 'Go straight to the cheaper store and complete your order there.'],
-];
-
-const FAQ = [
-  ['How often are prices updated?', 'Every day. Each phone shows when its prices were last updated.'],
-  ['Why do you only compare the same storage and condition?', 'A 256GB phone and a 512GB phone are different products. We only compare offers with the same model, storage and condition, so the saving you see is real.'],
-  ['Does color change the comparison?', 'No. You see the cheapest offer for that phone in any color, and the color is shown next to the price.'],
-  ['Do you sell phones?', 'No. CrossPrice only compares prices. You buy directly from Amazon.eg or Noon.'],
-  ['Which phones do you cover?', 'Phones from Apple, Samsung, Xiaomi (Redmi, Poco), Oppo, Huawei, Honor, Realme, Vivo and Infinix, new, refurbished and used, on Amazon.eg and Noon.'],
+const PIPELINE: [string, string][] = [
+  ['Read both stores', 'Every morning a scraper reads the phone listings on Noon at 7:00 and on Amazon.eg at 7:30 Cairo time, for nine brands.'],
+  ['Clean and check', 'Each title is read into brand, model, storage and condition. Listings that are not phones, or that have no price or storage, are set aside instead of shown.'],
+  ['Match like for like', 'Offers are grouped only when the model, storage and condition match, then the lowest price on each store is kept.'],
+  ['Show the lower price', 'The site, the market insights and the assistant all read the same daily tables, so every answer agrees.'],
 ];
 
 export function About() {
-  const [sent, setSent] = useState(false);
-
   return (
     <div className="container page about-page">
       <section className="about-hero">
-        <h1>Phone shopping in Egypt,<br /><span>made fair.</span></h1>
-        <p>CrossPrice compares Amazon.eg and Noon every day and shows you where the same phone costs less. Free to use, no sign-up.</p>
+        <h1>Phone prices in Egypt,<br />side by side</h1>
+        <p>CrossPrice compares Amazon.eg and Noon every morning and shows you where the same phone costs less. It is free, it has no accounts, and it does not sell anything.</p>
       </section>
 
-      <section className="section">
-        <h2>How it works</h2>
-        <div className="steps-grid">
-          {STEPS.map(([title, body], i) => (
-            <article className="surface step" key={title}>
-              <span>{i + 1}</span>
+      <Reveal as="section" aria-labelledby="pipeline-title">
+        <div className="section-heading">
+          <div>
+            <span className="kicker">Behind the prices</span>
+            <h2 id="pipeline-title">How a price gets here</h2>
+          </div>
+        </div>
+        <ol className="steps" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))' }}>
+          {PIPELINE.map(([title, body], i) => (
+            <li className="step-card" key={title}>
+              <span className="step-num">{i + 1}</span>
               <h3>{title}</h3>
               <p>{body}</p>
-            </article>
+            </li>
           ))}
-        </div>
-      </section>
+        </ol>
+      </Reveal>
 
-      <section className="details-grid">
+      <Reveal as="section" className="details-grid section">
         <div className="surface">
           <h2>Stores we compare</h2>
-          <div className="store-row"><i className="store-dot amazon" />Amazon.eg <small>New and refurbished</small></div>
-          <div className="store-row"><i className="store-dot noon" />Noon <small>New and refurbished</small></div>
-          <p className="muted">More stores are coming soon.</p>
+          <div className="store-row"><i className="store-dot amazon" />Amazon.eg <small>New, refurbished and used</small></div>
+          <div className="store-row"><i className="store-dot noon" />Noon <small>New, refurbished and used</small></div>
+          <p className="muted" style={{ marginTop: 'var(--s-200)' }}>Brands: Apple, Samsung, Xiaomi, Oppo, Huawei, Honor, Realme, Vivo and Infinix.</p>
         </div>
         <div className="surface">
-          <h2>Why CrossPrice</h2>
-          {['Free to use, no account needed', 'Prices updated every day', 'Same phone, same storage, fair comparison', 'Local stores, prices in EGP'].map((x) => (
-            <div className="check-item" key={x}><ShieldCheck size={16} />{x}</div>
+          <h2>What we promise</h2>
+          {['Free to use, no account needed', 'Prices read every morning', 'Same model, storage and condition only', 'Links go straight to the store'].map((x) => (
+            <div className="check-item" key={x}><CheckCircleIcon size={16} weight="fill" />{x}</div>
           ))}
         </div>
-      </section>
+      </Reveal>
 
-      <section id="faq" className="surface faq section">
-        <h2>Questions people ask</h2>
-        {FAQ.map(([q, a]) => (
-          <details key={q}>
-            <summary>{q}</summary>
-            <p>{a}</p>
-          </details>
-        ))}
-      </section>
-
-      <section id="contact" className="surface section contact">
-        <h2>Get in touch</h2>
-        <p>Found a wrong price or a phone we missed? Send us a message and our team will look into it.</p>
-        {sent ? (
-          <p className="form-done" role="status">Thanks! Your message has been sent.</p>
-        ) : (
-          <form
-            className="contact-form"
-            onSubmit={(e) => {
-              e.preventDefault();
-              setSent(true); // TODO: POST to the API contact endpoint when it exists
-            }}
-          >
-            <label>Name<input name="name" autoComplete="name" required /></label>
-            <label>Email<input name="email" type="email" autoComplete="email" required /></label>
-            <label className="wide">Message<textarea name="message" rows={4} required /></label>
-            <button className="button primary" type="submit">Send message</button>
-          </form>
-        )}
-      </section>
-
-      <section id="privacy" className="surface section">
-        <h2>Privacy policy</h2>
-        <p>[Privacy policy text — to be provided]</p>
-      </section>
-      <section id="terms" className="surface section">
-        <h2>Terms of use</h2>
-        <p>[Terms of use text — to be provided]</p>
-      </section>
+      <Reveal as="section" id="contact" className="surface section">
+        <h2>Found a wrong price or match?</h2>
+        <p>Titles on store pages can be messy, so a phone can be read wrong now and then. Report it on the project page with the link to the listing and we will fix the rule.</p>
+        <a className="button secondary" style={{ marginTop: 'var(--s-200)' }} href="https://github.com/alisaad006/CrossPrice/issues" target="_blank" rel="noopener noreferrer">
+          <GithubLogoIcon size={18} /> Report it on GitHub
+        </a>
+        <p className="muted" style={{ marginTop: 'var(--s-200)' }}>
+          More questions are answered on the <Link className="text-link" to="/#faq">home page</Link>. Read the <Link className="text-link" to="/privacy">privacy policy</Link> and <Link className="text-link" to="/terms">terms of use</Link>. 
+        </p>
+      </Reveal>
     </div>
   );
 }

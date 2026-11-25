@@ -7,8 +7,8 @@ import type { ProductGroup, Store } from '../types/product';
 type Sort = 'lowest' | 'highest' | 'saving' | 'name';
 /** Budget ranges (EGP, lowest price of the phone). */
 const BUDGETS: [string, string, number, number][] = [
-  ['all', 'Any', 0, Infinity], ['u10', 'Under 10K', 0, 10000], ['10-20', '10K–20K', 10000, 20000],
-  ['20-35', '20K–35K', 20000, 35000], ['35-60', '35K–60K', 35000, 60000], ['60+', '60K +', 60000, Infinity],
+  ['all', 'Any', 0, Infinity], ['u10', 'Under 10K', 0, 10000], ['10-20', '10K to 20K', 10000, 20000],
+  ['20-35', '20K to 35K', 20000, 35000], ['35-60', '35K to 60K', 35000, 60000], ['60+', '60K +', 60000, Infinity],
 ];
 const gbOf = (s: string | null) => (s ? parseFloat(s) * (s.endsWith('TB') ? 1024 : 1) : 0);
 

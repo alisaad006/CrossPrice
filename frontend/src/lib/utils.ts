@@ -8,7 +8,7 @@ export const formatPrice = (price: number | null | undefined, currency = 'EGP') 
     : `${currency} ${new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 }).format(price)}`;
 
 export const storeLabel = (s: Store) => (s === 'amazon' ? 'Amazon.eg' : 'Noon');
-export const storeColor = (s: Store) => (s === 'amazon' ? '#ff9900' : '#f4e600');
+export const storeColor = (s: Store) => (s === 'amazon' ? 'var(--store-amazon)' : 'var(--store-noon)');
 
 export const conditionLabel = (c: Condition) =>
   c === 'refurbished' ? 'Refurbished' : c === 'used' ? 'Used' : 'New';

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight } from 'lucide-react';
+import { ArrowRightIcon } from '@phosphor-icons/react';
 import { PhoneImage } from '../components/PhoneImage';
 import type { ProductGroup, Store } from '../types/product';
 import { STORES, conditionLabel, formatPrice, storeColor, storeLabel } from '../lib/utils';
@@ -86,7 +86,7 @@ export function Compare({ groups, loading }: { groups: ProductGroup[]; loading: 
                 <div className="saving-pill even">Same price<small>on both stores</small></div>
               )}
               <Link to={`/product/${encodeURIComponent(g.id)}`} className="round-link" aria-label={`View ${g.model} ${g.storage ?? ''}`}>
-                <ArrowRight size={16} />
+                <ArrowRightIcon size={16} />
               </Link>
             </div>
           );

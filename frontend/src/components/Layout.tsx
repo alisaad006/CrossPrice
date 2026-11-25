@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
-import { ArrowRight, Menu, Moon, Sun, X } from 'lucide-react';
+import { ArrowRightIcon, MoonIcon, SunIcon } from '@phosphor-icons/react';
 import { ChatWidget } from './ChatWidget';
 
 const THEME_KEY = 'crossprice-theme';
@@ -18,7 +18,7 @@ function readTheme(): boolean {
 export function Brand() {
   return (
     <Link className="brand" to="/">
-      <img className="brand-logo" src="/logo.svg" alt="" width={30} height={30} /><span>Cross<span className="brand-accent">Price</span></span>
+      <img className="brand-logo" src="/logo.svg" alt="CrossPrice logo" width={28} height={28} /><span>Cross<span className="brand-accent">Price</span></span>
     </Link>
   );
 }
@@ -37,6 +37,11 @@ export function Layout() {
     document.documentElement.dataset.theme = dark ? 'dark' : 'light';
   }, [dark]);
 
+  useEffect(() => {
+    document.body.style.overflow = menu ? 'hidden' : '';
+    return () => { document.body.style.overflow = ''; };
+  }, [menu]);
+
   // Close the mobile menu and go to the top (or to #anchor) on every navigation.
   useEffect(() => {
     setMenu(false);
@@ -44,16 +49,15 @@ export function Layout() {
     else window.scrollTo(0, 0);
   }, [pathname, hash]);
 
+  const links: [string, string][] = [['/', 'Home'], ['/phones', 'Phones'], ['/compare', 'Compare'], ['/insights', 'Insights'], ['/about', 'About']];
+
   return (
     <div className={dark ? 'app dark' : 'app'}>
+      <a className="skip-link" href="#main">Skip to content</a>
       <header className="nav">
         <Brand />
-        <nav id="main-nav" aria-label="Main" className={menu ? 'nav-links open' : 'nav-links'}>
-          <NavLink to="/" end>Home</NavLink>
-          <NavLink to="/phones">Phones</NavLink>
-          <NavLink to="/compare">Compare</NavLink>
-          <NavLink to="/insights">Insights</NavLink>
-          <NavLink to="/about">About</NavLink>
+        <nav aria-label="Main" className="nav-links">
+          {links.map(([to, label]) => <NavLink key={to} to={to} end={to === '/'}>{label}</NavLink>)}
         </nav>
         <div className="nav-actions">
           <button
@@ -62,25 +66,34 @@ export function Layout() {
             aria-label={dark ? 'Switch to light mode' : 'Switch to dark mode'}
             onClick={() => setDark(!dark)}
           >
-            {dark ? <Sun size={18} /> : <Moon size={18} />}
+            {dark ? <SunIcon size={18} /> : <MoonIcon size={18} />}
           </button>
-          <Link className="button primary nav-cta" to="/compare">
-            Compare smarter <ArrowRight size={16} />
+          <Link className="button primary nav-cta" to="/phones">
+            Find a phone <ArrowRightIcon size={16} />
           </Link>
           <button
             className="icon-button mobile-menu"
             type="button"
-            aria-controls="main-nav"
+            aria-controls="mobile-menu"
             aria-expanded={menu}
             aria-label={menu ? 'Close menu' : 'Open menu'}
             onClick={() => setMenu(!menu)}
           >
-            {menu ? <X size={18} /> : <Menu size={18} />}
+            <span className={menu ? 'burger open' : 'burger'} aria-hidden="true"><span /><span /></span>
           </button>
         </div>
       </header>
 
-      <main>
+      {/* full-height mobile menu: links arrive one after another (60ms apart, 400ms at most) */}
+      <nav id="mobile-menu" aria-label="Mobile" className={menu ? 'mobile-panel open' : 'mobile-panel'} aria-hidden={!menu}>
+        {links.map(([to, label], i) => (
+          <NavLink key={to} to={to} end={to === '/'} tabIndex={menu ? 0 : -1}
+            style={{ transitionDelay: menu ? `${Math.min(i * 60, 400)}ms` : '0ms' }}>{label}</NavLink>
+        ))}
+        <Link className="button primary" to="/phones" tabIndex={menu ? 0 : -1}>Find a phone <ArrowRightIcon size={16} /></Link>
+      </nav>
+
+      <main id="main" tabIndex={-1}>
         <Outlet />
       </main>
 
@@ -88,7 +101,7 @@ export function Layout() {
         <div className="footer-main">
           <div>
             <Brand />
-            <p>Compare phone prices across Amazon.eg and Noon and buy at the best price.</p>
+            <p>Compares the same phone on Amazon.eg and Noon every morning, so you buy at the lower price.</p>
           </div>
           <nav aria-label="Shop">
             <strong>Shop</strong>
@@ -99,19 +112,19 @@ export function Layout() {
           </nav>
           <nav aria-label="Company">
             <strong>Company</strong>
-            <Link to="/about">About us</Link>
-            <Link to="/about#contact">Contact us</Link>
-            <Link to="/about#faq">FAQ</Link>
+            <Link to="/about">How it works</Link>
+            <Link to="/#faq">Questions</Link>
+            <a href="https://github.com/alisaad006/CrossPrice" target="_blank" rel="noopener noreferrer">Project on GitHub</a>
           </nav>
           <nav aria-label="Legal">
             <strong>Legal</strong>
-            <Link to="/about#privacy">Privacy policy</Link>
-            <Link to="/about#terms">Terms of use</Link>
+            <Link to="/privacy">Privacy policy</Link>
+            <Link to="/terms">Terms of use</Link>
           </nav>
         </div>
         <div className="footer-bottom">
-          <span>© {new Date().getFullYear()} CrossPrice. All rights reserved.</span>
-          <span>Prices and availability are set by each store and may change.</span>
+          <span>© {new Date().getFullYear()} CrossPrice. Not affiliated with Amazon.eg or Noon.</span>
+          <span>Prices and stock are set by each store and can change.</span>
         </div>
       </footer>
       <ChatWidget />

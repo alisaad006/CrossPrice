@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import ReactDOM from 'react-dom/client';
-import { BrowserRouter, Link, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, Route, Routes } from 'react-router-dom';
+import '@fontsource-variable/geist';
 import { Layout } from './components/Layout';
 import { Home } from './pages/Home';
 import { Phones } from './pages/Phones';
@@ -8,20 +9,12 @@ import { Compare } from './pages/Compare';
 import { Product } from './pages/Product';
 import { About } from './pages/About';
 import { Insights } from './pages/Insights';
+import { NotFound } from './pages/NotFound';
+import { Privacy, Terms } from './pages/Legal';
 import { groupOffers } from './lib/adapter';
 import { isApiMode, productProvider } from './lib/api';
 import type { Offer } from './types/product';
 import './styles.css';
-
-function NotFound() {
-  return (
-    <div className="container page empty-state">
-      <h1>404</h1>
-      <p>This page went out of stock. The link may be old, or the phone is no longer listed.</p>
-      <Link className="button primary" to="/">Back to home</Link>
-    </div>
-  );
-}
 
 function App() {
   const [offers, setOffers] = useState<Offer[]>([]);
@@ -62,12 +55,14 @@ function App() {
           <Route path="product/:id" element={<Product groups={groups} loading={loading} />} />
           <Route path="insights" element={<Insights />} />
           <Route path="about" element={<About />} />
+          <Route path="privacy" element={<Privacy />} />
+          <Route path="terms" element={<Terms />} />
           <Route path="*" element={<NotFound />} />
         </Route>
       </Routes>
       {error && (
         <div className="api-error" role="alert">
-          <span>We couldn’t load prices right now. Check your connection and try again.</span>
+          <span>Prices did not load. Check your connection, then try again.</span>
           <button className="button" type="button" onClick={() => setAttempt((n) => n + 1)}>Try again</button>
         </div>
       )}

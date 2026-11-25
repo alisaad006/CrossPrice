@@ -1,6 +1,6 @@
 import { Component, FormEvent, ReactNode, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowUpRight, Bot, Send, X } from 'lucide-react';
+import { ArrowUpRightIcon, RobotIcon, PaperPlaneRightIcon, XIcon } from '@phosphor-icons/react';
 import { productProvider } from '../lib/api';
 import { formatPrice, storeLabel } from '../lib/utils';
 import type { AskReply } from '../types/product';
@@ -73,13 +73,13 @@ function Chat() {
       {open && (
         <section className="chat-panel" role="dialog" aria-label="CrossPrice assistant">
           <header className="chat-head">
-            <span className="chat-avatar"><Bot size={20} /></span>
+            <span className="chat-avatar"><RobotIcon size={20} /></span>
             <div>
               <strong>CrossPrice Assistant</strong>
               <small>Answers from today’s Amazon.eg & Noon prices</small>
             </div>
             <button type="button" className="icon-button" aria-label="Close chat" onClick={() => setOpen(false)}>
-              <X size={17} />
+              <XIcon size={17} />
             </button>
           </header>
 
@@ -115,7 +115,7 @@ function Chat() {
                           </div>
                           {o.url ? (
                             <a className="round-link" href={o.url} target="_blank" rel="noopener noreferrer" aria-label={`Open on ${storeLabel(o.source)}`}>
-                              <ArrowUpRight size={14} />
+                              <ArrowUpRightIcon size={14} />
                             </a>
                           ) : <span />}
                         </div>
@@ -133,7 +133,7 @@ function Chat() {
               ),
             )}
             {busy && <div className="bubble bot typing" aria-label="Thinking"><span /><span /><span /></div>}
-            {failed && <div className="bubble bot error">Sorry, I couldn’t reach the prices right now. Please try again.</div>}
+            {failed && <div className="bubble bot error">The prices did not load. Send your question again in a moment.</div>}
             <div ref={end} />
           </div>
 
@@ -148,7 +148,7 @@ function Chat() {
               maxLength={200}
             />
             <button className="search-submit" type="submit" aria-label="Send" disabled={busy || !text.trim()}>
-              <Send size={16} />
+              <PaperPlaneRightIcon size={16} />
             </button>
           </form>
         </section>
@@ -161,7 +161,7 @@ function Chat() {
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
       >
-        {open ? <X size={24} /> : <Bot size={26} />}
+        {open ? <XIcon size={24} /> : <RobotIcon size={26} />}
         {!open && <span className="chat-fab-label">Ask AI</span>}
       </button>
     </>

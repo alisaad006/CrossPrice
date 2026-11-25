@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { ArrowRight, ArrowUpRight } from 'lucide-react';
+import { ArrowRightIcon, ArrowUpRightIcon } from '@phosphor-icons/react';
 import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { PhoneImage } from '../components/PhoneImage';
 import { productProvider } from '../lib/api';
@@ -28,7 +28,16 @@ export function Product({ groups, loading }: { groups: ProductGroup[]; loading: 
   }, [group?.id]);
 
   if (loading) {
-    return <div className="container page"><div className="empty-state"><div className="spinner" /><p>Loading prices…</p></div></div>;
+    return (
+      <div className="container page" aria-busy="true">
+        <div className="product-detail">
+          <div className="detail-image sk" style={{ aspectRatio: '1' }} />
+          <div className="detail-info">
+            <div className="sk sk-line short" /><div className="sk sk-line mid" /><div className="sk" style={{ height: 96 }} /><div className="sk" style={{ height: 96 }} />
+          </div>
+        </div>
+      </div>
+    );
   }
   if (!group) {
     return (
@@ -87,7 +96,7 @@ export function Product({ groups, loading }: { groups: ProductGroup[]; loading: 
                     </small>
                   </div>
                   <a href={offer.url} target="_blank" rel="noopener noreferrer" className={best ? 'button primary' : 'button secondary'}>
-                    {best ? 'Buy' : 'View'} at {storeLabel(store)} <ArrowUpRight size={15} />
+                    {best ? 'Buy' : 'View'} at {storeLabel(store)} <ArrowUpRightIcon size={15} />
                   </a>
                 </div>
               );
@@ -96,7 +105,7 @@ export function Product({ groups, loading }: { groups: ProductGroup[]; loading: 
 
           {group.onBothStores && group.cheapest && (
             <div className="saving-banner">
-              You save by buying at {storeLabel(group.cheapest.store)} <strong>{formatPrice(group.savings)}</strong>
+              Buying at {storeLabel(group.cheapest.store)} keeps <strong>{formatPrice(group.savings)}</strong> in your pocket
             </div>
           )}
         </div>
@@ -114,13 +123,15 @@ export function Product({ groups, loading }: { groups: ProductGroup[]; loading: 
             <div className="chart">
               <ResponsiveContainer width="100%" height={280}>
                 <LineChart data={history} margin={{ top: 10, right: 18, left: 4, bottom: 4 }}>
-                  <CartesianGrid strokeDasharray="3 3" opacity={0.3} />
-                  <XAxis dataKey="date" tick={{ fontSize: 11 }} tickMargin={8} tickFormatter={(d: string) => formatDay(d)} minTickGap={18} />
-                  <YAxis domain={['auto', 'auto']} tickFormatter={(v) => `${Math.round(v / 1000)}k`} width={48} tick={{ fontSize: 11 }} />
-                  <Tooltip formatter={(v) => formatPrice(Number(v))} labelStyle={{ color: '#1f2937', fontWeight: 600 }} />
-                  <Legend verticalAlign="top" align="right" height={30} iconType="plainline" wrapperStyle={{ fontSize: 12 }} />
-                  <Line type="monotone" dataKey="amazon" name="Amazon.eg" stroke="#d97706" strokeWidth={3} connectNulls dot={false} />
-                  <Line type="monotone" dataKey="noon" name="Noon" stroke="#5145e5" strokeWidth={3} strokeDasharray="6 4" connectNulls dot={false} />
+                  <CartesianGrid vertical={false} stroke="var(--viz-grid)" />
+                  <XAxis dataKey="date" tick={{ fontSize: 12, fill: 'var(--viz-axis)' }} axisLine={false} tickLine={false} tickMargin={8} tickFormatter={(d: string) => formatDay(d)} minTickGap={18} />
+                  <YAxis domain={['auto', 'auto']} tickFormatter={(v) => `${Math.round(v / 1000)}k`} width={48} tick={{ fontSize: 12, fill: 'var(--viz-axis)' }} axisLine={false} tickLine={false} />
+                  <Tooltip formatter={(v) => formatPrice(Number(v))}
+                    contentStyle={{ background: 'var(--tooltip-bg)', border: '1px solid var(--line)', borderRadius: 12, fontSize: 12, color: 'var(--ink)' }}
+                    labelStyle={{ color: 'var(--ink)', fontWeight: 600 }} itemStyle={{ color: 'var(--ink)' }} />
+                  <Legend verticalAlign="top" align="right" height={32} iconType="plainline" wrapperStyle={{ fontSize: 12 }} />
+                  <Line type="monotone" dataKey="amazon" name="Amazon.eg" stroke="var(--viz-amazon)" strokeWidth={2} connectNulls dot={false} />
+                  <Line type="monotone" dataKey="noon" name="Noon" stroke="var(--viz-noon)" strokeWidth={2} strokeDasharray="6 4" connectNulls dot={false} />
                 </LineChart>
               </ResponsiveContainer>
             </div>
@@ -152,7 +163,7 @@ export function Product({ groups, loading }: { groups: ProductGroup[]; loading: 
         <div className="surface">
           <h2>How we compare</h2>
           <p>We only compare offers for the same model, storage and condition, so the saving you see is real. Prices are set by each store and may change when you open the offer.</p>
-          <Link to="/about#faq">Questions? Read the FAQ <ArrowRight size={15} /></Link>
+          <Link to="/#faq">Read the common questions <ArrowRightIcon size={16} /></Link>
         </div>
       </section>
     </div>

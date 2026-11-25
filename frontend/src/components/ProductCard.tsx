@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { ArrowRight } from 'lucide-react';
+import { ArrowRightIcon } from '@phosphor-icons/react';
 import type { ProductGroup } from '../types/product';
 import { conditionLabel, formatPrice, storeColor, storeLabel } from '../lib/utils';
 import { PhoneImage } from './PhoneImage';
@@ -30,7 +30,7 @@ export function ProductCard({ group }: { group: ProductGroup }) {
             {group.onBothStores ? 'Cheapest at ' : ''}
             {storeLabel(best.store)}
             <Link className="round-link" to={href} aria-label={`View ${group.model} ${group.storage ?? ''}`}>
-              <ArrowRight size={15} />
+              <ArrowRightIcon size={15} />
             </Link>
           </div>
         )}
