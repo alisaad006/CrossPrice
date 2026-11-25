@@ -372,3 +372,19 @@ def test_amazon_brand_heading_is_put_in_front_of_a_title_without_brand(brand, ti
     p = parse_product(BeautifulSoup(html, "html.parser").select_one("div"), "2026-11-25T10:00:00+00:00", brands=BRANDS)
     assert p is not None and p["title"].startswith(brand + " ")
     assert parse_title(p["title"])["model"] == model
+
+
+def test_noon_card_skips_placeholder_and_icons_for_the_photo():
+    """Noon's card carousel can start with media-placeholder.svg (seen 25 Nov 2026)."""
+    from bs4 import BeautifulSoup
+    from scrapers.noon_scraper import noon_product_image, parse_product_card
+    html = """<div><a href="/egypt-en/galaxy-a17/N70123456V/p/">
+      <img alt="placeholder" src="https://f.nooncdn.com/s/app/com/noon/images/media-placeholder.svg">
+      <img alt="Samsung Galaxy A17" loading="lazy" src="https://f.nooncdn.com/p/pzsku/Z31/45/_/1774535660/afd4.jpg?width=800">
+      <img alt="wishlist" src="https://f.nooncdn.com/s/app/com/noon/icons/wishlistV2.svg">
+      <span data-qa="plp-product-box-name">Samsung Galaxy A17 128GB</span><strong class="amount">7,999</strong></a></div>"""
+    card = BeautifulSoup(html, "html.parser")
+    assert noon_product_image(card) == "https://f.nooncdn.com/p/pzsku/Z31/45/_/1774535660/afd4.jpg?width=800"
+    assert parse_product_card(card, "2026-11-25T07:00:00")["image_url"].startswith("https://f.nooncdn.com/p/")
+    only_icons = BeautifulSoup('<div><img src="https://f.nooncdn.com/s/app/com/noon/icons/x.svg"></div>', "html.parser")
+    assert noon_product_image(only_icons) is None

@@ -168,3 +168,24 @@ def test_real_titles_from_the_25_nov_probe():
     for title, brand, model, gb in cases:
         r = parse_title(title)
         assert (r["brand"], r["model"], r["storage_gb"]) == (brand, model, gb), title
+
+
+@pytest.mark.parametrize("url, expected", [
+    ("https://f.nooncdn.com/s/app/com/noon/images/media-placeholder.svg", None),
+    ("https://f.nooncdn.com/s/app/com/noon/icons/wishlistV2.svg", None),
+    ("data:image/gif;base64,R0lGOD", None),
+    ("", None),
+    (None, None),
+    ("//f.nooncdn.com/p/pzsku/Z1/45/_/1/a.jpg?width=800", "https://f.nooncdn.com/p/pzsku/Z1/45/_/1/a.jpg?width=800"),
+    ("https://m.media-amazon.com/images/I/61+GLqbh-cL._AC_UL320_.jpg", "https://m.media-amazon.com/images/I/61+GLqbh-cL._AC_UL320_.jpg"),
+])
+def test_clean_image_url(url, expected):
+    from transform.cleaning import clean_image_url
+    assert clean_image_url(url) == expected
+
+
+def test_clean_product_drops_placeholder_image():
+    out = clean_product({"title": "Samsung Galaxy A16 128GB", "price": "7,000", "source": "noon",
+                         "url": "https://www.noon.com/egypt-en/x/N1/p/",
+                         "image_url": "https://f.nooncdn.com/s/app/com/noon/images/media-placeholder.svg"})
+    assert out["image_url"] is None

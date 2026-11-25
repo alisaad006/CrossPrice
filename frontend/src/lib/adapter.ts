@@ -26,7 +26,7 @@ const text = (value: unknown): string | null =>
   typeof value === 'string' && value.trim() ? value.trim() : null;
 
 const isPlaceholderImage = (url: string | null) =>
-  !url || /media-placeholder|placeholder|no-image|default-image/i.test(url);
+  !url || /media-placeholder|placeholder|no-image|default-image|\/s\/app\/|\.svg(\?|$)/i.test(url);
 
 /** Use the cleaned Silver value when present; fall back to the title like Silver does. */
 export function toCondition(condition: unknown, title: unknown): Condition {

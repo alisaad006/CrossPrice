@@ -417,6 +417,23 @@ def title_quality_flags(title: Any, existing=None) -> list:
 # Whole record (plain Python)
 # ---------------------------------------------------------------------------
 
+
+# Store page assets that are not a phone photo: Noon's lazy-load placeholder, site icons, logos.
+_NOT_A_PHOTO_RE = re.compile(r"media-placeholder|/s/app/|/icons?/|nudges?_icon|sprite|transparent-pixel|grey-pixel|\.svg(\?|$)", re.I)
+
+
+def clean_image_url(value):
+    """A usable product photo URL, or None for empty values, data: URIs, placeholders and icons."""
+    if not value or not isinstance(value, str):
+        return None
+    url = value.strip()
+    if url.startswith("//"):
+        url = "https:" + url
+    if not url.startswith("http") or _NOT_A_PHOTO_RE.search(url):
+        return None
+    return url
+
+
 def clean_product(product: dict, category: str = "mobiles") -> dict:
     """Normalize one Amazon/Noon Bronze record. The original values are kept in *_raw."""
     product = dict(product)
@@ -440,7 +457,7 @@ def clean_product(product: dict, category: str = "mobiles") -> dict:
         "rating": clean_rating(rating_raw),
         "stock_status": stock_status(product.get("availability")),
         "url": canonical_url(url),
-        "image_url": product.get("image_url") or product.get("image"),
+        "image_url": clean_image_url(product.get("image_url") or product.get("image")),
         "scraped_at": normalize_timestamp(product.get("scraped_at")),
         "quality_flags": title_quality_flags(title, product.get("quality_flags")),
         "price_raw": product.get("price"),

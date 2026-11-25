@@ -44,6 +44,24 @@ def _find_stock_text(soup_or_card):
     return None
 
 
+PRODUCT_IMAGE_RE = re.compile(r"nooncdn\.com/p/", re.I)
+
+
+def noon_product_image(card):
+    """First real product photo in a Noon card (f.nooncdn.com/p/...), or None."""
+    for img in card.find_all(["img", "source"]):
+        for attr in ("src", "data-src", "srcset", "data-srcset"):
+            value = (img.get(attr) or "").strip()
+            if not value:
+                continue
+            url = value.split(",")[0].split()[0]   # srcset: "url 1x, url 2x"
+            if url.startswith("//"):
+                url = "https:" + url
+            if url.startswith("http") and PRODUCT_IMAGE_RE.search(url):
+                return url
+    return None
+
+
 def parse_product_card(card, scraped_at: str, category: str = "mobiles") -> dict:
     # Title
     name_elem = (card.find(attrs={"data-qa": "plp-product-box-name"})
@@ -74,15 +92,9 @@ def parse_product_card(card, scraped_at: str, category: str = "mobiles") -> dict
     rate_elem = card.find(class_=re.compile(r"textCtr|rating", re.I))
     rating = _text(rate_elem)
 
-    # Image
-    image_url = None
-    img_elem = card.find("img")
-    if img_elem:
-        image_url = img_elem.get("src") or img_elem.get("data-src")
-        if image_url and image_url.startswith("//"):
-            image_url = "https:" + image_url
-        if image_url and image_url.startswith("data:"):  # lazy-load placeholder
-            image_url = img_elem.get("data-src")
+    # Image: the card is a carousel that mixes product photos with "media-placeholder.svg"
+    # and icons (wishlist, nudges, express), so the first <img> is often not the phone.
+    image_url = noon_product_image(card)
 
     return {
         "title": title,

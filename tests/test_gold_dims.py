@@ -147,3 +147,26 @@ def test_failed_check_writes_no_dims_either(spark, tmp_path):
     bad = real_day(spark).withColumn("price", F.lit(10).cast("decimal(12,2)"))   # below the Silver bound
     assert process(spark, bad, run_id="r1", local_output=str(tmp_path)) == 1
     assert not any(tmp_path.iterdir())
+
+
+def _with_image(r, image):
+    return r[:-2] + (image, r[-1])
+
+
+def test_dim_listing_keeps_the_last_real_photo(spark):
+    rows = [_with_image(row("noon", "N1", "iPhone 17", 256, "Black", "New", "70000", D1), "https://f.nooncdn.com/p/a.jpg"),
+            _with_image(row("noon", "N1", "iPhone 17", 256, "Black", "New", "69000", D2), None)]
+    lst = build_dim_listing(add_keys(silver(spark, rows))).collect()[0]
+    assert (lst["last_seen"], lst["image_url"]) == (D2, "https://f.nooncdn.com/p/a.jpg")
+
+
+def test_merge_does_not_blank_a_photo_we_already_had(spark):
+    old = build_dim_listing(add_keys(silver(spark, [
+        _with_image(row("noon", "N1", "iPhone 17", 256, "Black", "New", "70000", D1), "https://f.nooncdn.com/p/old.jpg")])))
+    new = build_dim_listing(add_keys(silver(spark, [
+        _with_image(row("noon", "N1", "iPhone 17", 256, "Black", "New", "69000", D2), None)])))
+    merged = merge_rows(old, new, "listing_key", LISTING_ATTRS).collect()[0]
+    assert (merged["last_seen"], merged["image_url"]) == (D2, "https://f.nooncdn.com/p/old.jpg")
+    newer = build_dim_listing(add_keys(silver(spark, [
+        _with_image(row("noon", "N1", "iPhone 17", 256, "Black", "New", "68000", D2), "https://f.nooncdn.com/p/new.jpg")])))
+    assert merge_rows(old, newer, "listing_key", LISTING_ATTRS).collect()[0]["image_url"] == "https://f.nooncdn.com/p/new.jpg"

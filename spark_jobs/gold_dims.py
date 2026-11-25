@@ -66,7 +66,19 @@ def build_dim_listing(keyed: DataFrame) -> DataFrame:
         _optional(keyed, "color"), _optional(keyed, "url"), _optional(keyed, "image_url"),
         F.col("dt").cast("date").alias("dt"),
     )
-    return _latest_per_key(rows, "listing_key", LISTING_ATTRS).select(*LISTING_COLUMNS)
+    latest = _latest_per_key(rows, "listing_key", LISTING_ATTRS)
+    return _keep_last_image(latest, rows, "dt").select(*LISTING_COLUMNS)
+
+
+def _keep_last_image(latest: DataFrame, rows: DataFrame, order_col: str) -> DataFrame:
+    """image_url = the newest non-empty photo of the listing, so one scrape that missed the
+    photo (or a cleaned-away placeholder) does not blank a photo we already had."""
+    w = Window.partitionBy("listing_key").orderBy(F.col(order_col).desc(), F.col("image_url").asc())
+    photo = (rows.filter(F.col("image_url").isNotNull())
+             .withColumn("_rn", F.row_number().over(w)).filter("_rn = 1")
+             .select("listing_key", F.col("image_url").alias("_photo")))
+    return (latest.join(photo, "listing_key", "left")
+            .withColumn("image_url", F.coalesce("_photo", "image_url")).drop("_photo"))
 
 
 def merge_rows(old: DataFrame, new: DataFrame, key: str, attrs: list) -> DataFrame:
@@ -77,7 +89,10 @@ def merge_rows(old: DataFrame, new: DataFrame, key: str, attrs: list) -> DataFra
     w = Window.partitionBy(key).orderBy(F.col("last_seen").desc(), *[F.col(c).asc_nulls_last() for c in attrs])
     latest = both.withColumn("_rn", F.row_number().over(w)).filter("_rn = 1").drop("_rn", "first_seen", "last_seen")
     seen = both.groupBy(key).agg(F.min("first_seen").alias("first_seen"), F.max("last_seen").alias("last_seen"))
-    return latest.join(seen, key).select(new.columns)
+    merged = latest.join(seen, key)
+    if key == "listing_key" and "image_url" in new.columns:
+        merged = _keep_last_image(merged, both, "last_seen")
+    return merged.select(new.columns)
 
 
 # ---------------------------------------------------------------- Iceberg (production)
