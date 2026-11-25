@@ -47,16 +47,16 @@ _COLOR_ALIASES = {"Grey": "Gray", "Space Grey": "Space Gray",
 
 # brand name -> canonical brand; product families imply the brand too.
 _BRANDS = [
-    (r"\bapple\b|\biphone\b", "Apple"),
-    (r"\bsamsung\b|\bgalaxy\b", "Samsung"),
-    (r"\bxiaomi\b|\bredmi\b|\bpoco\b", "Xiaomi"),
+    (r"\bapple\b|\biphone\b|ايفون|آيفون|ابل", "Apple"),
+    (r"\bsamsung\b|\bgalaxy\b|سامسونج|سامسونغ|جالاكسي|جالكسي", "Samsung"),
+    (r"\bxiaomi\b|\bredmi\b|\bpoco\b|شاومي|ريدمي", "Xiaomi"),
     (r"\bgoogle\b|\bpixel\b", "Google"),
-    (r"\bhuawei\b", "Huawei"),
-    (r"\bhonor\b", "Honor"),
-    (r"\boppo\b", "Oppo"),
-    (r"\brealme\b", "Realme"),
-    (r"\bvivo\b", "Vivo"),
-    (r"\binfinix\b", "Infinix"),
+    (r"\bhuawei\b|هواوي", "Huawei"),
+    (r"\bhonor\b|هونر", "Honor"),
+    (r"\boppo\b|اوبو|أوبو", "Oppo"),
+    (r"\brealme\b|ريلمي", "Realme"),
+    (r"\bvivo\b|فيفو", "Vivo"),
+    (r"\binfinix\b|انفينكس|إنفينكس", "Infinix"),
     (r"\btecno\b", "Tecno"),
     (r"\bnokia\b", "Nokia"),
     (r"\bmotorola\b|\bmoto\s+g\d", "Motorola"),
@@ -66,16 +66,50 @@ _BRANDS = [
 
 # iPhone 16e / 17 Pro Max / Air / SE / Duo / XR ...
 _IPHONE_RE = re.compile(
-    r"\biphone\s*(?P<gen>\d{1,2}|air|se|duo|xs|xr|x)(?P<e>e)?\b"
+    r"(?:\biphone|آيفون|ايفون)\s*(?P<gen>\d{1,2}|air|se|duo|xs|xr|x)(?P<e>e)?\b"
     r"(?:\s*(?P<suffix>pro\s*max|pro|plus|mini))?",
     re.I,
 )
-_GALAXY_RE = re.compile(
-    r"\bgalaxy\s+(?P<name>z\s*(?:fold|flip)\s*\d+|s\d{2}|a\d{2}|m\d{2}|note\s*\d+)"
-    r"(?:\s*(?P<suffix>ultra|plus|\+|fe|edge))?",
-    re.I,
-)
-_STORAGE_RE = re.compile(r"(\d+(?:\.\d+)?)\s*(TB|GB|terabytes?|gigabytes?)\b", re.I)
+_STORAGE_RE = re.compile(r"(\d+(?:\.\d+)?)\s*(TB|GB|terabytes?|gigabytes?|تيرا|جيجا)(?:\b|بايت|\s|$)"
+                         r"|(1[6-9]|[2-9]\d|\d{3,4})\s*(G)\b", re.I)      # "12G+256G" (not "5G": that is the network)
+# "expandable up to 1TB", "supports microSD up to 2TB": not the phone's own storage
+_EXPANDABLE_RE = re.compile(r"(?:up\s*to|expand\w*|support\w*|micro\s*sd|sd\s*card|memory\s*card)\W*(?:\w+\W+){0,3}$", re.I)
+
+# ---- phones of the other brands: "<line> <number><letters> <suffixes>"
+# Each brand: (regex with a <line> and a <num> group, how the line is written in the model name).
+# The model name always says the line ("Galaxy A56", "Redmi Note 14 Pro+", "Oppo Reno 14 F"), so it
+# reads on its own and does not clash between brands.
+_SUFFIX_WORDS = {
+    "pro": "Pro", "max": "Max", "plus": "Plus", "ultra": "Ultra", "lite": "Lite", "fe": "FE", "edge": "Edge",
+    "neo": "Neo", "prime": "Prime", "mini": "Mini", "play": "Play", "smart": "Smart", "power": "Power",
+}
+_NUM = r"(?P<num>\d{1,3}[a-z]{0,2}|[a-z]\d{1,3}[a-z]{0,2})"
+_LINES = {
+    "Samsung": (re.compile(r"(?:galaxy|جالاكسي|جالكسي|samsung)\s*(?P<line>z\s*fold|z\s*flip|note|[asmfz])\s*(?P<num>\d{1,3}[a-z]?)\b", re.I),
+                lambda line: "Galaxy " + (re.sub(r"(?i)z\s*(fold|flip)", lambda m: "Z " + m.group(1).capitalize(), line)
+                                          if len(line) > 1 else line.upper())),
+    "Xiaomi": (re.compile(r"\b(?P<line>redmi\s+note|redmi|poco|xiaomi|mi)\s*" + _NUM + r"\b", re.I),
+               lambda line: {"redmi note": "Redmi Note", "redmi": "Redmi", "poco": "Poco"}.get(re.sub(r"\s+", " ", line.lower()), "Xiaomi")),
+    "Oppo": (re.compile(r"\boppo\s+(?P<line>reno|find\s*x|find\s*n|find|a|k|f)\s*(?P<num>\d{1,3}[a-z]{0,2})\b", re.I),
+             lambda line: "Oppo " + {"reno": "Reno", "find x": "Find X", "findx": "Find X", "find n": "Find N", "findn": "Find N",
+                                     "find": "Find"}.get(re.sub(r"\s+", " ", line.lower()), line.upper())),
+    "Huawei": (re.compile(r"\b(?P<line>nova\s*y|nova|pura|mate\s*x|mate|p|y)\s*(?P<num>\d{1,3}[a-z]{0,2})\b", re.I),
+               lambda line: "Huawei " + {"nova y": "nova Y", "novay": "nova Y", "nova": "nova", "pura": "Pura", "mate x": "Mate X",
+                                         "matex": "Mate X", "mate": "Mate"}.get(re.sub(r"\s+", " ", line.lower()), line.upper())),
+    "Realme": (re.compile(r"\brealme\s+(?P<line>note|gt|narzo|c|p)?\s*(?P<num>\d{1,3}[a-z]{0,2})\b", re.I),
+               lambda line: "Realme" + ("" if not line else " " + {"note": "Note", "gt": "GT", "narzo": "Narzo"}.get(line.lower(), line.upper()))),
+    "Honor": (re.compile(r"\bhonor\s+(?P<line>magic\s*v|magic|play|x)?\s*(?P<num>\d{1,3}[a-z]{0,2})\b", re.I),
+              lambda line: "Honor" + ("" if not line else " " + {"magic v": "Magic V", "magicv": "Magic V", "magic": "Magic",
+                                                                  "play": "Play"}.get(re.sub(r"\s+", " ", line.lower()), line.upper()))),
+    "Vivo": (re.compile(r"\bvivo\s+(?P<line>y|v|x|t)\s*(?P<num>\d{1,3}[a-z]{0,2})\b", re.I),
+             lambda line: "Vivo " + line.upper()),
+    "Infinix": (re.compile(r"\binfinix\s+(?P<line>hot|note|smart|zero|gt)\s*(?P<num>\d{1,3}[a-z]{0,2}|edge|flip|ultra)\b", re.I),
+                lambda line: "Infinix " + ("GT" if line.lower() == "gt" else line.capitalize())),
+}
+# letters glued to the number that are part of the name ("15C", "X9c", "A3x", "13i", "60i") stay;
+# "5g"/"4g" glued to a number is the network, not the name
+_NETWORK_RE = re.compile(r"^(\d+)[45]g$", re.I)
+_UNIT_AFTER_RE = re.compile(r"\s*(?:gb|tb|mah|w\b|mm|hz|mp|inch|\"|جيجا|تيرا)", re.I)
 _VERSION_RE = re.compile(
     r"\b(middle\s+east|international|global|ksa|uae|egypt|us|uk|japan|hk|china)"
     r"\s+(?:version|specs?)\b",
@@ -211,14 +245,31 @@ def normalize_currency(currency: Any, price_raw: Any = None):
 # Title
 # ---------------------------------------------------------------------------
 
+_RAM_AFTER_RE = re.compile(r"^\s*(?:\(\s*\d+\s*\+\s*\d+\s*\)\s*)?(?:ram|رام)\b", re.I)    # "8GB RAM", "16GB(8+8)RAM"
+# "RAM 8GB", "رام 8 جيجا" - but not "8GB RAM 256GB", where that RAM already belongs to the 8GB
+_RAM_BEFORE_RE = re.compile(r"(?P<owner>\d+\s*(?:gb|g|جيجا)\s*(?:\(\s*\d+\s*\+\s*\d+\s*\)\s*)?)?(?:ram|رام)\s*[:\-]?\s*$", re.I)
+# Noon sometimes writes the storage bare after the RAM: "12GB RAM 512 5G", "12GB RAM 256B"
+_BARE_AFTER_RAM_RE = re.compile(r"(?:ram|رام)\s*[,+/]?\s*(32|64|128|256|512)\s*b?\b", re.I)
+
+
 def _storage(title: str):
     sizes = []
-    for number, unit in _STORAGE_RE.findall(title):
-        gb = float(number) * (1024 if unit.lower().startswith("t") else 1)
+    for m in _STORAGE_RE.finditer(title):
+        if _EXPANDABLE_RE.search(title[max(0, m.start() - 40):m.start()]):
+            continue                                   # "expandable up to 1TB" is a memory card
+        before = _RAM_BEFORE_RE.search(title[max(0, m.start() - 24):m.start()])
+        if _RAM_AFTER_RE.match(title[m.end():]) or (before and not before.group("owner")):
+            continue                                   # "8GB RAM" / "RAM 8GB" is memory, not storage
+        number, unit = (m.group(1), m.group(2)) if m.group(1) else (m.group(3), "GB")
+        gb = float(number) * (1024 if unit.lower().startswith("t") or unit.startswith("ت") else 1)
         sizes.append(int(gb))
     if not sizes:
-        return None, None
-    gb = max(sizes)  # RAM ("8GB RAM") is always smaller than storage
+        bare = _BARE_AFTER_RAM_RE.search(title)
+        if bare:
+            sizes.append(int(bare.group(1)))
+    if not sizes:
+        return None, None                              # only the RAM is known: better quarantined than wrong
+    gb = max(sizes)  # "4GB+128GB": the bigger one is the storage
     label = f"{gb // 1024}TB" if gb >= 1024 and gb % 1024 == 0 else f"{gb}GB"
     return label, gb
 
@@ -236,16 +287,66 @@ def _model(title: str, brand):
             suffix = re.sub(r"\s+", " ", match.group("suffix")).title()
             model += f" {suffix}"
         return model
-    match = _GALAXY_RE.search(title)
-    if match:
-        parts = re.sub(r"(?i)z\s*(fold|flip)\s*(\d+)", r"Z \1 \2", match.group("name")).split()
-        name = " ".join(p.upper() if re.fullmatch(r"[a-z]\d*", p, re.I) else p.capitalize() for p in parts)
-        model = f"Galaxy {name}"
-        suffix = match.group("suffix")
-        if suffix:
-            model += " " + {"+": "Plus", "fe": "FE"}.get(suffix.lower(), suffix.capitalize())
-        return model
+    if brand in _LINES:
+        return _android_model(title, brand)
     return None
+
+
+def _android_model(title: str, brand: str):
+    """'Samsung Galaxy S25 Ultra 5G 12GB 512GB' -> 'Galaxy S25 Ultra'; 'Xiaomi Redmi Note 14 Pro+ 5G' ->
+    'Redmi Note 14 Pro+'; 'OPPO Reno14 F 5G' -> 'Oppo Reno 14 F'; 'Infinix HOT 60i' -> 'Infinix Hot 60i'."""
+    rx, line_name = _LINES[brand]
+    text = re.sub(r"\s+", " ", title)
+    for match in rx.finditer(text):
+        num = match.group("num")
+        if num.isalpha():                                 # "Infinix Note Edge": a name, not a number
+            return f"{line_name(match.group('line') or '')} {num.capitalize()}" + _suffixes(text[match.end():], brand)
+        if _NETWORK_RE.match(num):
+            num = _NETWORK_RE.match(num).group(1)
+        if _UNIT_AFTER_RE.match(text[match.end():]):            # "512GB", "5000mAh", "120Hz": not a model number
+            continue
+        line = match.group("line") or ""
+        head = line_name(line)
+        # a one-letter line is written together with its number: Galaxy A56, Oppo A5, Vivo Y29, Honor X9c, Mate X6
+        glue = bool(re.search(r"(?:^|\s)[a-z]$", head, re.I))
+        name = f"{head}{'' if glue else ' '}{_num_case(num, brand)}"
+        name += _suffixes(text[match.end():], brand)
+        return re.sub(r"\s+", " ", name).strip()
+    return None
+
+
+def _num_case(num: str, brand: str) -> str:
+    """Letters after the number as the brand writes them: Redmi 15C / Xiaomi 15T, but Honor X9c, Vivo Y19s, nova 13i."""
+    m = re.fullmatch(r"([a-z]?)(\d+)([a-z]*)", num, re.I)
+    if not m:
+        return num
+    lead, digits, letters = m.groups()
+    if brand == "Oppo" and letters.lower() == "f":
+        return lead.upper() + digits + " F"              # Noon writes both "Reno 15F" and "Reno 15 F"
+    letters = letters.upper() if brand == "Xiaomi" else letters.lower()
+    return lead.upper() + digits + letters
+
+
+def _suffixes(rest: str, brand: str) -> str:
+    """Words right after the number that belong to the name: Pro, Pro+, Ultra, FE, F, Plus ..."""
+    out = []
+    for word in re.findall(r"[a-z]+\+?|\+", rest.lower())[:4]:
+        plus = word.endswith("+") and word != "+"
+        base = word.rstrip("+")
+        if word == "+":
+            out.append("Plus" if brand == "Samsung" else "+")
+        elif base in ("smart", "play", "power") and re.search(r"\b%s\s*phones?\b|\bplay\s+(?:store|support|services)" % base, rest.lower()):
+            break                                       # "Smart Phone", "Google Play Support"
+        elif base in _SUFFIX_WORDS and not (base == "max" and "Pro" not in out and brand != "Huawei"):
+            out.append(_SUFFIX_WORDS[base] + ("+" if plus else ""))
+        elif base == "f" and brand == "Oppo":
+            out.append("F")
+        elif base in ("5g", "g") or base == "":
+            continue
+        else:
+            break
+    joined = " ".join(out).replace(" +", "+")
+    return (" " + joined) if joined else ""
 
 
 def parse_title(title: Any) -> dict:
@@ -253,7 +354,9 @@ def parse_title(title: Any) -> dict:
     title = re.sub(r"\s+", " ", title).strip() if isinstance(title, str) else ""
     lower = title.lower()
 
-    brand = next((name for pattern, name in _BRANDS if re.search(pattern, title, re.I)), None)
+    # the brand named FIRST in the title ("OPPO Reno 16 ... with Google Play" is an Oppo)
+    found = [(m.start(), name) for pattern, name in _BRANDS for m in [re.search(pattern, title, re.I)] if m]
+    brand = min(found)[1] if found else None
     storage, storage_gb = _storage(title)
 
     color = None

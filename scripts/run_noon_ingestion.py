@@ -7,22 +7,33 @@ sys.path.append(str(Path(__file__).resolve().parent.parent))
 from config.scrape_targets import NOON_TARGETS
 from ingestion.minio_client import get_bucket_name, get_minio_client
 from ingestion.upload_to_minio import upload_to_bronze
-from scrapers.noon_scraper import run_noon_scraper
+from scrapers.noon_scraper import run_noon_target
 
 MIN_PRODUCTS = int(os.getenv("MIN_PRODUCTS_PER_RUN", "1"))
 
 
 def main() -> None:
-    client, bucket = get_minio_client(), get_bucket_name()
+    # Windows consoles/log files default to cp1252: an Arabic title in a print() would crash the run
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(encoding="utf-8", errors="replace")
+        except (AttributeError, ValueError):
+            pass
+    """Every target: all its brand pages with one browser, uploaded as ONE Bronze file.
+    NOON_DRY_RUN=out.json saves to that file instead of uploading (to test new pages)."""
+    dry_run = os.getenv("NOON_DRY_RUN")
+    client, bucket = (None, None) if dry_run else (get_minio_client(), get_bucket_name())
     failed = []
 
     for target in NOON_TARGETS:
         category = target["category"]
-        products = run_noon_scraper(
-            listing_url=target["url"],
-            category=category,
-            max_pages=target.get("max_pages", 10),
-        )
+        products = run_noon_target(target)
+        if dry_run:
+            import json
+            Path(dry_run).parent.mkdir(parents=True, exist_ok=True)
+            Path(dry_run).write_text(json.dumps(products, ensure_ascii=False, indent=1), encoding="utf-8")
+            print(f"[NOON] dry run: {len(products)} products saved to {dry_run} (nothing uploaded)")
+            continue
 
         # Never upload an empty/broken run; one failed target doesn't stop the others.
         if len(products) < MIN_PRODUCTS:

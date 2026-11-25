@@ -2,8 +2,7 @@
 Every number in an answer comes from the data; the model never invents a price."""
 import re
 
-OTHER_BRANDS = re.compile(r"samsung|سامسونج|galaxy|جالاكسي|xiaomi|شاومي|redmi|ريدمي|oppo|اوبو|realme|ريلمي|huawei|هواوي|honor|هونر|"
-                          r"pixel|بيكسل|infinix|انفينكس|vivo|فيفو|nokia|نوكيا|motorola|tecno|تكنو")
+BRANDS_SOLD = "Apple, Samsung, Xiaomi (Redmi, Poco), Oppo, Huawei, Honor, Realme, Vivo, Infinix"
 STORE = {"amazon": {"ar": "أمازون", "en": "Amazon.eg"}, "noon": {"ar": "نون", "en": "Noon"}}
 COND = {"new": {"ar": "جديد", "en": "new"}, "used": {"ar": "مستعمل", "en": "used"}, "refurbished": {"ar": "مجدد", "en": "refurbished"}}
 NEEDS_MODEL = ("price", "compare", "history")
@@ -31,7 +30,39 @@ def phone_name(o, lang, with_cond=True):
     return (iso(name, lang) + (" " + cond if cond else "")).strip()
 
 
+_BRAND_TOKENS = {"apple", "iphone", "samsung", "xiaomi", "oppo", "huawei", "honor", "realme", "vivo", "infinix"}
+
+
+def model_key(name):
+    """Words of a model name, comparable however it was written:
+    'Galaxy S25+' / 'galaxy s25 plus' -> ['galaxy', 's', '25', 'plus']; 'Oppo Reno 14 F' -> ['reno', '14', 'f']."""
+    text = re.sub(r"\+", " plus ", str(name).lower())
+    text = re.sub(r"(?<=[a-z])(?=\d)|(?<=\d)(?=[a-z])", " ", text)
+    return [w for w in re.findall(r"[a-z]+|\d+", text) if w not in _BRAND_TOKENS]
+
+
+def resolve_model(e, offers):
+    """Point the asked model at the names really in today's prices: the same name (exact), or the family of
+    names that start with it ("Redmi Note 14" -> Note 14, Note 14 Pro, Note 14 Pro+). Nothing found: unchanged."""
+    if not e.get("model"):
+        return
+    want = model_key(e["model"])
+    names = {o["model"] for o in offers if o.get("model")}
+    same = [m for m in names if model_key(m) == want]
+    if same:
+        e["model"], e["exact_model"] = same[0], True
+        return
+    family = sorted(m for m in names if model_key(m)[:len(want)] == want)
+    if family:
+        words = family[0].split()
+        while words and not all(m.split()[:len(words)] == words for m in family):
+            words.pop()
+        if words:
+            e["model"], e["exact_model"] = " ".join(words), False
+
+
 def match(o, e, use_store=True, use_storage=True, use_cond=True):
+    if e.get("brand") and o.get("brand") and o["brand"] != e["brand"]: return False
     if e.get("model"):
         if e.get("exact_model"):
             if o["model"] != e["model"]: return False
@@ -76,27 +107,28 @@ def answer(parsed, repo, context=None):
     q = parsed["question"]
     # follow-up questions ("and its price history?") reuse the phone from the previous answer
     if context and not e.get("model") and intent in NEEDS_MODEL + ("cheapest",):
-        for k in ("model", "exact_model", "storage_gb", "condition"):
+        for k in ("model", "exact_model", "brand", "storage_gb", "condition"):
             if context.get(k) is not None and e.get(k) in (None, False): e[k] = context[k]
     # a bare phone name ("iPhone 15 Pro 256GB") is a price question
     if parsed["confidence"] < 0.6 and e.get("model") and intent not in NEEDS_MODEL:
         intent = "price"
     out = {"intent": intent, "confidence": parsed["confidence"], "entities": e, "lang": lang, "offers": [], "rows": [], "history": []}
 
-    if OTHER_BRANDS.search(q.lower()):
-        out.update(intent="other", answer=say(lang, "حاليًا بنقارن أسعار الآيفون بس بين أمازون ونون. اسألني عن أي موديل آيفون.",
-                                                "For now CrossPrice compares iPhone prices only (Amazon.eg vs Noon). Ask me about any iPhone."))
+    if e.get("unsupported_brand") and not e.get("model"):
+        out.update(intent="other", answer=say(lang, f"الماركة دي مش عندنا لسه. بنقارن أمازون ونون لـ {iso(BRANDS_SOLD, lang)}.",
+                                                f"We don't cover that brand yet. CrossPrice compares Amazon.eg and Noon for {BRANDS_SOLD}."))
         return out
     if intent == "other":
-        out["answer"] = say(lang, "أهلًا! أنا مساعد CrossPrice. اسألني مثلًا: «أرخص آيفون 15 برو»، «آيفون 16 بكام؟»، «أمازون ولا نون لآيفون 17؟» أو «إيه أحسن العروض النهارده؟»",
-                            "Hi! I'm the CrossPrice assistant. Try: “cheapest iPhone 15 Pro”, “how much is the iPhone 16?”, “Amazon or Noon for iPhone 17?” or “best deals today”.")
+        out["answer"] = say(lang, "أهلًا! أنا مساعد CrossPrice. اسألني مثلًا: «أرخص آيفون 15 برو»، «سامسونج A56 بكام؟»، «أمازون ولا نون لريدمي نوت 14؟» أو «إيه أحسن العروض النهارده؟»",
+                            "Hi! I'm the CrossPrice assistant. Try: “cheapest iPhone 15 Pro”, “how much is the Galaxy A56?”, “Amazon or Noon for Redmi Note 14?” or “best deals today”.")
         out["suggestions"] = suggestions(lang)
         return out
     if intent in NEEDS_MODEL and not e.get("model"):
-        out["answer"] = say(lang, "أي موبايل تقصد؟ اكتب الموديل، مثلًا: آيفون 16 برو 256.", "Which phone do you mean? Add the model, e.g. iPhone 16 Pro 256GB.")
+        out["answer"] = say(lang, "أي موبايل تقصد؟ اكتب الموديل، مثلًا: آيفون 16 برو 256 أو جالاكسي A56.", "Which phone do you mean? Add the model, e.g. iPhone 16 Pro 256GB or Galaxy A56.")
         return out
 
     offers = repo.offers()
+    resolve_model(e, offers)
     if intent == "deals":
         return _deals(out, repo, e, lang)
     found, relaxed = filtered(offers, e)
@@ -208,10 +240,11 @@ def _deals(out, repo, e, lang):
 
 
 def _ctx(o):
-    return {"model": o["model"], "exact_model": True, "storage_gb": o.get("storage_gb"), "condition": o.get("condition")}
+    return {"model": o["model"], "exact_model": True, "brand": o.get("brand"), "storage_gb": o.get("storage_gb"),
+            "condition": o.get("condition")}
 
 
 def suggestions(lang):
-    return (["أرخص آيفون 15 برو", "آيفون 16 بكام؟", "أمازون ولا نون لآيفون 17 برو ماكس؟", "إيه أحسن العروض النهارده؟", "معايا 40 ألف أجيب إيه؟"]
+    return (["أرخص آيفون 15 برو", "سامسونج A56 بكام؟", "أمازون ولا نون لريدمي نوت 14؟", "إيه أحسن العروض النهارده؟", "معايا 15 ألف أجيب إيه؟"]
             if lang == "ar" else
-            ["cheapest iPhone 15 Pro", "how much is the iPhone 16?", "Amazon or Noon for iPhone 17 Pro Max?", "best deals today", "what can I get under 40k?"])
+            ["cheapest iPhone 15 Pro", "how much is the Galaxy A56?", "Amazon or Noon for Redmi Note 14?", "best deals today", "what can I get under 15k?"])

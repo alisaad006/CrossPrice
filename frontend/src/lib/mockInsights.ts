@@ -9,7 +9,7 @@ const DAYS = ['2026-11-13', '2026-11-14', '2026-11-15', '2026-11-16', '2026-11-1
 const LATEST = DAYS[DAYS.length - 1];
 const p = (model: string, storage_gb: number, condition: Condition = 'new') => ({
   product_key: `${model}-${storage_gb}-${condition}`.toLowerCase().replace(/\s+/g, '-'),
-  brand: 'Apple', model, storage: storage_gb >= 1024 ? `${storage_gb / 1024}TB` : `${storage_gb}GB`, storage_gb, condition,
+  brand: model.startsWith('Galaxy') ? 'Samsung' : model.startsWith('Redmi') ? 'Xiaomi' : 'Apple', model, storage: storage_gb >= 1024 ? `${storage_gb / 1024}TB` : `${storage_gb}GB`, storage_gb, condition,
 });
 
 export function demoInsights(): Insights {
@@ -30,9 +30,9 @@ export function demoInsights(): Insights {
   });
   const gens: [string, number][] = [['iPhone 13', 24000], ['iPhone 14', 31000], ['iPhone 15', 41000], ['iPhone 16', 55000], ['iPhone 17', 74000], ['iPhone 18', 112000]];
   const generation_index = DAYS.flatMap((dt, i) =>
-    gens.flatMap(([generation, base]) => [
-      { dt, generation, condition: 'new' as Condition, avg_price: Math.round(base * (1.04 - i * 0.006)), min_price: Math.round(base * 0.8), products: 6 },
-      { dt, generation, condition: 'refurbished' as Condition, avg_price: Math.round(base * (0.8 - i * 0.004)), min_price: Math.round(base * 0.66), products: 3 },
+    gens.map(([g, b]) => [g, b] as [string, number]).concat([['Galaxy S25', 70000], ['Galaxy A56', 21000], ['Redmi Note 14', 14000]]).flatMap(([generation, base]) => [
+      { dt, brand: generation.startsWith('Galaxy') ? 'Samsung' : generation.startsWith('Redmi') ? 'Xiaomi' : 'Apple', generation, condition: 'new' as Condition, avg_price: Math.round(base * (1.04 - i * 0.006)), min_price: Math.round(base * 0.8), products: 6 },
+      { dt, brand: generation.startsWith('Galaxy') ? 'Samsung' : generation.startsWith('Redmi') ? 'Xiaomi' : 'Apple', generation, condition: 'refurbished' as Condition, avg_price: Math.round(base * (0.8 - i * 0.004)), min_price: Math.round(base * 0.66), products: 3 },
     ]),
   );
   const ladder = (model: string, steps: [number, number][]) =>
@@ -46,7 +46,7 @@ export function demoInsights(): Insights {
     used_discount_pct: u ? Math.round(((n - u) / n) * 1000) / 10 : null,
   });
   const band = (platform_key: Store, b: number, products: number) =>
-    ({ platform_key, band: ['< 30K', '30K-50K', '50K-80K', '80K +'][b], band_order: b, products });
+    ({ platform_key, band: ['< 10K', '10K-20K', '20K-30K', '30K-50K', '50K-80K', '80K +'][b], band_order: b, products });
   const color = (model: string, gb: number, c: string, price: number, cheapest: number) => ({
     ...p(model, gb), color: c, price, cheapest_color_price: cheapest, premium: price - cheapest,
     premium_pct: Math.round(((price - cheapest) / cheapest) * 1000) / 10, colors: 3,
@@ -66,19 +66,23 @@ export function demoInsights(): Insights {
       move('iPhone 14 Pro', 256, 'noon', 52000, 51381, 'refurbished'),
       move('iPhone Air', 256, 'noon', 71999, 74444), move('iPhone 18 Pro Max', 512, 'amazon', 144000, 147500),
       move('iPhone 16 Plus', 128, 'noon', 68999, 69999),
+      move('Galaxy S25 Ultra', 512, 'noon', 74999, 69999), move('Galaxy A56', 256, 'amazon', 21999, 20499),
+      move('Redmi Note 14 Pro', 256, 'noon', 15999, 16499),
     ],
     generation_index,
     storage_ladder: [
       ...ladder('iPhone 17', [[256, 69900], [512, 84000]]),
       ...ladder('iPhone 17 Pro Max', [[256, 97756], [512, 111999], [1024, 129900], [2048, 158000]]),
       ...ladder('iPhone 16', [[128, 62499], [256, 69500], [512, 81000]]),
+      ...ladder('Galaxy S25 Ultra', [[256, 61999], [512, 69999], [1024, 84999]]),
     ],
     condition_gap: [
       gap('iPhone 16 Pro Max', 512, 109000, 88711, 79000), gap('iPhone 15', 128, 43100, 33900, null),
       gap('iPhone 14 Pro', 256, 61000, 51381, 45500), gap('iPhone 16', 128, 62499, 52500, null),
     ],
-    price_bands: [band('amazon', 0, 2), band('noon', 0, 4), band('amazon', 1, 7), band('noon', 1, 6),
-      band('amazon', 2, 14), band('noon', 2, 11), band('amazon', 3, 13), band('noon', 3, 8)],
+    price_bands: [band('amazon', 0, 30), band('noon', 0, 34), band('amazon', 1, 41), band('noon', 1, 38), band('amazon', 2, 22),
+      band('noon', 2, 19), band('amazon', 3, 14), band('noon', 3, 11), band('amazon', 4, 16), band('noon', 4, 12),
+      band('amazon', 5, 15), band('noon', 5, 9)],
     color_premium: [
       color('iPhone 17 Pro Max', 256, 'Cosmic Orange', 101500, 97756), color('iPhone 17 Pro Max', 256, 'Silver', 97756, 97756),
       color('iPhone Air', 256, 'Sky Blue', 76200, 72999), color('iPhone Air', 256, 'Light Gold', 72999, 72999),
@@ -95,6 +99,17 @@ export function demoInsights(): Insights {
       { platform_key: 'amazon', stock_status: 'out_of_stock', listings: 4 }, { platform_key: 'noon', stock_status: 'in_stock', listings: 44 },
       { platform_key: 'noon', stock_status: 'unknown', listings: 15 },
     ],
+    brand_summary: [
+      ['Samsung', 48, 36, 30, 4999, 18500], ['Apple', 37, 30, 29, 24000, 62000], ['Xiaomi', 31, 22, 24, 4599, 11999],
+      ['Oppo', 18, 12, 14, 5999, 14999], ['Honor', 16, 10, 13, 6499, 15999], ['Infinix', 15, 11, 12, 4299, 8999],
+      ['Huawei', 12, 8, 10, 5499, 17999], ['Realme', 10, 7, 8, 4899, 9999], ['Vivo', 9, 6, 7, 5299, 10999],
+    ].map(([brand, phones, a, n, min, median]) => ({
+      brand: brand as string, phones: phones as number, amazon_phones: a as number, noon_phones: n as number,
+      amazon_listings: (a as number) * 2, noon_listings: (n as number) * 2, min_price: min as number, avg_price: (median as number) * 1.2,
+      median_price: median as number, max_price: (median as number) * 4, on_both: Math.round((phones as number) / 3),
+      amazon_cheaper: Math.round((phones as number) / 7), noon_cheaper: Math.round((phones as number) / 3) - Math.round((phones as number) / 7),
+      avg_gap: 800,
+    })),
     missing: [],
   };
 }

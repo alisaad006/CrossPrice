@@ -52,6 +52,7 @@ without "on/في", and a large mix of chit-chat for "other" (some of it with wor
 | Hand-written questions, first set (60, `eval_set.py`) | intent 100 % · entities 100 % |
 | **Hard hand-written questions, test half (88, `eval_hard.py`)** | **100 %** intent and entities (was 88.6 % before v3.3.0) |
 | Hard hand-written questions, dev half (88) | 100 % (used while improving, so not an honest score) |
+| **Other brands, test half (25, `eval_hard.py`)** | **100 %** |
 | Training time | ~95 s on a laptop CPU (3 + 3 networks) |
 
 **How the accuracy was raised (v3.3.0).** The first 60 questions said 100 %, so a harder set of 176 was written to
@@ -61,6 +62,19 @@ more templates, more chit-chat, ensemble); the **test** half was only measured a
 
 The sets are still small and written by us; real users will find phrasings they miss. When that happens, add the
 phrasing to a template in `data.py` (or as a test question in `eval_hard.py`) and retrain.
+
+## Other brands (v3.4.0)
+
+“ارخص سامسونج a56”, “redmi note 14 pro+ price”, “هواوي نوفا 13i بكام”, “cheapest xiaomi”, “موبايلات اوبو تحت 15 الف”.
+
+- The generator writes questions about ~70 Android phones as well as iPhones, in English, Arabic spelling
+  (“ريدمي نوت 14 برو بلس”) and Franco, with or without the brand word (“a56”, “reno 14”), plus brand-only questions.
+- The words the slot network marks as the phone are turned into a name with **the same rules Silver uses on store
+  titles** (`transform/cleaning.py`, copied into the API image), so “جالاكسي s25 الترا” becomes `Galaxy S25 Ultra`,
+  exactly the name in the warehouse.
+- `answer.py` then points that name at today's catalogue: the same name, or the family that starts with it
+  (“Redmi Note 14” → Note 14, Note 14 Pro, Note 14 Pro+). A brand word alone (“سامسونج”) filters by brand.
+- Test: 50 more hand-written questions about the new brands, split dev 25 / test 25 the same way: 100 % / 100 %.
 
 ## Run / retrain
 
@@ -73,6 +87,7 @@ docker compose up -d --build api       # the Docker build trains the model itsel
 
 ## Limits
 
-- iPhones only (other brands get a polite “iPhones only for now”).
+- Nine brands: Apple, Samsung, Xiaomi (Redmi, Poco), Oppo, Huawei, Honor, Realme, Vivo, Infinix. Others (Pixel,
+  Nokia, Tecno ...) get a polite “we don't cover that brand yet”.
 - One phone per question (“15 or 16?” answers about one of them).
 - It does not chat about other topics; it is a price assistant.

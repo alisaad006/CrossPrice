@@ -141,8 +141,11 @@ def test_noon_page_url():
 def test_scrape_targets_are_valid():
     for t in AMAZON_TARGETS:
         assert t["category"] and (t.get("search_terms") or t.get("search_term"))
+    from scrapers.noon_scraper import target_urls
     for t in NOON_TARGETS:
-        assert t["category"] and t["url"].startswith("https://www.noon.com/")
+        assert t["category"] and target_urls(t)
+        for url, pages in target_urls(t):
+            assert url.startswith("https://www.noon.com/") and pages >= 1
     # same categories on both sides, so they can be matched later
     assert {t["category"] for t in AMAZON_TARGETS} == {t["category"] for t in NOON_TARGETS}
 
@@ -238,3 +241,134 @@ def test_amazon_bot_check_page_stops_the_run(monkeypatch):
     merged = runner.scrape_target({"category": "mobiles", "search_terms": ["a", "b", "c"]})
     assert called == ["a", "b"]                       # stopped right after the bot check
     assert [p["source_product_id"] for p in merged] == ["a"]   # keeps what it had
+
+
+# ---------------- v3.4.0: phones of 9 brands ----------------
+from scrapers.amazon_scraper import is_phone_title, title_brand  # noqa: E402
+
+BRANDS = ["Apple", "Samsung", "Oppo", "Huawei", "Xiaomi", "Realme", "Honor", "Vivo", "Infinix"]
+
+
+@pytest.mark.parametrize("title,brand", [
+    ("Samsung Galaxy A56 5G Dual SIM Smartphone, 8GB RAM, 256GB Storage, Awesome Graphite", "Samsung"),
+    ("Samsung Galaxy S25 Ultra AI Phone, 12GB RAM, 512GB, Titanium Silverblue, 6.9-inch display, S Pen", "Samsung"),
+    ("Samsung Galaxy Z Fold7 12GB 512GB", "Samsung"),
+    ("هاتف سامسونج جالاكسي A56 ذاكرة 256 جيجا رام 8 جيجا", "Samsung"),
+    ("Xiaomi Redmi Note 14 Pro 5G 12GB+512GB Midnight Black", "Xiaomi"),
+    ("POCO X7 Pro 5G 12GB 512GB", "Xiaomi"),
+    ("HUAWEI nova 13i Smartphone, 8GB+256GB, Black", "Huawei"),
+    ("OPPO Reno14 F 5G 12GB 256GB Luminous Green", "Oppo"),
+    ("Infinix HOT 60 Pro+ 8GB RAM 256GB", "Infinix"),
+    ("Honor X9c 5G 12GB 256GB Titanium Black", "Honor"),
+    ("realme C75 8GB 256GB", "Realme"),
+    ("vivo Y29 8GB RAM 256GB", "Vivo"),
+    ("Samsung Galaxy A16 5000mAh battery 128GB Black", "Samsung"),
+    ("Apple iPhone 16 128GB", "Apple"),
+])
+def test_phone_filter_keeps_phones_of_every_brand(title, brand):
+    assert title_brand(title) == brand
+    assert is_relevant_title(title, brands=BRANDS)
+
+
+@pytest.mark.parametrize("title", [
+    "Spigen Ultra Hybrid case for Galaxy S25 Ultra",
+    "Samsung Galaxy Tab S10 FE 8GB 128GB", "Xiaomi Pad 7 8GB 256GB", "HONOR Pad 9 8GB 256GB",
+    "Samsung EVO Plus microSD 256GB", "Samsung 980 PRO SSD 1TB", "Samsung Galaxy Book4 16GB 512GB SSD",
+    "Samsung Galaxy Watch8 Classic 32GB", "HUAWEI WATCH GT 5 46mm", "Xiaomi Redmi Buds 6 Active",
+    "Samsung Galaxy A16 LCD screen replacement 128GB", "Tempered glass screen protector for Redmi Note 14",
+    "Samsung 25W Charger for Galaxy", "جراب لسامسونج جالاكسي A55",
+    "Lenovo Legion 5 16GB 1TB",                       # not one of the brands
+    "iPhone 16 Silicone Case",
+])
+def test_phone_filter_drops_everything_else(title):
+    assert not is_relevant_title(title, brands=BRANDS)
+
+
+def test_phone_filter_only_asked_brands():
+    assert not is_phone_title("Samsung Galaxy A56 8GB 256GB", brands=["Apple"])
+
+
+def test_amazon_term_can_have_its_own_page_limit():
+    import scripts.run_amazon_ingestion as runner
+    assert runner.search_terms({"search_terms": ["iPhone", ("Samsung Galaxy A", 3)], "max_pages": 2}) == \
+        [("iPhone", 2), ("Samsung Galaxy A", 3)]
+
+
+def test_noon_reads_every_url_of_a_target_with_one_browser(monkeypatch):
+    import scrapers.noon_scraper as noon
+    calls, quits = [], []
+
+    class FakeDriver:
+        def quit(self): quits.append(1)
+
+    monkeypatch.setattr(noon, "build_driver", lambda: FakeDriver())
+    monkeypatch.setattr(noon.time, "sleep", lambda s: None)
+
+    def fake(url, category, pages, driver=None, seen=None):
+        calls.append((url, pages, isinstance(driver, FakeDriver)))
+        new = [{"source_product_id": url[-2]}] if url[-2] not in seen else []
+        seen.update(p["source_product_id"] for p in new)
+        return new
+
+    monkeypatch.setattr(noon, "run_noon_scraper", fake)
+    out = noon.run_noon_target({"category": "mobiles", "urls": [("https://x/a/", 3), "https://x/b/"], "max_pages": 5})
+    assert calls == [("https://x/a/", 3, True), ("https://x/b/", 5, True)]
+    assert len(out) == 2 and quits == [1]
+
+
+def test_results_that_are_all_accessories_do_not_count_as_blocked(monkeypatch):
+    import scripts.run_amazon_ingestion as runner
+    called = []
+
+    def fake(search_term, **kw):
+        called.append(search_term)
+        runner.scrape_amazon.last_result_cards = 50        # Amazon showed 50 results, all cases
+        return []
+
+    fake.last_result_cards = 50
+    monkeypatch.setattr(runner, "scrape_amazon", fake)
+    monkeypatch.setattr(runner, "pause_between_terms", lambda: None)
+    monkeypatch.setattr(runner, "create_session", lambda: None)
+    runner.scrape_target({"category": "mobiles", "search_terms": ["a", "b", "c", "d"]})
+    assert called == ["a", "b", "c", "d"]                  # kept going
+
+
+def test_skip_terms_for_quick_tests(monkeypatch):
+    import scripts.run_amazon_ingestion as runner
+    monkeypatch.setenv("AMAZON_SKIP_TERMS", "iPhone")
+    assert runner.search_terms({"search_terms": ["iPhone 17", ("Vivo 256GB RAM", 2)], "max_pages": 2}) == [("Vivo 256GB RAM", 2)]
+
+
+def test_amazon_card_with_a_brand_heading_keeps_the_real_title():
+    """Probe 25 Nov: some cards have a brand-only heading ("Samsung") above the real title."""
+    from bs4 import BeautifulSoup
+    from scrapers.amazon_scraper import parse_product
+    html = ('<div data-component-type="s-search-result" data-asin="B0TEST1234"><h2><span>Samsung</span></h2>'
+            '<h2><a href="/dp/B0TEST1234"><span>Samsung Galaxy A56 5G Dual SIM 8GB RAM 256GB Awesome Graphite</span></a></h2>'
+            '<span class="a-price"><span class="a-offscreen">EGP 21,999.00</span></span></div>')
+    card = BeautifulSoup(html, "html.parser").select_one("div")
+    p = parse_product(card, "2026-11-25T10:00:00+00:00", brands=BRANDS)
+    assert p["title"].startswith("Samsung Galaxy A56") and p["source_product_id"] == "B0TEST1234"
+
+
+def test_storage_written_without_b():
+    assert is_phone_title("REDMI Note 17 Pro 5G Smartphone 12G+256G Black - 18-Month Warranty", BRANDS)
+    assert not is_phone_title("Samsung Galaxy 5G charger", BRANDS)          # "5G" is the network, not a size
+
+
+@pytest.mark.parametrize("brand,title,model", [
+    ("OPPO", "A6 Pro Android Smartphone 5G, 8GB RAM, 256GB Storage, 6.57 inches AMOLED Display", "Oppo A6 Pro"),
+    ("realme", "15T 5G AI Phone, 256GB Storage, 12GB RAM, Flowing Silver", "Realme 15t"),
+    ("vivo", "Y21D Dual SIM Smartphone - 6GB RAM, 256GB Storage, 6.68-inch 90Hz Display", "Vivo Y21d"),
+    ("Infinix", "HOT 60 Pro+ Smartphone – 6.78 Inches FHD+ 120Hz Display, 8+8GB RAM, 256GB Storage", "Infinix Hot 60 Pro+"),
+])
+def test_amazon_brand_heading_is_put_in_front_of_a_title_without_brand(brand, title, model):
+    """Probe 25 Nov: Amazon.eg cards for these brands say the brand only in a small heading."""
+    from bs4 import BeautifulSoup
+    from scrapers.amazon_scraper import parse_product
+    from transform.cleaning import parse_title
+    html = (f'<div data-component-type="s-search-result" data-asin="B0TEST1234"><h2><span>{brand}</span></h2>'
+            f'<h2><a href="/dp/B0TEST1234"><span>{title}</span></a></h2></div>')
+    p = parse_product(BeautifulSoup(html, "html.parser").select_one("div"), "2026-11-25T10:00:00+00:00", brands=BRANDS)
+    assert p is not None and p["title"].startswith(brand + " ")
+    assert parse_title(p["title"])["model"] == model

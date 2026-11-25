@@ -5,30 +5,54 @@ import { SearchBar } from '../components/SearchBar';
 import type { ProductGroup, Store } from '../types/product';
 
 type Sort = 'lowest' | 'highest' | 'saving' | 'name';
-const STORAGES = ['all', '128GB', '256GB', '512GB', '1TB'];
+/** Budget ranges (EGP, lowest price of the phone). */
+const BUDGETS: [string, string, number, number][] = [
+  ['all', 'Any', 0, Infinity], ['u10', 'Under 10K', 0, 10000], ['10-20', '10K–20K', 10000, 20000],
+  ['20-35', '20K–35K', 20000, 35000], ['35-60', '35K–60K', 35000, 60000], ['60+', '60K +', 60000, Infinity],
+];
+const gbOf = (s: string | null) => (s ? parseFloat(s) * (s.endsWith('TB') ? 1024 : 1) : 0);
 
 export function Phones({ groups, loading }: { groups: ProductGroup[]; loading: boolean }) {
   const [params] = useSearchParams();
   const q = params.get('q') ?? '';
   const [condition, setCondition] = useState(params.get('condition') ?? 'all');
+  const [brand, setBrand] = useState(params.get('brand') ?? 'all');
+  const [budget, setBudget] = useState('all');
   const [storage, setStorage] = useState('all');
   const [cheapestAt, setCheapestAt] = useState<'all' | Store>('all');
   const [sort, setSort] = useState<Sort>('lowest');
 
   const reset = () => {
     setCondition('all');
+    setBrand('all');
+    setBudget('all');
     setStorage('all');
     setCheapestAt('all');
   };
 
+  /** Brands and storage sizes that are really in the data, with how many phones each has. */
+  const brands = useMemo(() => {
+    const n = new Map<string, number>();
+    for (const g of groups) n.set(g.brand, (n.get(g.brand) ?? 0) + 1);
+    return [...n.entries()].sort((a, b) => b[1] - a[1]);
+  }, [groups]);
+  const storages = useMemo(
+    () => ['all', ...[...new Set(groups.map((g) => g.storage).filter((x): x is string => !!x))].sort((a, b) => gbOf(a) - gbOf(b))],
+    [groups],
+  );
+
   const filtered = useMemo(() => {
     const words = q.toLowerCase().split(/\s+/).filter(Boolean);
     const price = (g: ProductGroup) => g.cheapest?.price ?? Infinity;
+    const [, , lo, hi] = BUDGETS.find((b) => b[0] === budget) ?? BUDGETS[0];
     return groups
       .filter((g) => {
-        const haystack = `${g.model} ${g.storage ?? ''} ${g.colors.join(' ')}`.toLowerCase();
+        const haystack = `${g.brand} ${g.model} ${g.storage ?? ''} ${g.colors.join(' ')}`.toLowerCase();
+        const p = g.cheapest?.price;
         return (
           words.every((w) => haystack.includes(w)) &&
+          (brand === 'all' || g.brand === brand) &&
+          (budget === 'all' || (p != null && p >= lo && p < hi)) &&
           (storage === 'all' || g.storage === storage) &&
           (condition === 'all' || g.condition === condition) &&
           (cheapestAt === 'all' || g.cheapest?.store === cheapestAt)
@@ -43,7 +67,7 @@ export function Phones({ groups, loading }: { groups: ProductGroup[]; loading: b
               ? a.model.localeCompare(b.model, 'en', { numeric: true })
               : price(a) - price(b),
       );
-  }, [groups, q, storage, condition, cheapestAt, sort]);
+  }, [groups, q, brand, budget, storage, condition, cheapestAt, sort]);
 
   const chip = (active: boolean) => (active ? 'filter-chip active' : 'filter-chip');
 
@@ -53,7 +77,7 @@ export function Phones({ groups, loading }: { groups: ProductGroup[]; loading: b
         <div>
           <small className="breadcrumb">Home / Phones</small>
           <h1>All phones</h1>
-          <p>Every iPhone on Amazon.eg and Noon, with the store that sells it cheapest.</p>
+          <p>Every phone on Amazon.eg and Noon from {brands.length || 'nine'} brands, with the store that sells it cheapest.</p>
         </div>
         <SearchBar initial={q} />
       </div>
@@ -65,8 +89,25 @@ export function Phones({ groups, loading }: { groups: ProductGroup[]; loading: b
             <button type="button" onClick={reset}>Reset</button>
           </div>
           <fieldset>
+            <legend>Brand</legend>
+            <button type="button" className={chip(brand === 'all')} aria-pressed={brand === 'all'} onClick={() => setBrand('all')}>All</button>
+            {brands.map(([b, n]) => (
+              <button type="button" key={b} className={chip(brand === b)} aria-pressed={brand === b} onClick={() => setBrand(b)}>
+                {b} <small className="chip-count">{n}</small>
+              </button>
+            ))}
+          </fieldset>
+          <fieldset>
+            <legend>Budget</legend>
+            {BUDGETS.map(([v, label]) => (
+              <button type="button" key={v} className={chip(budget === v)} aria-pressed={budget === v} onClick={() => setBudget(v)}>
+                {label}
+              </button>
+            ))}
+          </fieldset>
+          <fieldset>
             <legend>Condition</legend>
-            {[['all', 'All'], ['new', 'New'], ['refurbished', 'Refurbished']].map(([v, label]) => (
+            {[['all', 'All'], ['new', 'New'], ['refurbished', 'Refurbished'], ['used', 'Used']].map(([v, label]) => (
               <button type="button" key={v} className={chip(condition === v)} aria-pressed={condition === v} onClick={() => setCondition(v)}>
                 {label}
               </button>
@@ -74,7 +115,7 @@ export function Phones({ groups, loading }: { groups: ProductGroup[]; loading: b
           </fieldset>
           <fieldset>
             <legend>Storage</legend>
-            {STORAGES.map((v) => (
+            {storages.map((v) => (
               <button type="button" key={v} className={chip(storage === v)} aria-pressed={storage === v} onClick={() => setStorage(v)}>
                 {v === 'all' ? 'Any' : v}
               </button>

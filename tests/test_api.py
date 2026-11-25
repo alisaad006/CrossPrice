@@ -55,6 +55,9 @@ INSIGHT_ROWS = {
                            change_pct=-2.2)],
     "v_generation_index": [], "v_storage_ladder": [], "v_condition_gap": [], "v_price_bands": [],
     "v_color_premium": [], "v_competition": [], "v_stock": [],
+    "v_brand_summary": [dict(brand="Samsung", phones=40, amazon_phones=30, noon_phones=25, amazon_listings=60,
+                             noon_listings=50, min_price=4999.0, avg_price=21000.0, median_price=15000.0,
+                             max_price=95000.0, on_both=12, amazon_cheaper=5, noon_cheaper=7, avg_gap=900.0)],
     "v_pipeline_daily": [dict(dt="2026-11-19", platform_key="noon", rows=10, products=5, loaded_at="x")],
     "v_quality_daily": None,          # not built yet
     "v_runs": [],
@@ -245,7 +248,8 @@ def test_insights_has_every_section(client):
     assert body["price_moves"][0]["condition"] == "new"          # lower-cased like the other endpoints
     assert body["stores"][0]["platform_key"] == "amazon"
     assert {"generation_index", "storage_ladder", "condition_gap", "price_bands", "color_premium",
-            "competition", "stock"} <= set(body)
+            "competition", "stock", "brand_summary"} <= set(body)
+    assert body["brand_summary"][0]["brand"] == "Samsung"
 
 
 def test_pipeline_reports_a_missing_table_instead_of_failing(client):

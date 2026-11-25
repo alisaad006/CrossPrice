@@ -4,7 +4,8 @@ They answer market questions from the star schema (fact_price + dims), so the AP
 
   v_market_daily      per day: products/listings per store, how often each store is cheaper, average saving
   v_price_moves       per product per store: price now vs about a week ago, and min/max over the last 30 days
-  v_generation_index  per day, iPhone generation and condition: average and lowest price
+  v_generation_index  per day, generation (iPhone 15, Galaxy S25, Redmi Note 14 ...) and condition: average and lowest price
+  v_brand_summary     latest prices: per brand, phones, offers per store, lowest/average price, which store is cheaper
   v_storage_ladder    latest prices: what each step up in storage costs (and per extra GB)
   v_condition_gap     latest prices: new vs refurbished vs used for the same phone
   v_price_bands       latest prices: how many phones each store has in each price band
@@ -25,21 +26,25 @@ from pyspark.sql import functions as F
 from spark_jobs.gold_views import _latest_day
 
 INSIGHT_TABLES = ["v_market_daily", "v_price_moves", "v_generation_index", "v_storage_ladder", "v_condition_gap",
-                  "v_price_bands", "v_color_premium", "v_competition", "v_stock", "v_pipeline_daily"]
+                  "v_price_bands", "v_color_premium", "v_competition", "v_stock", "v_pipeline_daily", "v_brand_summary"]
 SILVER_INSIGHT_TABLES = ["v_quality_daily", "v_runs"]
 
 MOVE_DAYS = 7          # "price a week ago"
 RANGE_DAYS = 30        # window for min/max price
-BANDS = [(0, 30000, "< 30K"), (30000, 50000, "30K-50K"), (50000, 80000, "50K-80K"), (80000, None, "80K +")]
+BANDS = [(0, 10000, "< 10K"), (10000, 20000, "10K-20K"), (20000, 30000, "20K-30K"), (30000, 50000, "30K-50K"),
+         (50000, 80000, "50K-80K"), (80000, None, "80K +")]
 PRODUCT = ["brand", "model", "storage", "storage_gb", "condition"]
 
 MONEY = "decimal(12,2)"
 
 
 def _generation(model_col) -> F.Column:
-    """'iPhone 15 Pro Max' -> 'iPhone 15', 'iPhone 16e' -> 'iPhone 16', 'iPhone Air' -> 'iPhone Air'."""
-    gen = F.regexp_extract(model_col, r"^(iPhone (\d+|Air|SE|XS|XR|X))", 1)
-    return F.when(gen == "", model_col).otherwise(gen)
+    """The model without its variant words: 'iPhone 15 Pro Max' -> 'iPhone 15', 'iPhone 16e' -> 'iPhone 16',
+    'Galaxy S25 Ultra' -> 'Galaxy S25', 'Redmi Note 14 Pro+' -> 'Redmi Note 14', 'Oppo Reno 14 F' -> 'Oppo Reno 14'."""
+    iphone = F.regexp_extract(model_col, r"^(iPhone (\d+|Air|SE|XS|XR|X))", 1)
+    other = F.trim(F.regexp_replace(
+        model_col, r"(?i)(\s+(pro\+?|max|plus|ultra|lite|fe|edge|neo|prime|mini|play|smart|power|f|\+))+$", ""))
+    return F.when(iphone != "", iphone).otherwise(other)
 
 
 def _pct(part, whole):
@@ -130,12 +135,12 @@ def build_generation_index(fact: DataFrame, dim_product: DataFrame) -> DataFrame
                     .filter(F.col("_n") == stores).select("dt"))
     lowest = (fact.join(complete, "dt").groupBy("product_key", "dt").agg(F.min("price").alias("price")))
     gen = lowest.join(_products(dim_product), "product_key").withColumn("generation", _generation(F.col("model")))
-    return (gen.groupBy("dt", "generation", "condition")
+    return (gen.groupBy("dt", "brand", "generation", "condition")
                .agg(F.avg("price").cast(MONEY).alias("avg_price"),
                     F.min("price").cast(MONEY).alias("min_price"),
                     F.countDistinct("product_key").cast("long").alias("products"))
                .withColumn("condition", F.lower("condition"))
-               .orderBy("dt", "generation", "condition"))
+               .orderBy("dt", "brand", "generation", "condition"))
 
 
 # --------------------------------------------------------------------------- latest prices
@@ -152,7 +157,7 @@ def build_storage_ladder(fact: DataFrame, dim_product: DataFrame) -> DataFrame:
     extra = F.col("price") - F.col("prev_price")
     return (low.withColumn("prev_gb", F.lag("storage_gb").over(step))
                .withColumn("prev_price", F.lag("price").over(step))
-               .select("product_key", "model", "storage", "storage_gb", F.lower("condition").alias("condition"),
+               .select("product_key", "brand", "model", "storage", "storage_gb", F.lower("condition").alias("condition"),
                        F.col("price").cast(MONEY), F.col("prev_gb").cast("int"),
                        extra.cast("decimal(13,2)").alias("extra_price"),
                        F.when(extra_gb > 0, F.round(extra / extra_gb, 2)).cast("double").alias("price_per_extra_gb"))
@@ -161,14 +166,14 @@ def build_storage_ladder(fact: DataFrame, dim_product: DataFrame) -> DataFrame:
 
 def build_condition_gap(fact: DataFrame, dim_product: DataFrame) -> DataFrame:
     low = _latest_lowest(fact, dim_product).withColumn("c", F.lower("condition"))
-    wide = low.groupBy("model", "storage_gb").agg(
+    wide = low.groupBy("brand", "model", "storage_gb").agg(
         F.min(F.when(F.col("c") == "new", F.col("price"))).alias("new_price"),
         F.min(F.when(F.col("c") == "refurbished", F.col("price"))).alias("refurbished_price"),
         F.min(F.when(F.col("c") == "used", F.col("price"))).alias("used_price"))
     off = lambda c: _pct(F.col("new_price") - F.col(c), F.col("new_price"))  # noqa: E731
     return (wide.filter(F.col("new_price").isNotNull()
                         & (F.col("refurbished_price").isNotNull() | F.col("used_price").isNotNull()))
-                .select("model", F.col("storage_gb").cast("int"),
+                .select("brand", "model", F.col("storage_gb").cast("int"),
                         F.col("new_price").cast(MONEY), F.col("refurbished_price").cast(MONEY),
                         F.col("used_price").cast(MONEY),
                         off("refurbished_price").alias("refurbished_discount_pct"),
@@ -233,6 +238,38 @@ def build_pipeline_daily(fact: DataFrame) -> DataFrame:
                 .orderBy("dt", "platform_key"))
 
 
+def build_brand_summary(fact: DataFrame, dim_product: DataFrame) -> DataFrame:
+    """Per brand on the latest prices: how many phones, offers on each store, price range, and on the phones
+    sold by both stores how often each store is cheaper and the average gap."""
+    day = _latest_day(fact).join(_products(dim_product).select("product_key", "brand"), "product_key")
+    per_store = day.groupBy("brand", "product_key", "platform_key").agg(F.min("price").alias("price"))
+    lowest = per_store.groupBy("brand", "product_key").agg(F.min("price").alias("price"))
+    sizes = lowest.groupBy("brand").agg(
+        F.count(F.lit(1)).alias("phones"),
+        F.min("price").alias("min_price"), F.avg("price").alias("avg_price"),
+        F.expr("percentile_approx(price, 0.5)").alias("median_price"), F.max("price").alias("max_price"))
+    offers = day.groupBy("brand").agg(
+        F.sum(F.when(F.col("platform_key") == "amazon", 1).otherwise(0)).alias("amazon_listings"),
+        F.sum(F.when(F.col("platform_key") == "noon", 1).otherwise(0)).alias("noon_listings"),
+        F.countDistinct(F.when(F.col("platform_key") == "amazon", F.col("product_key"))).alias("amazon_phones"),
+        F.countDistinct(F.when(F.col("platform_key") == "noon", F.col("product_key"))).alias("noon_phones"))
+    side = per_store.groupBy("brand", "product_key").agg(
+        F.min(F.when(F.col("platform_key") == "amazon", F.col("price"))).alias("a"),
+        F.min(F.when(F.col("platform_key") == "noon", F.col("price"))).alias("n"))
+    duel = (side.filter(F.col("a").isNotNull() & F.col("n").isNotNull()).groupBy("brand").agg(
+        F.count(F.lit(1)).alias("on_both"),
+        F.sum(F.when(F.col("a") < F.col("n"), 1).otherwise(0)).alias("amazon_cheaper"),
+        F.sum(F.when(F.col("n") < F.col("a"), 1).otherwise(0)).alias("noon_cheaper"),
+        F.avg(F.abs(F.col("a") - F.col("n"))).alias("avg_gap")))
+    return (sizes.join(offers, "brand").join(duel, "brand", "left")
+                 .select("brand", F.col("phones").cast("long"),
+                         *[F.col(c).cast("long") for c in ("amazon_phones", "noon_phones", "amazon_listings", "noon_listings")],
+                         *[F.col(c).cast(MONEY).alias(c) for c in ("min_price", "avg_price", "median_price", "max_price")],
+                         *[F.coalesce(F.col(c), F.lit(0)).cast("long").alias(c) for c in ("on_both", "amazon_cheaper", "noon_cheaper")],
+                         F.col("avg_gap").cast(MONEY).alias("avg_gap"))
+                 .orderBy(F.desc("phones")))
+
+
 # --------------------------------------------------------------------------- from Silver
 def build_quality_daily(quarantine: DataFrame) -> DataFrame:
     """Quarantined rows per day, store and reason (one row can have several reasons)."""
@@ -261,6 +298,7 @@ def build_insights(fact, dim_product, dim_listing, quarantine=None, run_log=None
         "v_competition": build_competition(fact, dim_product),
         "v_stock": build_stock(fact),
         "v_pipeline_daily": build_pipeline_daily(fact),
+        "v_brand_summary": build_brand_summary(fact, dim_product),
     }
     if quarantine is not None:
         out["v_quality_daily"] = build_quality_daily(quarantine)

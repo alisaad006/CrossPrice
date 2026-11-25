@@ -8,7 +8,7 @@ import numpy as np
 from .data import generate, INTENTS, TAGS
 from .model import Net, Assistant, sentence_features, token_features
 from .eval_set import EVAL
-from .eval_hard import DEV as HARD_DEV, TEST as HARD_TEST
+from .eval_hard import DEV as HARD_DEV, TEST as HARD_TEST, DEV_BRANDS, TEST_BRANDS
 from . import nlu
 
 HERE = os.path.dirname(__file__)
@@ -69,15 +69,15 @@ def main(n=24000, seed=7, members=3):
             misses.append({"q": q, "want": [want_intent, want], "got": [r["intent"], {k: v for k, v in r["entities"].items() if v}]})
     # harder hand-written set (eval_hard.py): DEV was used while improving the model, TEST never was
     hard = {}
-    for name, items in (("dev", HARD_DEV), ("test", HARD_TEST)):
+    for name, items in (("dev", HARD_DEV), ("test", HARD_TEST), ("brands_dev", DEV_BRANDS), ("brands_test", TEST_BRANDS)):
         good = 0
         for q, want_intent, want in items:
             r = nlu.parse(q, model)
             ok = r["intent"] in (want_intent if isinstance(want_intent, tuple) else (want_intent,)) and \
                 all(r["entities"].get(k) == v for k, v in want.items())
             good += ok
-            if not ok and name == "test":
-                misses.append({"q": q, "set": "hard_test", "want": [want_intent, want],
+            if not ok and name in ("test", "brands_test"):
+                misses.append({"q": q, "set": name, "want": [want_intent, want],
                                "got": [r["intent"], {k: v for k, v in r["entities"].items() if v}]})
         hard[name] = round(good / len(items), 4)
     report = {"ensemble_members": members, "trained_on": len(train), "held_out": len(test), "held_out_intent_accuracy": round(float(acc), 4),
@@ -85,6 +85,8 @@ def main(n=24000, seed=7, members=3):
               "hand_written_intent_accuracy": round(ok_int / len(EVAL), 4),
               "hand_written_entities_correct": round(ok_ent / len(EVAL), 4),
               "hard_questions": len(HARD_DEV) + len(HARD_TEST), "hard_dev_correct": hard["dev"], "hard_test_correct": hard["test"],
+              "brand_questions": len(DEV_BRANDS) + len(TEST_BRANDS), "brands_dev_correct": hard["brands_dev"],
+              "brands_test_correct": hard["brands_test"],
               "seconds": round(time.time() - t0, 1),
               "misses": misses}
     model.save(os.path.join(HERE, "model.npz"), {k: v for k, v in report.items() if k != "misses"})

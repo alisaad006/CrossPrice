@@ -88,7 +88,7 @@ export function Layout() {
         <div className="footer-main">
           <div>
             <Brand />
-            <p>Compare iPhone prices across Amazon.eg and Noon and buy at the best price.</p>
+            <p>Compare phone prices across Amazon.eg and Noon and buy at the best price.</p>
           </div>
           <nav aria-label="Shop">
             <strong>Shop</strong>

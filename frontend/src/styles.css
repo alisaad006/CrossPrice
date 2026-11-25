@@ -248,3 +248,20 @@ html[data-theme=dark],html[data-theme=dark] body{background:#090d2a}
 .viz-card.wide .color-list-viz li:nth-last-child(2):nth-child(odd){border-bottom:0}
 @media(max-width:1000px){.viz-card.wide .color-list-viz{grid-template-columns:1fr}}
 @media(max-width:700px){.stock-row{grid-template-columns:1fr}.stock-row small{grid-column:1}.range-bar{display:none}}
+
+/* ---- many brands (v3.4.0) ---- */
+.chip-count{opacity:.6;font-weight:700;margin-left:2px}
+.brand-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px}
+.brand-tile{display:grid;grid-template-columns:40px 1fr;grid-template-rows:auto auto;column-gap:12px;align-items:center;padding:14px 16px;
+  background:var(--surface);border:1px solid var(--line);border-radius:18px;box-shadow:var(--shadow);transition:transform .15s,border-color .15s}
+.brand-tile:hover{transform:translateY(-2px);border-color:var(--accent)}
+.brand-mark{grid-row:1/3;width:40px;height:40px;border-radius:12px;background:var(--soft);color:var(--accent);display:grid;place-items:center;font-weight:900;font-size:18px}
+.brand-tile strong{font-size:15px}
+.brand-tile small{color:var(--muted);font-size:12px;line-height:1.45}
+.insights-controls{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.brand-pick{display:flex;align-items:center;gap:6px;font-size:12.5px;font-weight:700;color:var(--muted)}
+.brand-pick .viz-select{padding:9px 12px;border-radius:999px;font-size:13px}
+.brands-viz{display:grid;grid-template-columns:1fr 1.1fr;gap:20px;align-items:start}
+.brand-table td,.brand-table th{padding:8px 8px}
+.brand-table a:hover b{color:var(--accent)}
+@media(max-width:1000px){.brands-viz{grid-template-columns:1fr}}

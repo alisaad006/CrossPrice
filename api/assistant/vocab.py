@@ -42,3 +42,47 @@ TB_WORDS = {"tb", "tera", "تيرا", "تيرابايت"}
 THOUSAND_WORDS = {"k", "thousand", "الف", "الاف", "alf"}
 MIN_WORDS = {"فوق", "اكتر", "اكثر", "above", "over", "more", "min", "minimum", "starting"}
 BETWEEN_WORDS = {"between", "بين", "ma", "ben"}       # "between 30k and 40k": the first number is the minimum
+
+# ---------------------------------------------------------------- other brands (v3.4.0)
+# Phones used to GENERATE training questions (the live catalogue comes from Gold; these only teach the
+# network what a phone name looks like). Names are written like transform/cleaning.py writes them.
+ANDROID_MODELS = {
+    "Samsung": ["Galaxy A06", "Galaxy A07", "Galaxy A16", "Galaxy A17", "Galaxy A26", "Galaxy A36", "Galaxy A56", "Galaxy S24",
+                "Galaxy S24 FE", "Galaxy S25", "Galaxy S25 Plus", "Galaxy S25 Ultra", "Galaxy S25 FE", "Galaxy S25 Edge",
+                "Galaxy Z Fold 7", "Galaxy Z Flip 7", "Galaxy Z Flip 7 FE", "Galaxy M36"],
+    "Xiaomi": ["Redmi 15C", "Redmi 15", "Redmi A5", "Redmi Note 14", "Redmi Note 14 Pro", "Redmi Note 14 Pro+", "Redmi Note 15 Pro",
+               "Poco X7 Pro", "Poco F7", "Poco M7 Pro", "Xiaomi 15T", "Xiaomi 15T Pro", "Xiaomi 15 Ultra"],
+    "Oppo": ["Oppo A5 Pro", "Oppo A6 Pro", "Oppo A3x", "Oppo A60", "Oppo Reno 14", "Oppo Reno 14 F", "Oppo Reno 14 Pro", "Oppo Find X8 Pro"],
+    "Huawei": ["Huawei nova 13i", "Huawei nova 13", "Huawei nova 14", "Huawei nova 14 Pro", "Huawei nova Y72", "Huawei Pura 80 Ultra",
+               "Huawei Mate X6"],
+    "Honor": ["Honor X9c", "Honor X7c", "Honor X8c", "Honor X6c", "Honor 400", "Honor 400 Pro", "Honor 400 Lite", "Honor Magic 7 Pro"],
+    "Realme": ["Realme C75", "Realme C71", "Realme 14 Pro", "Realme 14 Pro+", "Realme 15 Pro", "Realme Note 60", "Realme GT 7 Pro"],
+    "Vivo": ["Vivo Y29", "Vivo Y19s", "Vivo Y39", "Vivo V50", "Vivo V50 Lite", "Vivo V60", "Vivo X200 Pro"],
+    "Infinix": ["Infinix Hot 60", "Infinix Hot 60i", "Infinix Hot 60 Pro+", "Infinix Note 50 Pro", "Infinix Smart 10",
+                "Infinix Smart 10 Plus", "Infinix GT 30 Pro", "Infinix Zero 40"],
+}
+# brand words (already text.normalise()d) -> brand; line words imply the brand too
+BRAND_WORDS = {
+    "apple": "Apple", "ابل": "Apple", "iphone": "Apple", "ايفون": "Apple", "ايفونات": "Apple",
+    "samsung": "Samsung", "سامسونج": "Samsung", "سامسونغ": "Samsung", "galaxy": "Samsung", "جالاكسي": "Samsung", "جالكسي": "Samsung",
+    "جلاكسي": "Samsung", "xiaomi": "Xiaomi", "شاومي": "Xiaomi", "redmi": "Xiaomi", "ريدمي": "Xiaomi", "poco": "Xiaomi", "بوكو": "Xiaomi",
+    "oppo": "Oppo", "اوبو": "Oppo", "reno": "Oppo", "رينو": "Oppo", "huawei": "Huawei", "هواوي": "Huawei", "nova": "Huawei",
+    "نوفا": "Huawei", "pura": "Huawei", "honor": "Honor", "هونر": "Honor", "اونر": "Honor", "realme": "Realme", "ريلمي": "Realme",
+    "vivo": "Vivo", "فيفو": "Vivo", "infinix": "Infinix", "انفينكس": "Infinix", "انفنكس": "Infinix",
+}
+# Arabic spellings of name words -> the English word (to read "ريدمي نوت 14 برو" as "redmi note 14 pro")
+AR_TO_LAT = {
+    "سامسونج": "samsung", "سامسونغ": "samsung", "جالاكسي": "galaxy", "جالكسي": "galaxy", "جلاكسي": "galaxy", "شاومي": "xiaomi",
+    "ريدمي": "redmi", "نوت": "note", "بوكو": "poco", "اوبو": "oppo", "رينو": "reno", "فايند": "find", "هواوي": "huawei",
+    "نوفا": "nova", "بورا": "pura", "ميت": "mate", "هونر": "honor", "اونر": "honor", "ماجيك": "magic", "ريلمي": "realme",
+    "فيفو": "vivo", "انفينكس": "infinix", "انفنكس": "infinix", "هوت": "hot", "سمارت": "smart", "الترا": "ultra", "لايت": "lite",
+    "فولد": "fold", "فليب": "flip", "برو": "pro", "بروو": "pro", "ماكس": "max", "بلس": "plus", "بلاس": "plus", "ايدج": "edge",
+    "نيو": "neo", "زد": "z",
+}
+# how the generator writes those words in Arabic (the reverse of AR_TO_LAT, one spelling each)
+LAT_TO_AR = {"samsung": "سامسونج", "galaxy": "جالاكسي", "xiaomi": "شاومي", "redmi": "ريدمي", "note": "نوت", "poco": "بوكو",
+             "oppo": "اوبو", "reno": "رينو", "find": "فايند", "huawei": "هواوي", "nova": "نوفا", "pura": "بورا", "mate": "ميت",
+             "honor": "هونر", "magic": "ماجيك", "realme": "ريلمي", "vivo": "فيفو", "infinix": "انفينكس", "hot": "هوت",
+             "smart": "سمارت", "ultra": "الترا", "lite": "لايت", "fold": "فولد", "flip": "فليب", "pro": "برو", "plus": "بلس",
+             "edge": "ايدج"}
+NOT_SOLD_BRANDS = {"pixel", "بيكسل", "nokia", "نوكيا", "motorola", "موتورولا", "tecno", "تكنو", "oneplus", "ون بلس", "google"}

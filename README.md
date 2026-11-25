@@ -34,7 +34,7 @@
 
 ## 📌 Overview
 
-Phone prices in Egypt change every day and differ between stores. **CrossPrice** scrapes the same phones from **Amazon.eg** and **Noon** every night, cleans and validates them, and keeps a full price history in a lakehouse, so the cheapest store for any model can be answered with one SQL query.
+Phone prices in Egypt change every day and differ between stores. **CrossPrice** scrapes the same phones from **Amazon.eg** and **Noon** every night (nine brands: Apple, Samsung, Xiaomi/Redmi/Poco, Oppo, Huawei, Honor, Realme, Vivo, Infinix, about 1,100 listings a day), cleans and validates them, and keeps a full price history in a lakehouse, so the cheapest store for any model can be answered with one SQL query.
 
 It is built **data-engineering first**: the website is only the last consumer. The core is a scheduled, layered pipeline (**Bronze → Silver → Gold**) where every run is reproducible, re-runnable and checked for quality.
 
@@ -256,6 +256,15 @@ start http://localhost:8000/api/docs      # try every endpoint in the browser
 ### Insights page
 
 `/insights` on the website: three tabs drawn from the insight tables. **Market** (which store is cheaper each day, average gap, biggest price moves this week, price trend per generation, most volatile prices, stock), **Buying guide** (is more storage worth it, new vs. refurbished, what each generation costs, phones by budget, color premium, sellers vs. price gap), **Data monitor** (rows per day per store, quarantine reasons, recent Silver runs).
+
+### Brands
+
+`config/scrape_targets.py` lists the searches (Amazon) and brand pages (Noon). The Amazon filter keeps real phones of
+the nine brands and drops cases, tablets, watches, memory cards and spare parts (`is_phone_title`); Amazon cards that
+put the brand only in a small heading get it put back in front of the title. Silver reads the model with one rule per
+brand (`transform/cleaning.py`: `Galaxy S25 Ultra`, `Redmi Note 15 Pro+`, `Oppo Reno 15 F`, `Honor X9d` ...), never
+takes the RAM for the storage, and quarantines what it cannot read (tablets, keypad phones). Checked on 1,160 real
+titles (probe 25 Nov 2026): 1,149 read, the 11 left are not phones.
 
 ### Assistant (Ask page)
 

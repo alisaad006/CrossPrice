@@ -19,15 +19,15 @@ export interface PriceMove extends ProductCols {
   min_price: number; max_price: number; range_pct: number | null; days_seen: number;
 }
 
-export interface GenerationPoint { dt: string; generation: string; condition: Condition; avg_price: number; min_price: number; products: number }
+export interface GenerationPoint { dt: string; brand?: string; generation: string; condition: Condition; avg_price: number; min_price: number; products: number }
 
 export interface LadderStep {
-  product_key: string; model: string; storage: string; storage_gb: number; condition: Condition; price: number;
+  product_key: string; brand?: string; model: string; storage: string; storage_gb: number; condition: Condition; price: number;
   prev_gb: number | null; extra_price: number | null; price_per_extra_gb: number | null;
 }
 
 export interface ConditionGap {
-  model: string; storage_gb: number; new_price: number; refurbished_price: number | null; used_price: number | null;
+  brand?: string; model: string; storage_gb: number; new_price: number; refurbished_price: number | null; used_price: number | null;
   refurbished_discount_pct: number | null; used_discount_pct: number | null;
 }
 
@@ -43,6 +43,12 @@ export interface Competition extends ProductCols {
 
 export interface StockRow { platform_key: Store; stock_status: string; listings: number }
 
+export interface BrandSummary {
+  brand: string; phones: number; amazon_phones: number; noon_phones: number; amazon_listings: number; noon_listings: number;
+  min_price: number; avg_price: number; median_price: number; max_price: number;
+  on_both: number; amazon_cheaper: number; noon_cheaper: number; avg_gap: number | null;
+}
+
 export interface StoreSummary { platform_key: Store; platform_name: string; offers: number; dt: string }
 
 export interface Insights {
@@ -56,6 +62,7 @@ export interface Insights {
   color_premium: ColorPremium[] | null;
   competition: Competition[] | null;
   stock: StockRow[] | null;
+  brand_summary?: BrandSummary[] | null;
   missing: string[];
 }
 

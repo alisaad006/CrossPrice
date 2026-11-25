@@ -4,6 +4,7 @@ Every question is built from segments: plain text (tag O) or a slot (MODEL, STOR
 Each segment is tokenised on its own, so the tags line up exactly with text.tokenize().
 """
 import random
+import re
 from .text import tokenize
 from . import vocab as V
 
@@ -36,6 +37,45 @@ def model_surface(r, lang, model):
     return s
 
 
+ANDROID = [(b, m) for b, ms in V.ANDROID_MODELS.items() for m in ms]
+BRAND_SURFACE = {
+    "Samsung": {"en": ["samsung", "Samsung", "galaxy"], "ar": ["سامسونج", "جالاكسي"], "fr": ["samsung"]},
+    "Xiaomi": {"en": ["xiaomi", "redmi", "Xiaomi"], "ar": ["شاومي", "ريدمي"], "fr": ["xiaomi", "redmi"]},
+    "Oppo": {"en": ["oppo", "OPPO"], "ar": ["اوبو"], "fr": ["oppo"]},
+    "Huawei": {"en": ["huawei", "Huawei"], "ar": ["هواوي"], "fr": ["huawei"]},
+    "Honor": {"en": ["honor", "Honor"], "ar": ["هونر", "اونر"], "fr": ["honor"]},
+    "Realme": {"en": ["realme"], "ar": ["ريلمي"], "fr": ["realme"]},
+    "Vivo": {"en": ["vivo"], "ar": ["فيفو"], "fr": ["vivo"]},
+    "Infinix": {"en": ["infinix", "Infinix"], "ar": ["انفينكس"], "fr": ["infinix"]},
+    "Apple": {"en": ["iphone", "apple"], "ar": ["ايفون", "ابل"], "fr": ["iphone"]},
+}
+
+
+LINE_WORDS = {"reno", "find", "nova", "pura", "mate", "hot", "smart", "magic"}   # these say the brand on their own
+
+
+def android_surface(r, lang, brand, model):
+    """'Galaxy S25 Ultra' -> 'samsung galaxy s25 ultra' / 'جالاكسي s25 الترا' / 's 25 ultra'; 'Redmi Note 14 Pro+' -> 'ريدمي نوت 14 برو بلس'."""
+    words = model.replace("+", " plus").split()
+    if words[0].lower() == brand.lower() and len(words) > 2 and words[1].lower() in LINE_WORDS and r.random() < 0.4:
+        words = words[1:]                                     # "reno 14", "nova 13i" (the line says the brand)
+    if brand == "Samsung":
+        if r.random() < 0.35:
+            words = words[1:]                                 # "a56", "s25 ultra"
+        if r.random() < 0.3:
+            words = [pick(r, ["samsung", "سامسونج" if lang == "ar" else "samsung"])] + words
+    out = []
+    for w in words:
+        low = w.lower()
+        if lang == "ar" and low in V.LAT_TO_AR and r.random() < 0.75:
+            out.append(V.LAT_TO_AR[low])
+        elif re.fullmatch(r"[a-z]\d+[a-z]?", low) and r.random() < 0.25:
+            out.append(low[0] + " " + low[1:])                # "s 25"
+        else:
+            out.append(low if r.random() < 0.8 else w)
+    return " ".join(out)
+
+
 def storage_surface(r, lang, gb):
     if gb >= 1024:
         n = gb // 1024
@@ -65,7 +105,8 @@ STORE_PREP = {"ar": ["في", "من", "علي"], "en": ["on", "at", "from", "in"]
 def product_segments(r, lang, need_model=True, allow_store=True, allow_budget=False):
     """iPhone phrase with optional storage / condition / store / budget, in a natural order."""
     segs = []
-    model = pick(r, V.MODELS)
+    android = r.random() < 0.55
+    brand, model = pick(r, ANDROID) if android else ("Apple", pick(r, V.MODELS))
     cond_first = r.random() < (0.22 if lang == "en" else 0.08)
     if cond_first:
         c = pick(r, list(V.COND))
@@ -74,9 +115,16 @@ def product_segments(r, lang, need_model=True, allow_store=True, allow_budget=Fa
     if has_model:
         if r.random() < 0.12:
             segs.append((pick(r, {"ar": ["ال", "الـ"], "en": ["the", "an", "a"], "fr": ["el"]}[lang]), None))
-        segs.append((model_surface(r, lang, model), "MODEL"))
+        segs.append((android_surface(r, lang, brand, model) if android else model_surface(r, lang, model), "MODEL"))
     else:
-        segs.append((pick(r, {"ar": ["موبايل", "ايفون", "تليفون", "فون"], "en": ["iphone", "phone", "mobile"], "fr": ["mobile", "iphone"]}[lang]), None))
+        generic = {"ar": ["موبايل", "ايفون", "تليفون", "فون"], "en": ["iphone", "phone", "mobile"], "fr": ["mobile", "iphone"]}[lang]
+        if r.random() < 0.6:                                   # "موبايل سامسونج", "xiaomi phone", "اوبو"
+            b = pick(r, list(BRAND_SURFACE))
+            word = pick(r, BRAND_SURFACE[b][lang])
+            text = pick(r, [word, f"{pick(r, generic[:1] + generic[2:])} {word}" if lang != "en" else f"{word} phone", word])
+            segs.append((text, None))
+        else:
+            segs.append((pick(r, generic), None))
     extra = []
     if r.random() < 0.55:
         extra.append([(storage_surface(r, lang, pick(r, V.STORAGES)), "STORAGE")])

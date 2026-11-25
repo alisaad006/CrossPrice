@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { ShieldCheck } from 'lucide-react';
 
 const STEPS = [
-  ['Search your phone', 'Type the iPhone you want, or browse all phones by storage and condition.'],
+  ['Search your phone', 'Type the phone you want, or browse all phones by brand, budget, storage and condition.'],
   ['Compare both stores', 'See the Amazon.eg and Noon prices for the exact same phone, side by side.'],
   ['Check the history', 'Find out if today’s price is a good deal before you buy.'],
   ['Buy at the best price', 'Go straight to the cheaper store and complete your order there.'],
@@ -13,7 +13,7 @@ const FAQ = [
   ['Why do you only compare the same storage and condition?', 'A 256GB phone and a 512GB phone are different products. We only compare offers with the same model, storage and condition, so the saving you see is real.'],
   ['Does color change the comparison?', 'No. You see the cheapest offer for that phone in any color, and the color is shown next to the price.'],
   ['Do you sell phones?', 'No. CrossPrice only compares prices. You buy directly from Amazon.eg or Noon.'],
-  ['Which phones do you cover?', 'iPhones, new and refurbished, on Amazon.eg and Noon. More brands and stores are coming soon.'],
+  ['Which phones do you cover?', 'Phones from Apple, Samsung, Xiaomi (Redmi, Poco), Oppo, Huawei, Honor, Realme, Vivo and Infinix, new, refurbished and used, on Amazon.eg and Noon.'],
 ];
 
 export function About() {
@@ -23,7 +23,7 @@ export function About() {
     <div className="container page about-page">
       <section className="about-hero">
         <h1>Phone shopping in Egypt,<br /><span>made fair.</span></h1>
-        <p>CrossPrice compares Amazon.eg and Noon every day and shows you where the same iPhone costs less. Free to use, no sign-up.</p>
+        <p>CrossPrice compares Amazon.eg and Noon every day and shows you where the same phone costs less. Free to use, no sign-up.</p>
       </section>
 
       <section className="section">
@@ -44,7 +44,7 @@ export function About() {
           <h2>Stores we compare</h2>
           <div className="store-row"><i className="store-dot amazon" />Amazon.eg <small>New and refurbished</small></div>
           <div className="store-row"><i className="store-dot noon" />Noon <small>New and refurbished</small></div>
-          <p className="muted">More stores and brands are coming soon.</p>
+          <p className="muted">More stores are coming soon.</p>
         </div>
         <div className="surface">
           <h2>Why CrossPrice</h2>

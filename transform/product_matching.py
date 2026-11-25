@@ -7,6 +7,7 @@ Rule (docs/data_contract.md):
 Silver already parses brand/model/storage from the title (transform/cleaning.py).
 This module only makes the values comparable across stores:
     "iPhone 17 Promax" / "iphone 17 pro  max"  -> "iPhone 17 Pro Max"
+    "Galaxy S25+"                               -> "Galaxy S25 Plus"   ("Redmi Note 14 Pro+" keeps its +)
     "Renewed" / "refurbished"                   -> "refurbished"
 
 Plain Python first (unit-tested without Spark), then thin Spark wrappers used by Gold:
@@ -26,6 +27,7 @@ _WORD_CASE = {
     "iphone": "iPhone", "galaxy": "Galaxy", "pro": "Pro", "max": "Max", "plus": "Plus", "mini": "Mini",
     "air": "Air", "ultra": "Ultra", "fold": "Fold", "flip": "Flip", "edge": "Edge", "note": "Note",
     "se": "SE", "xr": "XR", "xs": "XS", "x": "X", "fe": "FE", "z": "Z", "duo": "Duo",
+    "nova": "nova", "gt": "GT", "pro+": "Pro+", "y": "Y", "v": "V",
 }
 _CONDITIONS = {
     "new": "new", "brand new": "new",
@@ -45,7 +47,7 @@ def canonical_model(model) -> str | None:
         return None
     text = str(model).strip()
     text = re.sub(r"(?i)\bpro\s*max\b", "pro max", text)       # Promax / ProMax / Pro  Max
-    text = re.sub(r"\s*\+\s*$", " plus", text)                  # Galaxy S24+ -> Galaxy S24 Plus
+    text = re.sub(r"(?<=\d)\s*\+\s*$", " plus", text)           # Galaxy S24+ -> Galaxy S24 Plus (but Pro+ stays)
     text = re.sub(r"(?i)\biphone(?=\d)", "iphone ", text)       # iPhone17 -> iPhone 17
     words = []
     for word in text.split():

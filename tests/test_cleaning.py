@@ -142,3 +142,29 @@ def test_clean_product_noise_flag_and_records():
     assert "title_may_contain_scraping_noise" in rows[0]["quality_flags"]
     with pytest.raises(ValueError):
         clean_records({"not": "a list"})
+
+
+def test_real_titles_from_the_25_nov_probe():
+    """Titles copied from Amazon.eg / Noon (debug/brands_probe), one per brand and per tricky case."""
+    from transform.cleaning import parse_title
+    cases = [
+        ("Samsung Galaxy A57 5G Dual SIM Awesome Navy 8GB RAM 256GB - Middle East Version", "Samsung", "Galaxy A57", 256),
+        ("Samsung Galaxy S26 Ultra 5G 12GB RAM 512GB Titanium Black", "Samsung", "Galaxy S26 Ultra", 512),
+        ("REDMI Note 17 Pro 5G Smartphone 12G+256G Black - 18-Month Warranty", "Xiaomi", "Redmi Note 17 Pro", 256),
+        ("OPPO Reno 16 5G Smart Phone (256GB 12GB RAM) Black|Chinese Spec | with Google Play Support", "Oppo", "Oppo Reno 16", 256),
+        ("OPPO Reno 15F 5G 8GB 256GB", "Oppo", "Oppo Reno 15 F", 256),
+        ("OPPO Reno 15 F 5G 8GB 256GB", "Oppo", "Oppo Reno 15 F", 256),
+        ("Infinix Note Edge AI Dual SIM Stellar Blue 16GB(8+8)RAM 256GB 5G - Middle East Version", "Infinix", "Infinix Note Edge", 256),
+        ("HUAWEI nova 16s Pro 12GB 512GB Black", "Huawei", "Huawei nova 16s Pro", 512),
+        ("Honor X9d 5G 12GB 256GB Titanium Black", "Honor", "Honor X9d", 256),
+        ("ابل آيفون 17 Pro Max (256 جيجابايت) - برتقالي كوني", "Apple", "iPhone 17 Pro Max", 256),
+        ("Samsung Galaxy A06 4GB RAM 64GB, expandable up to 1TB", "Samsung", "Galaxy A06", 64),
+        ("Xiaomi Redmi Note 15 Pro Dual SIM Titanium 12GB RAM 512 5G - Middle East Version", "Xiaomi", "Redmi Note 15 Pro", 512),
+        ("vivo V70 FE Dual Sim Ocean Blue 12GB RAM 256B 5G - Middle East Version", "Vivo", "Vivo V70 FE", 256),
+        ("Infinix Note Edge AI Dual SIM Stellar Blue 16GB(8+8)RAM 256GB 5G", "Infinix", "Infinix Note Edge", 256),
+        ("هاتف سامسونج جالاكسي A56 رام 8 جيجا ذاكرة 256 جيجا", "Samsung", "Galaxy A56", 256),
+        ("Samsung Galaxy A17 4G 8GB RAM", "Samsung", "Galaxy A17", None),       # only the RAM: quarantined, not 8GB
+    ]
+    for title, brand, model, gb in cases:
+        r = parse_title(title)
+        assert (r["brand"], r["model"], r["storage_gb"]) == (brand, model, gb), title

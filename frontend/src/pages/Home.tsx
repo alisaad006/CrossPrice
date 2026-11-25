@@ -12,14 +12,22 @@ export function Home({ groups, loading }: { groups: ProductGroup[]; loading: boo
   const featured = matched[0] ?? null;
   const deals = [...matched, ...groups.filter((g) => !g.onBothStores)].slice(0, 4);
   const offerCount = groups.reduce((n, g) => n + g.offers.length, 0);
+  const brands = Object.values(
+    groups.reduce<Record<string, { brand: string; phones: number; from: number }>>((acc, g) => {
+      const b = (acc[g.brand] ??= { brand: g.brand, phones: 0, from: Infinity });
+      b.phones += 1;
+      if (g.cheapest?.price != null) b.from = Math.min(b.from, g.cheapest.price);
+      return acc;
+    }, {}),
+  ).sort((a, b) => b.phones - a.phones);
 
   return (
     <>
       <section className="hero">
         <div className="hero-content">
           <span className="eyebrow"><Bolt size={14} /> Price comparison for Egypt</span>
-          <h1>Stop overpaying for your next <span>iPhone.</span></h1>
-          <p>Compare prices across Amazon.eg and Noon and find the cheapest deal in seconds.</p>
+          <h1>Stop overpaying for your next <span>phone.</span></h1>
+          <p>iPhone, Samsung, Xiaomi, Oppo, Huawei and more: compare Amazon.eg and Noon and find the cheapest deal in seconds.</p>
           <SearchBar />
           <div className="stores-line">
             We compare
@@ -77,6 +85,24 @@ export function Home({ groups, loading }: { groups: ProductGroup[]; loading: boo
               : deals.map((g) => <ProductCard key={g.id} group={g} />)}
           </div>
         </section>
+
+        {!loading && brands.length > 1 && (
+          <section className="section" aria-labelledby="brands-title">
+            <div className="section-heading">
+              <h2 id="brands-title"><span className="accent-bar" />Shop by brand</h2>
+              <Link to="/phones">All brands <ArrowRight size={15} /></Link>
+            </div>
+            <div className="brand-grid">
+              {brands.map((b) => (
+                <Link key={b.brand} className="brand-tile" to={`/phones?brand=${encodeURIComponent(b.brand)}`}>
+                  <span className="brand-mark" aria-hidden="true">{b.brand.slice(0, 1)}</span>
+                  <strong>{b.brand}</strong>
+                  <small>{b.phones} {b.phones === 1 ? 'phone' : 'phones'}<br />from {formatPrice(b.from)}</small>
+                </Link>
+              ))}
+            </div>
+          </section>
+        )}
 
         <MarketTeaser />
 

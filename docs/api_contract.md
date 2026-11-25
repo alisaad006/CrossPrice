@@ -119,6 +119,7 @@ Everything the website's Insights page draws, in one response. Each key is the r
 | `color_premium` | v_color_premium | colors dearer than the cheapest color of the same phone |
 | `competition` | v_competition | listings per phone per store and the price spread between them |
 | `stock` | v_stock | listings per stock status per store |
+| `brand_summary` | v_brand_summary | per brand: phones, phones and listings per store, lowest/average/median/highest price, phones on both stores and which store is cheaper, average gap |
 
 `missing`: names of sections whose table does not exist yet (that key is `null`; they appear after the next Gold run).
 503 only when every table fails (Trino down).

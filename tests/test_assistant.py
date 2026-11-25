@@ -88,7 +88,14 @@ OFFERS = [
     dict(product_key="a1", model="iPhone 17 Pro Max", storage="256GB", storage_gb=256, condition="new", source="noon", store_name="Noon", price=90900.0, url="u2", image_url=None, dt="2026-11-20"),
     dict(product_key="r1", model="iPhone 17 Pro Max", storage="256GB", storage_gb=256, condition="refurbished", source="noon", store_name="Noon", price=77018.0, url="u3", image_url=None, dt="2026-11-20"),
     dict(product_key="b1", model="iPhone 12", storage="128GB", storage_gb=128, condition="refurbished", source="noon", store_name="Noon", price=22671.0, url="u4", image_url=None, dt="2026-11-20"),
+    dict(product_key="s1", brand="Samsung", model="Galaxy A56", storage="256GB", storage_gb=256, condition="new", source="amazon", store_name="Amazon.eg", price=21999.0, url="u5", image_url=None, dt="2026-11-20"),
+    dict(product_key="s1", brand="Samsung", model="Galaxy A56", storage="256GB", storage_gb=256, condition="new", source="noon", store_name="Noon", price=20499.0, url="u6", image_url=None, dt="2026-11-20"),
+    dict(product_key="s2", brand="Samsung", model="Galaxy S25 Ultra", storage="512GB", storage_gb=512, condition="new", source="noon", store_name="Noon", price=69999.0, url="u7", image_url=None, dt="2026-11-20"),
+    dict(product_key="x1", brand="Xiaomi", model="Redmi Note 14 Pro", storage="256GB", storage_gb=256, condition="new", source="noon", store_name="Noon", price=15999.0, url="u8", image_url=None, dt="2026-11-20"),
+    dict(product_key="x2", brand="Xiaomi", model="Redmi Note 14 Pro+", storage="512GB", storage_gb=512, condition="new", source="amazon", store_name="Amazon.eg", price=21499.0, url="u9", image_url=None, dt="2026-11-20"),
 ]
+for _o in OFFERS:
+    _o.setdefault("brand", "Apple")
 
 
 class FakeRepo:
@@ -118,8 +125,10 @@ def test_compare_names_the_cheaper_store():
 
 
 def test_budget_browse_and_nothing_found():
-    a = answer(parsed("browse", max_price=30000), FakeRepo())
+    a = answer(parsed("browse", max_price=30000, brand="Apple"), FakeRepo())
     assert "22,671" in a["answer"] and len(a["offers"]) == 1
+    a = answer(parsed("browse", max_price=30000), FakeRepo())            # every brand: 4 phones, cheapest first
+    assert len(a["offers"]) == 4 and a["offers"][0]["price"] == 15999.0
     a = answer(parsed("browse", max_price=5000), FakeRepo())
     assert a["offers"] == [] and "مالقيتش" in a["answer"]
 
@@ -132,8 +141,38 @@ def test_follow_up_uses_previous_phone():
 
 def test_needs_a_phone_and_other_brands():
     assert "أي موبايل" in answer(parsed("price"), FakeRepo())["answer"]
-    p = parsed("price", lang="en"); p["question"] = "samsung s24 price"
-    assert "iPhone prices only" in answer(p, FakeRepo())["answer"]
+    p = parsed("cheapest", lang="en", unsupported_brand=True); p["question"] = "cheapest google pixel"
+    assert "don't cover that brand" in answer(p, FakeRepo())["answer"]
+
+
+# ---------------------------------------------------------------- v3.4.0: other brands
+def test_model_key_and_resolve():
+    from api.assistant.answer import model_key, resolve_model
+    assert model_key("Galaxy S25+") == model_key("galaxy s25 plus") == ["galaxy", "s", "25", "plus"]
+    assert model_key("Redmi Note 14 Pro+") == ["redmi", "note", "14", "pro", "plus"]
+    e = {"model": "Redmi Note 14", "exact_model": False}
+    resolve_model(e, OFFERS)
+    assert e == {"model": "Redmi Note 14", "exact_model": False}         # family: Note 14 Pro and Note 14 Pro+
+    e = {"model": "Galaxy A56", "exact_model": False}
+    resolve_model(e, OFFERS)
+    assert e["exact_model"] is True
+
+
+def test_cheapest_of_a_brand_and_of_an_android_model():
+    a = answer(parsed("cheapest", lang="en", brand="Samsung"), FakeRepo())
+    assert "Galaxy A56" in a["answer"] and "20,499" in a["answer"]
+    a = answer(parsed("cheapest", model="Redmi Note 14", brand="Xiaomi"), FakeRepo())
+    assert "15,999" in a["answer"] and all(o["model"].startswith("Redmi Note 14") for o in a["offers"])
+
+
+@needs_model
+def test_brand_questions_end_to_end():
+    r = nlu.parse("ارخص سامسونج a56")
+    assert r["intent"] == "cheapest" and r["entities"]["model"] == "Galaxy A56" and r["entities"]["brand"] == "Samsung"
+    a = answer(r, FakeRepo())
+    assert "20,499" in a["answer"] and "نون" in a["answer"]
+    r = nlu.parse("whats the lowest price on a 16 plus")
+    assert r["entities"]["model"] == "iPhone 16 Plus"                     # "a 16" is not a Galaxy A16
 
 
 def test_deals():

@@ -53,6 +53,26 @@ const genNumber = (g: string) => {
   const m = g.match(/\d+/);
   return m ? Number(m[0]) : g.includes('Air') ? 17.5 : 99;   // named models without a number go last
 };
+/** Options grouped by brand (<optgroup>), newest number first inside each brand. */
+function GroupedOptions({ items }: { items: { brand?: string; name: string }[] }) {
+  const byBrand = new Map<string, string[]>();
+  for (const it of items) {
+    const b = it.brand ?? 'Other';
+    if (!byBrand.has(b)) byBrand.set(b, []);
+    if (!byBrand.get(b)!.includes(it.name)) byBrand.get(b)!.push(it.name);
+  }
+  const order = (g: string) => (genNumber(g) === 99 ? -1 : genNumber(g));
+  if (byBrand.size === 1) return <>{[...byBrand.values()][0].sort((a, b) => order(b) - order(a) || a.localeCompare(b)).map((n) => <option key={n}>{n}</option>)}</>;
+  return (
+    <>
+      {[...byBrand.entries()].map(([b, names]) => (
+        <optgroup key={b} label={b}>
+          {names.sort((x, y) => order(y) - order(x) || x.localeCompare(y)).map((n) => <option key={n}>{n}</option>)}
+        </optgroup>
+      ))}
+    </>
+  );
+}
 
 const axisProps = { tick: { fontSize: 11, fill: C.axis }, axisLine: false, tickLine: false } as const;
 const tooltipProps = {
@@ -95,8 +115,63 @@ function StoreTag({ store }: { store: Store }) {
   return <span className="store-tag"><i style={{ background: STORE_COLOR[store] }} />{storeLabel(store)}</span>;
 }
 
+/** Items ordered by the brand's number of phones (brand_summary), keeping each item once. */
+function brandOrdered<T extends { brand?: string; name: string }>(data: InsightsData, items: T[]): T[] {
+  const rank = new Map((data.brand_summary ?? []).map((b, i) => [b.brand, i]));
+  const seen = new Set<string>();
+  const newest = (g: string) => (genNumber(g) === 99 ? -1 : genNumber(g));
+  // biggest brand first, newest generation first inside a brand: the first item is the default choice
+  return items.filter((i) => (seen.has(i.name) ? false : (seen.add(i.name), true)))
+    .sort((a, b) => (rank.get(a.brand ?? '') ?? 99) - (rank.get(b.brand ?? '') ?? 99)
+      || newest(b.name) - newest(a.name) || a.name.localeCompare(b.name));
+}
+
+function BrandsCard({ data }: { data: InsightsData }) {
+  const rows = data.brand_summary ?? [];
+  if (rows.length < 2) return null;
+  const chart = rows.map((b) => ({ brand: b.brand, amazon: b.amazon_phones, noon: b.noon_phones }));
+  return (
+    <Card id="brands" wide title="Brands at a glance" sub="Phones each store sells per brand today, the price range, and which store wins on the phones both sell">
+      <div className="brands-viz">
+        <ResponsiveContainer width="100%" height={Math.max(220, rows.length * 34 + 40)}>
+          <BarChart data={chart} layout="vertical" margin={{ top: 4, right: 30, left: 4, bottom: 0 }} barGap={2} barCategoryGap="24%">
+            <CartesianGrid horizontal={false} stroke={C.grid} />
+            <XAxis type="number" allowDecimals={false} {...axisProps} />
+            <YAxis type="category" dataKey="brand" width={70} {...axisProps} />
+            <Tooltip {...tooltipProps} formatter={(v, n) => [`${v} phones`, n]} />
+            <Legend verticalAlign="top" align="left" height={28} iconType="circle" iconSize={8} wrapperStyle={{ fontSize: 12 }} />
+            <Bar dataKey="amazon" name="Amazon.eg" fill={C.amazon} radius={[0, 4, 4, 0]} maxBarSize={12} />
+            <Bar dataKey="noon" name="Noon" fill={C.noon} radius={[0, 4, 4, 0]} maxBarSize={12} />
+          </BarChart>
+        </ResponsiveContainer>
+        <div className="table-wrap">
+          <table className="viz-table brand-table">
+            <thead><tr><th>Brand</th><th>Phones</th><th>From</th><th>Typical</th><th>Cheaper on</th></tr></thead>
+            <tbody>
+              {rows.map((b) => {
+                const winner = b.on_both === 0 ? null : b.noon_cheaper > b.amazon_cheaper ? 'noon' : b.amazon_cheaper > b.noon_cheaper ? 'amazon' : 'even';
+                return (
+                  <tr key={b.brand}>
+                    <td><Link to={`/phones?brand=${encodeURIComponent(b.brand)}`}><b>{b.brand}</b></Link></td>
+                    <td>{b.phones}</td>
+                    <td>{egp(b.min_price)}</td>
+                    <td>{egp(b.median_price)}</td>
+                    <td>{winner == null ? <small>not on both</small> : winner === 'even'
+                      ? <small>even ({b.on_both})</small>
+                      : <><StoreTag store={winner} /> <small>{winner === 'noon' ? b.noon_cheaper : b.amazon_cheaper} of {b.on_both}</small></>}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </Card>
+  );
+}
+
 /* ------------------------------------------------------------------ Market tab */
-function Market({ data }: { data: InsightsData }) {
+function Market({ data, brandPicked }: { data: InsightsData; brandPicked: boolean }) {
   const days = data.market_daily ?? [];
   const today = days[days.length - 1];
   const duel = days.filter((d) => d.compared > 0).map((d) => ({ ...d, label: day(d.dt) }));
@@ -106,12 +181,9 @@ function Market({ data }: { data: InsightsData }) {
   const volatile = (data.price_moves ?? []).filter((m) => m.days_seen >= 3 && m.range_pct != null)
     .sort((a, b) => (b.range_pct ?? 0) - (a.range_pct ?? 0)).slice(0, 6);
 
-  const gens = useMemo(() => {
-    const names = [...new Set((data.generation_index ?? []).map((g) => g.generation))];
-    // newest numbered generation first (the default), named models like "iPhone Duo" at the end
-    const order = (g: string) => (genNumber(g) === 99 ? -1 : genNumber(g));
-    return names.sort((a, b) => order(b) - order(a));
-  }, [data.generation_index]);
+  const genItems = useMemo(() => brandOrdered(data, (data.generation_index ?? []).map((g) => ({ brand: g.brand, name: g.generation }))),
+    [data]);
+  const gens = genItems.map((g) => g.name);
   const [gen, setGen] = useState('');
   const chosen = gen || gens[0] || '';
   const genSeries = useMemo(() => {
@@ -150,6 +222,7 @@ function Market({ data }: { data: InsightsData }) {
       </div>
 
       <div className="viz-grid">
+        {!brandPicked && <BrandsCard data={data} />}
         <Card id="duel" title="Which store is cheaper, day by day" sub="Phones sold by both stores, counted by the store with the lower price">
           {duel.length ? (
             <ResponsiveContainer width="100%" height={260}>
@@ -194,7 +267,7 @@ function Market({ data }: { data: InsightsData }) {
           sub={<>Average lowest price of every {chosen || 'model'} variant, per day (days when both stores were scraped){' '}
             {gens.length > 1 && (
               <select aria-label="Generation" value={chosen} onChange={(e) => setGen(e.target.value)} className="viz-select">
-                {gens.map((g) => <option key={g}>{g}</option>)}
+                <GroupedOptions items={genItems} />
               </select>
             )}</>}>
           {genSeries.length > 1 ? (
@@ -276,11 +349,13 @@ function MoveList({ title, icon, rows, kind }: { title: string; icon: ReactNode;
 
 /* ------------------------------------------------------------------ Buying guide tab */
 function Guide({ data }: { data: InsightsData }) {
-  const ladderModels = useMemo(() => {
+  const ladderItems = useMemo(() => {
     const counts = new Map<string, number>();
     for (const s of data.storage_ladder ?? []) if (s.condition === 'new') counts.set(s.model, (counts.get(s.model) ?? 0) + 1);
-    return [...counts.entries()].filter(([, n]) => n > 1).map(([m]) => m).sort((a, b) => genNumber(b) - genNumber(a) || a.localeCompare(b));
-  }, [data.storage_ladder]);
+    const rows = (data.storage_ladder ?? []).filter((s) => (counts.get(s.model) ?? 0) > 1).map((s) => ({ brand: s.brand, name: s.model }));
+    return brandOrdered(data, rows);
+  }, [data]);
+  const ladderModels = ladderItems.map((m) => m.name);
   const [model, setModel] = useState('');
   const ladderModel = model || ladderModels[0] || '';
   const ladder = (data.storage_ladder ?? []).filter((s) => s.model === ladderModel && s.condition === 'new')
@@ -302,7 +377,7 @@ function Guide({ data }: { data: InsightsData }) {
       row[g.condition] = g.min_price;
       rows.set(g.generation, row);
     }
-    return [...rows.values()].sort((a, b) => genNumber(a.generation) - genNumber(b.generation));
+    return [...rows.values()].sort((a, b) => genNumber(a.generation) - genNumber(b.generation)).slice(-14);
   }, [data.generation_index, latestDt]);
 
   const bands = useMemo(() => {
@@ -329,7 +404,7 @@ function Guide({ data }: { data: InsightsData }) {
         sub={<>Lowest new price for each storage size{' '}
           {ladderModels.length > 1 && (
             <select aria-label="Phone" value={ladderModel} onChange={(e) => setModel(e.target.value)} className="viz-select">
-              {ladderModels.map((m) => <option key={m}>{m}</option>)}
+              <GroupedOptions items={ladderItems} />
             </select>
           )}</>}>
         {ladder.length > 1 ? (
@@ -382,12 +457,13 @@ function Guide({ data }: { data: InsightsData }) {
         ) : <Empty>No phone is sold both new and refurbished today.</Empty>}
       </Card>
 
-      <Card id="generations" title="What each generation costs today" sub="The cheapest way into each generation today: lowest price of any model and storage">
+      <Card id="generations" title="What each generation costs today" sub="The cheapest way into each generation today: lowest price of any model and storage (pick a brand above to see all of its generations)">
         {genValue.length ? (
           <ResponsiveContainer width="100%" height={260}>
             <BarChart data={genValue} margin={{ top: 8, right: 8, left: -6, bottom: 0 }} barGap={2} barCategoryGap="24%">
               <CartesianGrid vertical={false} stroke={C.grid} />
-              <XAxis dataKey="generation" {...axisProps} tickFormatter={(g: string) => g.replace('iPhone ', '')} />
+              <XAxis dataKey="generation" {...axisProps} interval={0} angle={genValue.length > 7 ? -30 : 0} textAnchor={genValue.length > 7 ? 'end' : 'middle'}
+                height={genValue.length > 7 ? 56 : 30} tickFormatter={(g: string) => g.replace(/^(iPhone|Galaxy|Huawei|Oppo|Honor|Vivo|Realme|Infinix) /, '')} />
               <YAxis tickFormatter={k} {...axisProps} width={44} />
               <Tooltip {...tooltipProps} formatter={(v, n) => [egp(Number(v)), n]} labelFormatter={(g) => String(g)} />
               <Legend verticalAlign="top" align="left" height={30} iconType="circle" iconSize={8} wrapperStyle={{ fontSize: 12 }} />
@@ -404,7 +480,7 @@ function Guide({ data }: { data: InsightsData }) {
           <ResponsiveContainer width="100%" height={260}>
             <BarChart data={bands} margin={{ top: 8, right: 8, left: -14, bottom: 0 }} barGap={2} barCategoryGap="26%">
               <CartesianGrid vertical={false} stroke={C.grid} />
-              <XAxis dataKey="band" {...axisProps} tickFormatter={(b: string) => `EGP ${b}`} />
+              <XAxis dataKey="band" {...axisProps} />
               <YAxis allowDecimals={false} {...axisProps} />
               <Tooltip {...tooltipProps} labelFormatter={(b) => `EGP ${b}`} />
               <Legend verticalAlign="top" align="left" height={30} iconType="circle" iconSize={8} wrapperStyle={{ fontSize: 12 }} />
@@ -600,6 +676,24 @@ export function Insights() {
   }, []);
 
   const latest = data?.market_daily?.length ? data.market_daily[data.market_daily.length - 1].dt : data?.stores?.[0]?.dt;
+  const brand = params.get('brand') ?? 'all';
+  const brandList = (data?.brand_summary ?? []).map((b) => b.brand);
+  const setBrand = (b: string) => {
+    const next = new URLSearchParams(params);
+    if (b === 'all') next.delete('brand'); else next.set('brand', b);
+    setParams(next, { replace: true });
+  };
+  /** The sections that are per phone, narrowed to one brand; store-wide sections stay as they are. */
+  const shown = useMemo(() => {
+    if (!data || brand === 'all') return data;
+    const only = <T extends { brand?: string }>(rows: T[] | null) => rows && rows.filter((r) => r.brand === brand);
+    return {
+      ...data, price_moves: only(data.price_moves), generation_index: only(data.generation_index),
+      storage_ladder: only(data.storage_ladder), condition_gap: only(data.condition_gap),
+      color_premium: only(data.color_premium), competition: only(data.competition),
+      brand_summary: only(data.brand_summary ?? null),
+    };
+  }, [data, brand]);
 
   return (
     <div className="container page insights">
@@ -607,17 +701,35 @@ export function Insights() {
         <div>
           <span className="breadcrumb"><Link to="/">Home</Link> / Insights</span>
           <h1>Market insights</h1>
-          <p>What the daily prices from Amazon.eg and Noon say about the iPhone market{latest ? `, up to ${day(latest)}` : ''}.</p>
+          <p>What the daily prices from Amazon.eg and Noon say about the phone market{latest ? `, up to ${day(latest)}` : ''}.</p>
         </div>
+        <div className="insights-controls">
+        {brandList.length > 1 && tab !== 'monitor' && (
+          <label className="brand-pick">
+            <span>Brand</span>
+            <select value={brand} onChange={(e) => setBrand(e.target.value)} className="viz-select">
+              <option value="all">All brands</option>
+              {brandList.map((b) => <option key={b}>{b}</option>)}
+            </select>
+          </label>
+        )}
         <div className="tab-switch" role="tablist" aria-label="Insights sections">
           {TABS.map(({ id, label, icon: Icon }) => (
             <button key={id} role="tab" type="button" aria-selected={tab === id} className={tab === id ? 'active' : ''}
-              onClick={() => setParams(id === 'market' ? {} : { tab: id }, { replace: true })}>
+              onClick={() => {
+                const next = new URLSearchParams(params);
+                if (id === 'market') next.delete('tab'); else next.set('tab', id);
+                setParams(next, { replace: true });
+              }}>
               <Icon size={15} />{label}
             </button>
           ))}
         </div>
+        </div>
       </div>
+      {brand !== 'all' && tab !== 'monitor' && (
+        <div className="demo-notice"><Info size={15} /> Showing {brand}. The store duel, average gap, stock and budget charts are for all brands.</div>
+      )}
 
       {!isApiMode && (
         <div className="demo-notice"><Info size={15} /> Demo numbers. Connect the API (VITE_DATA_MODE=api) to see the real warehouse.</div>
@@ -628,9 +740,9 @@ export function Insights() {
 
       {tab === 'monitor' ? <Monitor /> : failed ? (
         <div className="empty-state"><h3>Insights are not available right now</h3><p>The warehouse could not be reached. Try again in a minute.</p></div>
-      ) : !data ? (
+      ) : !data || !shown ? (
         <div className="viz-grid" aria-busy="true">{[0, 1, 2, 3].map((i) => <div className="viz-card skeleton" key={i} />)}</div>
-      ) : tab === 'guide' ? <Guide data={data} /> : <Market data={data} />}
+      ) : tab === 'guide' ? <Guide key={brand} data={shown} /> : <Market key={brand} data={shown} brandPicked={brand !== 'all'} />}
     </div>
   );
 }

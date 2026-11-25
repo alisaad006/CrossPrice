@@ -67,7 +67,7 @@ EXCLUDED_TERMS = [
 # 100%") but also in spare parts. They only reject a title that has NO storage size:
 # a phone title says "256GB", a replacement screen does not.
 WEAK_EXCLUDED_TERMS = [
-    "replacement", "battery", "screen", "display",
+    "replacement", "battery", "screen", "display", "glass", "privacy",
     "بطارية", "شاشة",
 ]
 
@@ -89,7 +89,8 @@ def _term_regex(terms):
 
 _EXCLUDED_RE = _term_regex(EXCLUDED_TERMS)
 _WEAK_EXCLUDED_RE = _term_regex(WEAK_EXCLUDED_TERMS)
-_STORAGE_IN_TITLE_RE = re.compile(r"\d+\s*(?:gb|tb|جيجا|تيرا)", re.IGNORECASE)
+# "256GB", "1TB", "128 جيجا", and "12G+256G" (no B; 16 and up, so "5G" network is not a size)
+_STORAGE_IN_TITLE_RE = re.compile(r"\d+\s*(?:gb|tb|جيجا|تيرا)|(?:1[6-9]|[2-9]\d|\d{3,4})\s*g\b", re.IGNORECASE)
 # iPhone 13 / 16e / 15 Pro Max / Air / Duo / SE / X / XR / XS
 _IPHONE_MODEL_RE = re.compile(r"(?:iphone|آيفون|ايفون)\s*(?:se|air|duo|xr|xs|x|\d{1,2})(?:e)?\b", re.IGNORECASE)
 
@@ -335,18 +336,89 @@ def is_iphone_title(title):
     return _IPHONE_MODEL_RE.search(normalized) is not None
 
 
+# Phones of the other brands. Each brand: words that name it in a title (English and Arabic).
+PHONE_BRANDS = {
+    "Apple": ("iphone", "آيفون", "ايفون"),
+    "Samsung": ("samsung", "galaxy", "سامسونج", "سامسونغ", "جالاكسي", "جالكسي"),
+    "Oppo": ("oppo", "اوبو", "أوبو"),
+    "Huawei": ("huawei", "هواوي"),
+    "Xiaomi": ("xiaomi", "redmi", "poco", "شاومي", "ريدمي", "بوكو"),
+    "Realme": ("realme", "ريلمي"),
+    "Honor": ("honor", "هونر", "أونر", "اونر"),
+    "Vivo": ("vivo", "فيفو"),
+    "Infinix": ("infinix", "انفينكس", "إنفينكس"),
+}
+# Not a phone even with a phone brand and a storage size in the title
+# (tablets, watches, earbuds, memory cards and SSDs say "256GB" too).
+NOT_A_PHONE_TERMS = [
+    "tablet", "tab", "pad", "matepad", "ipad", "watch", "smartwatch", "band", "buds", "earphone", "earphones", "earbud",
+    "headset", "tv", "television", "monitor", "laptop", "notebook", "matebook", "book", "ssd", "microsd", "micro sd",
+    "sd card", "memory card", "flash drive", "flash", "usb", "router", "power bank", "powerbank", "speaker", "projector",
+    "refrigerator", "fridge", "washing", "vacuum", "microwave", "air conditioner", "lens", "tripod", "selfie stick",
+    "gimbal", "stylus", "smart tag", "tracker", "dock", "charging pad", "printer",
+    "تابلت", "ساعة", "ساعه", "سماعة", "سماعه", "شاشة تلفزيون", "كارت ميموري", "فلاشة", "لابتوب", "باور بانك",
+]
+_NOT_A_PHONE_RE = re.compile(_term_regex(NOT_A_PHONE_TERMS).pattern
+                             + r"|\b(?:watch|buds|pad|tab|band|book)\s?\d", re.IGNORECASE)   # "Watch8", "Pad 7", "Tab S10" too
+_SPARE_PART_RE = re.compile(r"\b(?:replacement|spare|lcd|digitizer|back glass|housing|flex cable|motherboard)\b|قطع غيار", re.IGNORECASE)
+_BRAND_WORDS = {brand: re.compile(r"\b(?:" + "|".join(re.escape(w) for w in words if w.isascii()) + r")\b"
+                                  + "".join("|" + re.escape(w) for w in words if not w.isascii()), re.IGNORECASE)
+                for brand, words in PHONE_BRANDS.items()}
+# "case for Galaxy S24", "compatible with Redmi Note 13", "لسامسونج" -> an accessory
+_FOR_BRAND_RE = re.compile(
+    r"\b(?:for|compatible with|fits|designed for)\s+(?:the\s+)?(?:" + "|".join(
+        re.escape(w) for words in PHONE_BRANDS.values() for w in words if w.isascii()) + r")\b"
+    + "".join(r"|(?:^|\s)لـ?" + re.escape(w) for words in PHONE_BRANDS.values() for w in words if not w.isascii()),
+    re.IGNORECASE)
+
+
+def title_brand(title):
+    """The phone brand a title names (the first one found in PHONE_BRANDS order), or None."""
+    normalized = normalize_digits(title or "").lower()
+    return next((b for b, rx in _BRAND_WORDS.items() if rx.search(normalized)), None)
+
+
+def is_phone_title(title, brands=None):
+    """
+    A real phone of one of `brands` (default: every brand in PHONE_BRANDS), not an accessory.
+
+    iPhones keep the strict iPhone rules (is_iphone_title). Other brands need:
+    the brand, a storage size ("256GB", "128 جيجا"), and none of the accessory / not-a-phone words.
+    Accepted: "Samsung Galaxy A56 5G Dual SIM 8GB RAM 256GB", "Xiaomi Redmi Note 14 Pro 256GB"
+    Rejected: "Spigen case for Galaxy S25", "Samsung Galaxy Tab S10 256GB", "Samsung EVO microSD 256GB",
+              "Xiaomi Redmi Buds 6", "HUAWEI WATCH GT 5"
+    """
+    if not title:
+        return False
+    brand = title_brand(title)
+    if brand is None or (brands and brand not in brands):
+        return False
+    if brand == "Apple":
+        return is_iphone_title(title)
+    normalized = normalize_digits(title).lower()
+    if _FOR_BRAND_RE.search(normalized) or _EXCLUDED_RE.search(normalized) or _NOT_A_PHONE_RE.search(normalized):
+        return False
+    # a phone title always says its storage; spare parts ("LCD screen replacement") never are phones
+    return bool(_STORAGE_IN_TITLE_RE.search(normalized)) and not _SPARE_PART_RE.search(normalized)
+
+
 # ----------------------------
 # Product parsing
 # ----------------------------
 
-def is_relevant_title(title, only_iphones):
-    """iPhone targets use the strict iPhone filter; other categories accept any titled product."""
+def is_relevant_title(title, only_iphones=False, brands=None):
+    """Which search results to keep:
+    brands=[...]      phones of those brands (see is_phone_title)
+    only_iphones=True the strict iPhone filter (older targets)
+    neither           any titled product (other categories, e.g. laptops)"""
     if not title:
         return False
+    if brands:
+        return is_phone_title(title, brands)
     return is_iphone_title(title) if only_iphones else True
 
 
-def parse_product(card, scraped_at, category="mobiles", only_iphones=True, rejected=None):
+def parse_product(card, scraped_at, category="mobiles", only_iphones=True, rejected=None, brands=None):
     """
     Parse one Amazon search-result card.
 
@@ -364,17 +436,17 @@ def parse_product(card, scraped_at, category="mobiles", only_iphones=True, rejec
 
         # Current Amazon search results normally expose the title
         # inside an h2/span.
-        title_element = card.select_one(
-            "h2 a span, h2 span.a-text-normal, h2 span"
-        )
+        # Some cards have TWO headings: the brand ("OPPO", "realme") and the title, which then often leaves the
+        # brand out ("A6 Pro Android Smartphone 8GB RAM 256GB"). Take the longest heading as the title and put
+        # the brand heading in front of it when the title names no brand of its own.
+        headings = [h for h in (clean_text(e.get_text(" ", strip=True))
+                                for e in card.select("h2, [data-cy='title-recipe'] a span")) if h]
+        title = max(headings, key=len, default=None)
+        brand_line = next((h for h in headings if h != title and len(h) <= 30 and title_brand(h)), None)
+        if title and brand_line and not title_brand(title):
+            title = f"{brand_line} {title}"
 
-        title = clean_text(
-            title_element.get_text(" ", strip=True)
-            if title_element
-            else None
-        )
-
-        if not is_relevant_title(title, only_iphones):
+        if not is_relevant_title(title, only_iphones, brands):
             if rejected is not None and title:
                 rejected.append(title)
             return None
@@ -482,7 +554,7 @@ def parse_product(card, scraped_at, category="mobiles", only_iphones=True, rejec
         return None
 
 
-def parse_products(html, scraped_at, category="mobiles", only_iphones=True, rejected=None):
+def parse_products(html, scraped_at, category="mobiles", only_iphones=True, rejected=None, brands=None):
     """Parse all Amazon product cards from one search-results page.
     Titles dropped by the filter are appended to `rejected` (if given)."""
     soup = BeautifulSoup(html, "html.parser")
@@ -495,7 +567,7 @@ def parse_products(html, scraped_at, category="mobiles", only_iphones=True, reje
     products = []
 
     for card in cards:
-        product = parse_product(card, scraped_at, category, only_iphones, rejected)
+        product = parse_product(card, scraped_at, category, only_iphones, rejected, brands)
 
         if product:
             products.append(product)
@@ -536,7 +608,7 @@ def get_next_page(soup):
 # ----------------------------
 
 def scrape_amazon(search_term=DEFAULT_SEARCH_TERM, category="mobiles",
-                  only_iphones=True, max_pages=MAX_PAGES, session=None):
+                  only_iphones=True, max_pages=MAX_PAGES, session=None, brands=None):
     """Scrape one search across its pages.
 
     Pass the same `session` for several searches so they share cookies (looks like
@@ -552,6 +624,7 @@ def scrape_amazon(search_term=DEFAULT_SEARCH_TERM, category="mobiles",
 
     current_url = build_search_url(search_term)
     page_number = 1
+    result_cards = 0
 
     print(f"Starting Amazon.eg scraper: '{search_term}' (category={category})...")
     print()
@@ -587,6 +660,7 @@ def scrape_amazon(search_term=DEFAULT_SEARCH_TERM, category="mobiles",
             category,
             only_iphones,
             rejected,
+            brands,
         )
 
         cards = len(soup.select('div[data-component-type="s-search-result"]'))
@@ -599,6 +673,7 @@ def scrape_amazon(search_term=DEFAULT_SEARCH_TERM, category="mobiles",
                   f"{len(html):,} bytes) - probably blocked. Saved to {path}")
             break
 
+        result_cards += cards
         print(f"Found {len(page_products)} relevant products (of {cards} results).")
 
         for product in page_products:
@@ -623,6 +698,7 @@ def scrape_amazon(search_term=DEFAULT_SEARCH_TERM, category="mobiles",
         current_url = next_url
         page_number += 1
 
+    scrape_amazon.last_result_cards = result_cards     # the runner tells "blocked" from "all filtered out"
     print()
     print(f"Total unique products: {len(products)}  (filtered out: {len(set(rejected))} titles)")
     # AMAZON_SHOW_REJECTED=true prints what the filter dropped, to check no phone is lost

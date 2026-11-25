@@ -56,13 +56,14 @@ INSIGHT_QUERIES = {
               "FROM v_latest_prices GROUP BY platform_key, platform_name ORDER BY platform_key",
     "market_daily": "SELECT * FROM v_market_daily ORDER BY dt",
     "price_moves": "SELECT * FROM v_price_moves ORDER BY model, storage_gb, condition, platform_key",
-    "generation_index": "SELECT * FROM v_generation_index ORDER BY dt, generation, condition",
+    "generation_index": "SELECT * FROM v_generation_index ORDER BY dt, brand, generation, condition",
     "storage_ladder": "SELECT * FROM v_storage_ladder ORDER BY model, condition, storage_gb",
     "condition_gap": "SELECT * FROM v_condition_gap ORDER BY model, storage_gb",
     "price_bands": "SELECT * FROM v_price_bands ORDER BY band_order, platform_key",
     "color_premium": "SELECT * FROM v_color_premium ORDER BY model, storage_gb, condition, price",
     "competition": "SELECT * FROM v_competition ORDER BY listings DESC, model",
     "stock": "SELECT * FROM v_stock ORDER BY platform_key, stock_status",
+    "brand_summary": "SELECT * FROM v_brand_summary ORDER BY phones DESC, brand",
 }
 PIPELINE_QUERIES = {
     "pipeline_daily": "SELECT dt, platform_key, rows, products, loaded_at FROM v_pipeline_daily ORDER BY dt, platform_key",

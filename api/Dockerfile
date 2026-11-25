@@ -5,6 +5,8 @@ ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 COPY api/requirements.txt api/requirements.txt
 RUN pip install --no-cache-dir -r api/requirements.txt
 COPY api ./api
+# the assistant reads phone names with the same rules as Silver
+COPY transform/cleaning.py ./transform/cleaning.py
 # train the assistant model from scratch (~40 s, fixed seed = same model every build)
 RUN python -m api.assistant.train > /tmp/assistant_train.log && tail -12 /tmp/assistant_train.log
 EXPOSE 8000

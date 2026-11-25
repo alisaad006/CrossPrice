@@ -12,22 +12,28 @@ category       : short lowercase name (letters, numbers, "_"), e.g. "mobiles", "
 amazon         : search_terms  -> list of searches; each is typed into the Amazon search box.
                                   All results are merged into ONE Bronze file and
                                   de-duplicated by ASIN. (A single "search_term" also works.)
+                                  An entry can be ("term", pages) to give that search its own page limit.
                  max_pages     -> page limit PER search term (None = follow all pages)
-                 only_iphones  -> True keeps only real iPhones (drops cases, chargers, ...).
-                                  Set False for any other category.
-noon           : url           -> a Noon category/listing page
-                 max_pages     -> how many listing pages to read
+                 brands        -> keep only real phones of these brands (drops cases, chargers,
+                                  tablets, watches, memory cards ...); see PHONE_BRANDS in
+                                  scrapers/amazon_scraper.py. Leave out for other categories.
+                 only_iphones  -> older switch: True = the strict iPhone filter.
+noon           : urls          -> Noon listing pages (one per brand); all are read with ONE browser
+                                  and uploaded as ONE Bronze file. An entry can be ("url", pages).
+                 max_pages     -> default number of listing pages per url
 """
 
+BRANDS = ["Apple", "Samsung", "Oppo", "Huawei", "Xiaomi", "Realme", "Honor", "Vivo", "Infinix"]
+
 # Why many searches: one "iPhone" search on Amazon.eg returns only ~15 real phones
-# (the rest are cases and chargers). Searching per generation reaches far more
+# (the rest are cases and chargers). Searching per generation / series reaches far more
 # listings. Every extra search is a few more requests, so keep the list focused.
 AMAZON_TARGETS = [
     {
         "category": "mobiles",
-        # Measured on 18-19 Nov: these 7 searches found 36 of the 37 unique phones;
-        # the other 7 (iPhone 17, 16 Pro, 16, 16e, 15, 14, 13) only repeated them.
+        "brands": BRANDS,
         "search_terms": [
+            # iPhone - measured 18-19 Nov: these 7 searches found 36 of the 37 unique phones
             "iPhone",
             "iPhone 18 Pro Max",
             "iPhone 18 Pro",
@@ -35,21 +41,49 @@ AMAZON_TARGETS = [
             "iPhone 17 Pro",
             "iPhone Air",
             "iPhone 16 Pro Max",
+            # The other brands. A plain "Samsung Galaxy" search on Amazon.eg returns almost only cases and
+            # screen protectors (probe 25 Nov: 0 phones in 160 results). Case titles never say "256GB RAM",
+            # phone titles always do, so the searches carry the storage and RAM words.
+            ("Samsung Galaxy Dual SIM 256GB RAM", 3),
+            ("Samsung Galaxy A 128GB RAM", 2),
+            ("Samsung Galaxy S Ultra 512GB", 1),
+            ("Xiaomi Redmi 256GB RAM", 3),
+            ("Redmi Note Pro 256GB RAM", 2),
+            ("Xiaomi Poco 256GB RAM", 1),
+            ("Oppo Dual SIM 256GB RAM", 2),
+            ("Huawei nova 256GB RAM", 2),
+            ("Honor Dual SIM 256GB RAM", 2),
+            ("Realme 256GB RAM", 2),
+            ("Vivo 256GB RAM", 2),
+            ("Infinix 256GB RAM", 2),
+            ("Infinix Smart 128GB RAM", 1),
         ],
-        "only_iphones": True,
-        # page 3 almost never had a new phone
+        # page 3 almost never had a new iPhone
         "max_pages": 2,
     },
     # Example for later:
-    # {"category": "laptops", "search_term": "laptop", "only_iphones": False, "max_pages": 5},
+    # {"category": "laptops", "search_term": "laptop", "max_pages": 5},
 ]
+
+_NOON_MOBILES = "https://www.noon.com/egypt-en/electronics-and-mobiles/mobiles-and-accessories/mobiles-20905/"
 
 NOON_TARGETS = [
     {
         "category": "mobiles",
-        "url": "https://www.noon.com/egypt-en/electronics-and-mobiles/mobiles-and-accessories/mobiles-20905/apple/",
-        "max_pages": 10,
+        # the brand pages of Noon's "Mobiles" category (phones only, no accessories)
+        "urls": [
+            (_NOON_MOBILES + "apple/", 10),
+            (_NOON_MOBILES + "samsung/", 15),
+            (_NOON_MOBILES + "oppo/", 6),
+            (_NOON_MOBILES + "huawei/", 6),
+            (_NOON_MOBILES + "xiaomi/", 8),
+            (_NOON_MOBILES + "realme/", 5),
+            (_NOON_MOBILES + "honor/", 6),
+            (_NOON_MOBILES + "vivo/", 5),
+            (_NOON_MOBILES + "infinix/", 6),
+        ],
+        "max_pages": 6,
     },
     # Example for later:
-    # {"category": "laptops", "url": "https://www.noon.com/egypt-en/<laptops category url>/", "max_pages": 5},
+    # {"category": "laptops", "urls": ["https://www.noon.com/egypt-en/<laptops category url>/"], "max_pages": 5},
 ]

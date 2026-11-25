@@ -7,7 +7,7 @@ import type { AskReply } from '../types/product';
 
 type Message = { from: 'user'; text: string } | { from: 'bot'; reply: AskReply };
 
-const STARTERS = ['أرخص آيفون 15 برو', 'آيفون 16 بكام؟', 'إيه أحسن العروض النهارده؟', 'cheapest iPhone 16 Pro 256GB'];
+const STARTERS = ['أرخص آيفون 15 برو', 'سامسونج A56 بكام؟', 'إيه أحسن العروض النهارده؟', 'cheapest Redmi Note 14 Pro'];
 const COND: Record<string, string> = { new: 'New', used: 'Used', refurbished: 'Refurbished' };
 
 /** Keeps a chat error from blanking the whole site. */
@@ -85,7 +85,7 @@ function Chat() {
 
           <div className="chat-body" aria-live="polite">
             <div className="bubble bot" dir="auto">
-              <p>أهلًا! اسألني عن أي آيفون بالعربي أو الإنجليزي.{'\n'}Hi! Ask me about any iPhone.</p>
+              <p>أهلًا! اسألني عن أي موبايل بالعربي أو الإنجليزي.{'\n'}Hi! Ask me about any phone.</p>
               {messages.length === 0 && (
                 <div className="chips">
                   {STARTERS.map((s) => (
@@ -143,7 +143,7 @@ function Chat() {
               dir="auto"
               value={text}
               onChange={(e) => setText(e.target.value)}
-              placeholder="اسأل عن أي آيفون… / Ask about any iPhone…"
+              placeholder="اسأل عن أي موبايل… / Ask about any phone…"
               aria-label="Your question"
               maxLength={200}
             />

@@ -38,7 +38,8 @@ def spark():
 
 
 def r(source, pid, model, gb, price, dt, color="Black", condition="New", stock="in_stock"):
-    return (source, "mobiles", pid, "Apple", model, gb, color, condition, Decimal(price), "EGP", 4.5, stock,
+    brand = "Samsung" if model.startswith("Galaxy") else "Apple"
+    return (source, "mobiles", pid, brand, model, gb, color, condition, Decimal(price), "EGP", 4.5, stock,
             f"https://{source}.example/{pid}", None, dt)
 
 
@@ -56,6 +57,9 @@ ROWS = [
     # iPhone 17 Pro Max New: noon rises 85000 -> 90000; amazon equal to noon on D8
     r("noon", "N17", "iPhone 17 Pro Max", 256, "85000", D5), r("noon", "N17", "iPhone 17 Pro Max", 256, "90000", D8),
     r("amazon", "A17", "iPhone 17 Pro Max", 256, "90000", D8, color="Silver", stock="out_of_stock"),
+    # Samsung: Galaxy S25 Ultra on both stores (noon cheaper), Galaxy A56 only on amazon
+    r("amazon", "AS25", "Galaxy S25 Ultra", 512, "70000", D8), r("noon", "NS25", "Galaxy S25 Ultra", 512, "68000", D8),
+    r("amazon", "AA56", "Galaxy A56", 256, "18000", D8),
 ]
 
 
@@ -73,10 +77,11 @@ def test_all_tables_built(ins):
 
 def test_market_daily(ins):
     d8 = next(x for x in ins["v_market_daily"] if x["dt"] == D8)
-    # on D8 two phones are on both stores: iPhone 15 128 (amazon 36000 < noon 38000) and 17 PM (equal)
-    assert d8["compared"] == 2 and d8["amazon_cheaper"] == 1 and d8["noon_cheaper"] == 0 and d8["same_price"] == 1
-    assert d8["avg_saving"] == Decimal("1000.00")          # (2000 + 0) / 2
-    assert d8["noon_listings"] == 3 and d8["noon_products"] == 2
+    # on D8 three phones are on both stores: iPhone 15 128 (amazon 36000 < noon 38000), 17 PM (equal),
+    # Galaxy S25 Ultra (noon 68000 < amazon 70000)
+    assert d8["compared"] == 3 and d8["amazon_cheaper"] == 1 and d8["noon_cheaper"] == 1 and d8["same_price"] == 1
+    assert d8["avg_saving"] == Decimal("1333.33")          # (2000 + 0 + 2000) / 3
+    assert d8["noon_listings"] == 4 and d8["noon_products"] == 3
     d5 = next(x for x in ins["v_market_daily"] if x["dt"] == D5)
     assert d5["compared"] == 0 and d5["avg_saving"] is None
 
@@ -108,7 +113,8 @@ def test_generation_index_drops_incomplete_day(spark):
 
 def test_generation_index(ins):
     g = {(x["dt"], x["generation"], x["condition"]): x for x in ins["v_generation_index"]}
-    assert set(x["generation"] for x in ins["v_generation_index"]) == {"iPhone 15", "iPhone 17"}
+    assert set(x["generation"] for x in ins["v_generation_index"]) == {"iPhone 15", "iPhone 17", "Galaxy S25", "Galaxy A56"}
+    assert {x["brand"] for x in ins["v_generation_index"] if x["generation"] == "Galaxy S25"} == {"Samsung"}
     # D8 iPhone 15 new: 128 lowest 36000, 256 lowest 44000 -> avg 40000
     assert g[(D8, "iPhone 15", "new")]["avg_price"] == Decimal("40000.00")
     assert g[(D8, "iPhone 15", "new")]["products"] == 2
@@ -130,7 +136,7 @@ def test_condition_gap(ins):
 
 def test_price_bands(ins):
     bands = {(b["platform_key"], b["band"]): b["products"] for b in ins["v_price_bands"]}
-    assert bands[("amazon", "< 30K")] == 1          # refurbished 27000
+    assert bands[("amazon", "20K-30K")] == 1        # refurbished 27000
     assert bands[("amazon", "30K-50K")] == 2
     assert bands[("amazon", "80K +")] == 1
     assert bands[("noon", "30K-50K")] == 1 and bands[("noon", "80K +")] == 1
@@ -167,4 +173,24 @@ def test_pipeline_and_silver_tables(spark):
     assert quality == {"missing_price": 2, "bad_storage": 1}
     assert out["v_runs"].count() == 1
     daily = {(x["dt"], x["platform_key"]): x["rows"] for x in out["v_pipeline_daily"].collect()}
-    assert daily[(D8, "noon")] == 3 and daily[(D1, "amazon")] == 1
+    assert daily[(D8, "noon")] == 4 and daily[(D1, "amazon")] == 1
+
+
+def test_brand_summary(ins):
+    b = {x["brand"]: x for x in ins["v_brand_summary"]}
+    assert set(b) == {"Apple", "Samsung"}
+    sam = b["Samsung"]
+    assert sam["phones"] == 2 and sam["amazon_phones"] == 2 and sam["noon_phones"] == 1
+    assert sam["min_price"] == Decimal("18000.00") and sam["max_price"] == Decimal("68000.00")
+    assert sam["on_both"] == 1 and sam["noon_cheaper"] == 1 and sam["avg_gap"] == Decimal("2000.00")
+    assert b["Apple"]["on_both"] == 2
+
+
+def test_generation_names_for_every_brand(spark):
+    from pyspark.sql import functions as F
+    from spark_jobs.gold_insights import _generation
+    names = ["iPhone 15 Pro Max", "iPhone 16e", "Galaxy S25 Ultra", "Galaxy S25 Plus", "Galaxy Z Fold 7", "Redmi Note 14 Pro+",
+             "Oppo Reno 14 F", "Huawei nova 13i", "Infinix Hot 60 Pro+", "Honor X9c", "Poco X7 Pro"]
+    got = [r[0] for r in spark.createDataFrame([(n,) for n in names], "m string").select(_generation(F.col("m"))).collect()]
+    assert got == ["iPhone 15", "iPhone 16", "Galaxy S25", "Galaxy S25", "Galaxy Z Fold 7", "Redmi Note 14",
+                   "Oppo Reno 14", "Huawei nova 13i", "Infinix Hot 60", "Honor X9c", "Poco X7"]

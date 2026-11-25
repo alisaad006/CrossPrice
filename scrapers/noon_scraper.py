@@ -206,9 +206,35 @@ def _fetch_stock_from_product_page(driver, url: str):
         return None
 
 
+def target_urls(target: dict) -> list:
+    """[(url, max_pages), ...] from a target with "urls" (or an older single "url")."""
+    urls = target.get("urls") or [target["url"]]
+    return [(u if isinstance(u, (tuple, list)) else (u, target.get("max_pages", 10))) for u in urls]
+
+
+def run_noon_target(target: dict) -> list:
+    """All listing pages of one target (e.g. every phone brand) with ONE browser; de-duplicated by SKU."""
+    category = target["category"]
+    started = time.time()
+    driver = build_driver()
+    products, seen, per_url = [], set(), []
+    try:
+        for i, (url, pages) in enumerate(target_urls(target)):
+            if i:
+                time.sleep(random.uniform(3, 6))
+            found = run_noon_scraper(url, category, pages, driver=driver, seen=seen)
+            products.extend(found)
+            per_url.append((url.rstrip("/").rsplit("/", 1)[-1], len(found)))
+    finally:
+        driver.quit()
+    print(f"[NOON] {category}: " + ", ".join(f"{name} {n}" for name, n in per_url)
+          + f"  -> {len(products)} products in {time.time() - started:.0f}s")
+    return products
+
+
 def run_noon_scraper(listing_url: str = DEFAULT_LISTING_URL, category: str = "mobiles",
-                     max_pages: int = 10) -> list:
-    """Scrape one listing (one target from config/scrape_targets.py) across its pages."""
+                     max_pages: int = 10, driver=None, seen=None) -> list:
+    """Scrape one listing across its pages. Pass `driver` (and `seen`) to reuse one browser for several listings."""
     from selenium.common.exceptions import TimeoutException
     from selenium.webdriver.common.by import By
     from selenium.webdriver.support import expected_conditions as EC
@@ -216,11 +242,13 @@ def run_noon_scraper(listing_url: str = DEFAULT_LISTING_URL, category: str = "mo
 
     if MAX_PAGES_OVERRIDE:
         max_pages = int(MAX_PAGES_OVERRIDE)
-    print(f"[NOON] Starting scraper: category={category}, max_pages={max_pages}, "
+    print(f"[NOON] Starting: {listing_url} category={category}, max_pages={max_pages}, "
           f"details={FETCH_DETAILS}, headless={HEADLESS}")
     started = time.time()
-    driver = build_driver()
-    products, seen = [], set()
+    own_driver = driver is None
+    driver = driver or build_driver()
+    products = []
+    seen = set() if seen is None else seen
 
     try:
         for page in range(1, max_pages + 1):
@@ -258,7 +286,8 @@ def run_noon_scraper(listing_url: str = DEFAULT_LISTING_URL, category: str = "mo
     except Exception as exc:
         print(f"[NOON ERROR] Failed during scraping: {exc}")
     finally:
-        driver.quit()
+        if own_driver:
+            driver.quit()
 
     print(f"[NOON] Done: {len(products)} products in {time.time() - started:.0f}s")
     return products

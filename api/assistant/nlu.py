@@ -33,6 +33,44 @@ def spans(tokens, tags):
     return out
 
 
+_ANDROID_LINE = {"galaxy": "Samsung", "samsung": "Samsung", "redmi": "Xiaomi", "poco": "Xiaomi", "xiaomi": "Xiaomi",
+                 "oppo": "Oppo", "reno": "Oppo", "find": "Oppo", "huawei": "Huawei", "nova": "Huawei", "pura": "Huawei",
+                 "mate": "Huawei", "honor": "Honor", "magic": "Honor", "realme": "Realme", "narzo": "Realme",
+                 "vivo": "Vivo", "infinix": "Infinix", "hot": "Infinix", "smart": "Infinix",
+                 "fold": "Samsung", "flip": "Samsung"}
+_BRAND_FIRST_WORD = {"Samsung": "samsung galaxy", "Xiaomi": "", "Oppo": "oppo", "Huawei": "huawei", "Honor": "honor",
+                     "Realme": "realme", "Vivo": "vivo", "Infinix": "infinix"}
+
+
+def read_android(words):
+    """'ريدمي نوت 14 برو plus' -> ('Redmi Note 14 Pro+', 'Xiaomi'); 'a 56' -> ('Galaxy A56', 'Samsung').
+    Uses the same naming rules as Silver (transform/cleaning.py), so the name matches the warehouse."""
+    from transform.cleaning import _android_model
+    lat = [V.AR_TO_LAT.get(w, w) for w in words]
+    brand = next((_ANDROID_LINE[w] for w in lat if w in _ANDROID_LINE), None)
+    text = " ".join(lat)
+    if brand is None and re.search(r"(?:^|\s)[asmz]\d{2}\b", text):
+        brand = "Samsung"                                   # "a56", "s25 ultra" with no brand word (glued only: "on a 16 plus" is an iPhone)
+    if brand is None:
+        return None, None
+    text = re.sub(r"\bpro plus\b", "pro+", text)
+    text = re.sub(r"\b(\d+)\s*([cistxe])\b(?!\s*\d)", r"\1\2", text)    # "15 c" -> "15c", "13 i" -> "13i" (not Reno 14 F)
+    first = _BRAND_FIRST_WORD[brand]
+    text = re.sub(r"\b([asmz])(\d{2})\b", r"\1 \2", text)
+    title = f"{first} {text}" if first and not text.startswith(first.split()[0]) else text
+    if brand == "Samsung" and "galaxy" not in title:
+        title = title.replace("samsung", "samsung galaxy", 1)
+    return _android_model(title, brand), brand
+
+
+def brand_of(tokens):
+    """The brand a question names anywhere ("ارخص سامسونج", "redmi note 14"), or None."""
+    for t in tokens:
+        if t in V.BRAND_WORDS:
+            return V.BRAND_WORDS[t]
+    return None
+
+
 def read_model(words):
     num, extra = None, []
     for w in words:
@@ -74,10 +112,15 @@ def parse(question: str, model: Assistant = None):
     tokens = tokenize(question)[:40]
     model = model or get_model()
     intent, conf, tags = model.predict(tokens)
-    ent = {"model": None, "exact_model": False, "storage_gb": None, "condition": None, "store": None, "max_price": None, "min_price": None}
+    ent = {"model": None, "exact_model": False, "brand": None, "storage_gb": None, "condition": None, "store": None,
+           "max_price": None, "min_price": None}
     for kind, words in spans(tokens, tags):
         if kind == "MODEL" and ent["model"] is None:
-            ent["model"], ent["exact_model"] = read_model(words)
+            android, brand = read_android(words)
+            if android:
+                ent["model"], ent["exact_model"], ent["brand"] = android, False, brand
+            else:
+                ent["model"], ent["exact_model"] = read_model(words)
         elif kind == "STORAGE" and ent["storage_gb"] is None:
             ent["storage_gb"] = read_storage(words)
         elif kind == "COND" and ent["condition"] is None:
@@ -91,6 +134,9 @@ def parse(question: str, model: Assistant = None):
                 before = set(tokens[max(0, i - 3):i])
                 low = before & V.MIN_WORDS or (before & V.BETWEEN_WORDS and ent["min_price"] is None)
                 ent["min_price" if low else "max_price"] = v
+    if ent["brand"] is None:
+        ent["brand"] = brand_of(tokens) or ("Apple" if ent["model"] and ent["model"].startswith("iPhone") else None)
+    ent["unsupported_brand"] = bool(set(tokens) & V.NOT_SOLD_BRANDS)
     lang = "ar" if is_arabic(question) or (set(tokens) & FRANCO) else "en"
     return {"question": question, "tokens": tokens, "tags": tags, "intent": intent, "confidence": round(conf, 3),
             "entities": ent, "lang": lang}
