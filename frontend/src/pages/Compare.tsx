@@ -1,3 +1,4 @@
+import { usePageTitle } from '../lib/usePageTitle';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRightIcon } from '@phosphor-icons/react';
@@ -6,14 +7,17 @@ import type { ProductGroup, Store } from '../types/product';
 import { STORES, conditionLabel, formatPrice, storeColor, storeLabel } from '../lib/utils';
 
 export function Compare({ groups, loading }: { groups: ProductGroup[]; loading: boolean }) {
+  usePageTitle('Compare prices');
   const [filter, setFilter] = useState<'all' | Store>('all');
   const [sort, setSort] = useState<'saving' | 'price'>('saving');
 
   const matched = groups.filter((g) => g.onBothStores);
+  // A phone with the same price on both stores is cheaper at neither (counted the same way as /insights).
+  const winner = (g: ProductGroup): Store | 'same' => (g.savings > 0 && g.cheapest ? g.cheapest.store : 'same');
   const rows = matched
-    .filter((g) => filter === 'all' || g.cheapest?.store === filter)
+    .filter((g) => filter === 'all' || winner(g) === filter)
     .sort((a, b) => (sort === 'price' ? (a.cheapest?.price ?? 0) - (b.cheapest?.price ?? 0) : b.savings - a.savings));
-  const wins = (s: Store) => matched.filter((g) => g.cheapest?.store === s).length;
+  const wins = (s: Store | 'same') => matched.filter((g) => winner(g) === s).length;
   const biggest = Math.max(0, ...matched.map((g) => g.savings));
 
   return (
@@ -27,7 +31,7 @@ export function Compare({ groups, loading }: { groups: ProductGroup[]; loading: 
       </div>
 
       <div className="compare-stats">
-        <div><strong>{matched.length}</strong><small>phones on both stores</small></div>
+        <div><strong>{matched.length}</strong><small>phones on both stores{wins('same') > 0 && <>, {wins('same')} at the same price</>}</small></div>
         <div><strong>{wins('amazon')}<i className="store-dot amazon" /></strong><small>cheaper at Amazon.eg</small></div>
         <div><strong>{wins('noon')}<i className="store-dot noon" /></strong><small>cheaper at Noon</small></div>
         <div><strong>{formatPrice(biggest)}</strong><small>biggest gap today</small></div>

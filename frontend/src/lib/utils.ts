@@ -24,3 +24,11 @@ export const formatDate = (iso: string | null | undefined) => {
     ? iso
     : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Africa/Cairo' });
 };
+
+/** Axis labels in thousands ("71k", "71.5k") with just enough decimals that nearby ticks never read the same. */
+export function kTicks(values: (number | null | undefined)[]) {
+  const nums = values.filter((v): v is number => typeof v === 'number' && Number.isFinite(v));
+  const span = nums.length ? Math.max(...nums) - Math.min(...nums) : 0;
+  const digits = span >= 8000 ? 0 : span >= 800 ? 1 : 2;
+  return (v: number) => `${Number((v / 1000).toFixed(digits))}k`;
+}

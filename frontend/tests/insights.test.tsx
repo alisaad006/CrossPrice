@@ -15,7 +15,7 @@ describe('Insights page', () => {
     vi.spyOn(productProvider, 'getInsights').mockResolvedValue(demoInsights());
     render(<MemoryRouter><Insights /></MemoryRouter>);
     expect(await screen.findByText('Which store is cheaper, day by day')).toBeInTheDocument();
-    for (const t of ['Average gap between the stores', 'Biggest price moves this week', 'Price trend by generation',
+    for (const t of ['Average gap between the stores', 'Biggest price moves this week', "How a generation's price changed",
       'Prices that move the most', 'Stock on each store']) expect(screen.getByText(t)).toBeInTheDocument();
     expect(screen.getAllByText(/iPhone 17 Pro Max · 256GB/).length).toBeGreaterThan(0);   // a top drop
   });
@@ -28,13 +28,13 @@ describe('Insights page', () => {
     expect(screen.getByText('Does the color change the price?')).toBeInTheDocument();
     unmount();
     render(<MemoryRouter initialEntries={['/insights?tab=monitor']}><Insights /></MemoryRouter>);
-    expect(await screen.findByText('Recent Silver runs')).toBeInTheDocument();
-    expect(screen.getAllByText('Passed').length).toBeGreaterThan(0);
+    expect(await screen.findByText('Recent price updates')).toBeInTheDocument();
+    expect(screen.getAllByText('Done').length).toBeGreaterThan(0);
   });
 
   it('says which tables are missing instead of failing', async () => {
     vi.spyOn(productProvider, 'getInsights').mockResolvedValue({ ...demoInsights(), stock: null, missing: ['stock'] });
     render(<MemoryRouter><Insights /></MemoryRouter>);
-    expect(await screen.findByText(/not built yet \(stock\)/)).toBeInTheDocument();
+    expect(await screen.findByText(/still being prepared/)).toBeInTheDocument();
   });
 });

@@ -1,3 +1,4 @@
+import { usePageTitle } from '../lib/usePageTitle';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
@@ -26,7 +27,7 @@ const STOCK = [
 const TABS = [
   { id: 'market', label: 'Market', icon: LineIcon },
   { id: 'guide', label: 'Buying guide', icon: ShoppingBagIcon },
-  { id: 'monitor', label: 'Data monitor', icon: DatabaseIcon },
+  { id: 'monitor', label: 'Data quality', icon: DatabaseIcon },
 ] as const;
 type Tab = (typeof TABS)[number]['id'];
 
@@ -197,6 +198,15 @@ function Market({ data, brandPicked }: { data: InsightsData; brandPicked: boolea
     return [...byDay.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([, v]) => v);
   }, [data.generation_index, chosen]);
   const hasUsed = genSeries.some((r) => r.used != null);
+  /** One sentence above the chart: where the new price is now and how far it moved since the first day. */
+  const genSummary = (() => {
+    const pts = genSeries.filter((r) => r.new != null);
+    if (pts.length < 2) return null;
+    // compare with up to 7 collected days back, so one odd early day does not decide the headline
+    const first = pts[Math.max(0, pts.length - 7)], last = pts[pts.length - 1];
+    const change = ((last.new! - first.new!) / first.new!) * 100;
+    return { now: last.new!, since: first.label, change };
+  })();
   const hasRefurb = genSeries.some((r) => r.refurbished != null);
 
   const stock = (['amazon', 'noon'] as Store[]).map((store) => {
@@ -263,13 +273,21 @@ function Market({ data, brandPicked }: { data: InsightsData; brandPicked: boolea
           ) : <Empty>No price changes in the last week yet.</Empty>}
         </Card>
 
-        <Card id="gen" wide title="Price trend by generation"
-          sub={<>Average lowest price of every {chosen || 'model'} variant, per day (days when both stores were scraped){' '}
+        <Card id="gen" wide title="How a generation's price changed"
+          sub={<>Average price of all {chosen || 'model'} models, day by day{' '}
             {gens.length > 1 && (
               <select aria-label="Generation" value={chosen} onChange={(e) => setGen(e.target.value)} className="viz-select">
                 <GroupedOptions items={genItems} />
               </select>
             )}</>}>
+          {genSummary && (
+            <p className="gen-summary">
+              A new {chosen} costs <strong>{egp(genSummary.now)}</strong> on average today,{' '}
+              {Math.abs(genSummary.change) < 0.5
+                ? <>about the same as on {genSummary.since}.</>
+                : <><strong className={genSummary.change < 0 ? 'down' : 'up'}>{genSummary.change < 0 ? 'down' : 'up'} {Math.abs(genSummary.change).toFixed(1)}%</strong> since {genSummary.since}.</>}
+            </p>
+          )}
           {genSeries.length > 1 ? (
             <ResponsiveContainer width="100%" height={260}>
               <LineChart data={genSeries} margin={{ top: 8, right: 16, left: -6, bottom: 0 }}>
@@ -278,7 +296,7 @@ function Market({ data, brandPicked }: { data: InsightsData; brandPicked: boolea
                 <YAxis tickFormatter={k} domain={niceDomain} {...axisProps} width={44} />
                 <Tooltip {...tooltipProps} formatter={(v) => egp(Number(v))} />
                 {(hasRefurb || hasUsed) && <Legend verticalAlign="top" align="left" height={30} iconType="plainline" wrapperStyle={{ fontSize: 12 }} />}
-                <Line dataKey="new" name="New" stroke={C.new} strokeWidth={2} dot={false} connectNulls />
+                <Line dataKey="new" name="New" stroke={C.new} strokeWidth={2} dot={{ r: 3, strokeWidth: 0, fill: C.new }} activeDot={{ r: 5 }} connectNulls />
                 {hasRefurb && <Line dataKey="refurbished" name="Refurbished" stroke={C.refurbished} strokeWidth={2} strokeDasharray="6 4" dot={false} connectNulls />}
                 {hasUsed && <Line dataKey="used" name="Used" stroke={C.used} strokeWidth={2} strokeDasharray="2 4" dot={false} connectNulls />}
               </LineChart>
@@ -559,7 +577,7 @@ function Guide({ data }: { data: InsightsData }) {
 const REASONS: Record<string, string> = {
   missing_title: 'Missing title', missing_url: 'Missing link', invalid_url: 'Bad link', invalid_source: 'Unknown store',
   missing_product_id: 'Missing store id', missing_price: 'Missing price', price_out_of_range: 'Price out of range',
-  invalid_currency: 'Wrong currency', missing_scraped_at: 'Missing scrape time', scraped_at_in_future: 'Scrape time in future',
+  invalid_currency: 'Wrong currency', missing_scraped_at: 'Missing read time', scraped_at_in_future: 'Read time in the future',
   invalid_rating: 'Bad rating', missing_brand: 'Missing brand', missing_model: 'Missing model', missing_storage: 'Missing storage',
 };
 
@@ -586,16 +604,16 @@ function Monitor() {
   return (
     <>
       <div className="kpi-row">
-        <Kpi label="Last Silver run" value={last ? (last.status === 'ok' ? 'Passed' : 'Failed') : '—'}
-          note={last ? `${day(last.run_at)} · ${last.valid_rows} rows kept` : undefined} />
-        <Kpi label="Quarantined in last run" value={last ? pct(last.quarantine_rate * 100) : '—'}
-          note={last ? `${last.quarantine_rows} of ${last.cleaned_rows} rows` : undefined} />
-        <Kpi label="Rows in Gold, latest day" value={lastDay ? lastDay.amazon + lastDay.noon : '—'}
+        <Kpi label="Last price update" value={last ? (last.status === 'ok' ? 'Done' : 'Failed') : '—'}
+          note={last ? `${day(last.run_at)} · ${last.valid_rows} listings kept` : undefined} />
+        <Kpi label="Listings set aside" value={last ? pct(last.quarantine_rate * 100) : '—'}
+          note={last ? `${last.quarantine_rows} of ${last.cleaned_rows} were not a phone, or had no price or storage` : undefined} />
+        <Kpi label="Prices published, latest day" value={lastDay ? lastDay.amazon + lastDay.noon : '—'}
           note={lastDay ? `${lastDay.label} · Amazon.eg ${lastDay.amazon} · Noon ${lastDay.noon}` : undefined} />
         <Kpi label="Days collected" value={rows.length} note={rows.length ? `${rows[0].label} to ${lastDay?.label}` : undefined} />
       </div>
       <div className="viz-grid">
-        <Card id="rows" wide title="Rows reaching Gold, per day and store" sub="A missing bar means that store was not scraped that day">
+        <Card id="rows" wide title="Prices published per day and store" sub="A missing bar means that store was not read that day">
           {rows.length ? (
             <ResponsiveContainer width="100%" height={260}>
               <BarChart data={rows} margin={{ top: 8, right: 8, left: -10, bottom: 0 }} barGap={2} barCategoryGap="24%">
@@ -610,25 +628,25 @@ function Monitor() {
             </ResponsiveContainer>
           ) : <Empty />}
         </Card>
-        <Card id="reasons" title="Why rows were quarantined" sub="All days, by the check that stopped them (a row can fail more than one)">
-          {data.quality_daily == null ? <Empty>The quarantine table is not built yet.</Empty> : reasons.length ? (
+        <Card id="reasons" title="Why listings were set aside" sub="All days, by the check that stopped them (a listing can fail more than one)">
+          {data.quality_daily == null ? <Empty>This chart appears after the next price update.</Empty> : reasons.length ? (
             <ResponsiveContainer width="100%" height={Math.max(160, reasons.length * 32 + 30)}>
               <BarChart data={reasons} layout="vertical" margin={{ top: 0, right: 36, left: 8, bottom: 0 }}>
                 <XAxis type="number" hide />
                 <YAxis type="category" dataKey="reason" width={150} {...axisProps} />
-                <Tooltip {...tooltipProps} formatter={(v) => [v, 'Rows']} />
+                <Tooltip {...tooltipProps} formatter={(v) => [v, 'Listings']} />
                 <Bar dataKey="n" fill={C.accent} radius={[0, 4, 4, 0]} maxBarSize={16}>
                   <LabelList dataKey="n" position="right" style={{ fontSize: 12, fill: 'var(--sub)' }} />
                 </Bar>
               </BarChart>
             </ResponsiveContainer>
-          ) : <Empty>No rows were quarantined.</Empty>}
+          ) : <Empty>No listings were set aside.</Empty>}
         </Card>
-        <Card id="runs" title="Recent Silver runs" sub="Bronze → Silver, newest first">
+        <Card id="runs" title="Recent price updates" sub="Newest first. Kept and set aside count both stores together">
           {runs.length ? (
             <div className="table-wrap">
               <table className="viz-table">
-                <thead><tr><th>Run</th><th>Days</th><th>Kept</th><th>Quarantined</th><th>Status</th></tr></thead>
+                <thead><tr><th>Update</th><th>Days</th><th>Kept</th><th>Set aside</th><th>Status</th></tr></thead>
                 <tbody>
                   {runs.slice(0, 8).map((r) => (
                     <tr key={r.run_id}>
@@ -636,13 +654,13 @@ function Monitor() {
                       <td>{r.first_day === r.last_day ? day(r.first_day ?? '') : `${r.days} days`}</td>
                       <td>{r.valid_rows}</td>
                       <td>{r.quarantine_rows} <small>({pct(r.quarantine_rate * 100)})</small></td>
-                      <td><span className={r.status === 'ok' ? 'status ok' : 'status bad'}>{r.status === 'ok' ? 'Passed' : 'Failed'}</span></td>
+                      <td><span className={r.status === 'ok' ? 'status ok' : 'status bad'}>{r.status === 'ok' ? 'Done' : 'Failed'}</span></td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
-          ) : <Empty>The run log is not built yet.</Empty>}
+          ) : <Empty>This table appears after the next price update.</Empty>}
         </Card>
       </div>
     </>
@@ -661,6 +679,7 @@ function rowsPerDay(data: Pipeline) {
 
 /* ------------------------------------------------------------------ page */
 export function Insights() {
+  usePageTitle('Market insights');
   const [params, setParams] = useSearchParams();
   const tab = (TABS.find((t) => t.id === params.get('tab'))?.id ?? 'market') as Tab;
   const [data, setData] = useState<InsightsData | null>(null);
@@ -732,10 +751,10 @@ export function Insights() {
       )}
 
       {!isApiMode && (
-        <div className="demo-notice"><InfoIcon size={15} /> Demo numbers. Connect the API (VITE_DATA_MODE=api) to see the real warehouse.</div>
+        <div className="demo-notice"><InfoIcon size={15} /> Live prices are not available right now, so these charts show sample numbers.</div>
       )}
       {data && data.missing.length > 0 && (
-        <div className="demo-notice"><PulseIcon size={15} /> Some insight tables are not built yet ({data.missing.join(', ')}). They appear after the next Gold run.</div>
+        <div className="demo-notice"><PulseIcon size={15} /> A few charts are still being prepared. They appear after the next daily price update.</div>
       )}
 
       {tab === 'monitor' ? <Monitor /> : failed ? (

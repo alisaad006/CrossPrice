@@ -13,15 +13,16 @@ export function ProductCard({ group }: { group: ProductGroup }) {
 
   return (
     <article className="product-card">
-      <Link to={href} className="product-image" tabIndex={-1} aria-hidden="true">
+      <div className="product-image">
         <PhoneImage src={group.imageUrl} alt="" />
         <span className={group.condition === 'new' ? 'product-badge' : 'product-badge refurb'}>
           {conditionLabel(group.condition)}
         </span>
         {group.savings > 0 && <span className="save-badge">Save {formatPrice(group.savings)}</span>}
-      </Link>
+      </div>
       <div className="product-info">
-        <Link to={href} className="product-name">{group.model}</Link>
+        {/* One link for the whole card: its ::after covers the card, so any spot opens the phone */}
+        <Link to={href} className="product-name card-link">{group.model}{group.storage ? <span className="sr-only"> {group.storage}</span> : null}</Link>
         <span className="muted">{spec || 'Storage not listed'}</span>
         <strong className="product-price">{formatPrice(best?.price, best?.currency)}</strong>
         {best && (
@@ -29,9 +30,7 @@ export function ProductCard({ group }: { group: ProductGroup }) {
             <span className="store-dot" style={{ background: storeColor(best.store) }} />
             {group.onBothStores ? 'Cheapest at ' : ''}
             {storeLabel(best.store)}
-            <Link className="round-link" to={href} aria-label={`View ${group.model} ${group.storage ?? ''}`}>
-              <ArrowRightIcon size={15} />
-            </Link>
+            <span className="round-link" aria-hidden="true"><ArrowRightIcon size={15} /></span>
           </div>
         )}
       </div>

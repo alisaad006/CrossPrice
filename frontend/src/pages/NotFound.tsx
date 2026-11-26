@@ -1,7 +1,9 @@
+import { usePageTitle } from '../lib/usePageTitle';
 import { Link } from 'react-router-dom';
 import { ArrowRightIcon } from '@phosphor-icons/react';
 
 export function NotFound() {
+  usePageTitle('Page not found');
   return (
     <div className="container page not-found">
       <span className="code">Error 404</span>

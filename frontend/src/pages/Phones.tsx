@@ -1,4 +1,6 @@
-import { useMemo, useState } from 'react';
+import { usePageTitle } from '../lib/usePageTitle';
+import { useEffect, useMemo, useState } from 'react';
+import { FunnelSimpleIcon, XIcon } from '@phosphor-icons/react';
 import { useSearchParams } from 'react-router-dom';
 import { ProductCard, ProductCardSkeleton } from '../components/ProductCard';
 import { SearchBar } from '../components/SearchBar';
@@ -12,25 +14,54 @@ const BUDGETS: [string, string, number, number][] = [
 ];
 const gbOf = (s: string | null) => (s ? parseFloat(s) * (s.endsWith('TB') ? 1024 : 1) : 0);
 
+const CONDITIONS: [string, string][] = [['all', 'All'], ['new', 'New'], ['refurbished', 'Refurbished'], ['used', 'Used']];
+const STORES_AT = [['all', 'Any store'], ['amazon', 'Amazon.eg'], ['noon', 'Noon']] as const;
+const SORTS: Sort[] = ['lowest', 'highest', 'saving', 'name'];
+
 export function Phones({ groups, loading }: { groups: ProductGroup[]; loading: boolean }) {
-  const [params] = useSearchParams();
+  usePageTitle('All phones');
+  // Every filter lives in the URL, so a refresh, the back button or a shared link keeps it.
+  const [params, setParams] = useSearchParams();
   const q = params.get('q') ?? '';
-  const [condition, setCondition] = useState(params.get('condition') ?? 'all');
-  const [brand, setBrand] = useState(params.get('brand') ?? 'all');
-  const [budget, setBudget] = useState('all');
-  const [storage, setStorage] = useState('all');
-  const [cheapestAt, setCheapestAt] = useState<'all' | Store>('all');
-  const [sort, setSort] = useState<Sort>('lowest');
+  const get = (k: string) => params.get(k) ?? 'all';
+  const condition = get('condition');
+  const brand = get('brand');
+  const budget = get('budget');
+  const storage = get('storage');
+  const cheapestAt = get('at') as 'all' | Store;
+  const sort = (SORTS.includes(params.get('sort') as Sort) ? params.get('sort') : 'lowest') as Sort;
+  const set = (k: string, v: string, fallback = 'all') =>
+    setParams((prev) => {
+      const next = new URLSearchParams(prev);
+      if (v === fallback) next.delete(k); else next.set(k, v);
+      return next;
+    }, { replace: true });
+  const setBrand = (v: string) => set('brand', v);
+  const setBudget = (v: string) => set('budget', v);
+  const setCondition = (v: string) => set('condition', v);
+  const setStorage = (v: string) => set('storage', v);
+  const setCheapestAt = (v: string) => set('at', v);
+  const setSort = (v: Sort) => set('sort', v, 'lowest');
+  const active = ['brand', 'budget', 'condition', 'storage', 'at'].filter((k) => params.has(k)).length;
 
-  const reset = () => {
-    setCondition('all');
-    setBrand('all');
-    setBudget('all');
-    setStorage('all');
-    setCheapestAt('all');
-  };
+  const [sheet, setSheet] = useState(false);   // the filter sheet on phones
+  useEffect(() => {
+    if (!sheet) return;
+    const close = (e: KeyboardEvent) => { if (e.key === 'Escape') setSheet(false); };
+    document.body.style.overflow = 'hidden';
+    window.addEventListener('keydown', close);
+    return () => { document.body.style.overflow = ''; window.removeEventListener('keydown', close); };
+  }, [sheet]);
 
-  /** Brands and storage sizes that are really in the data, with how many phones each has. */
+  const reset = () =>
+    setParams((prev) => {
+      const next = new URLSearchParams();
+      const keep = ['q', 'sort'];
+      for (const k of keep) { const v = prev.get(k); if (v) next.set(k, v); }
+      return next;
+    }, { replace: true });
+
+  /** Options that are really in today's data, with how many phones each has. Empty ones are hidden. */
   const brands = useMemo(() => {
     const n = new Map<string, number>();
     for (const g of groups) n.set(g.brand, (n.get(g.brand) ?? 0) + 1);
@@ -40,6 +71,11 @@ export function Phones({ groups, loading }: { groups: ProductGroup[]; loading: b
     () => ['all', ...[...new Set(groups.map((g) => g.storage).filter((x): x is string => !!x))].sort((a, b) => gbOf(a) - gbOf(b))],
     [groups],
   );
+  const conditionCount = (v: string) => groups.filter((g) => g.condition === v).length;
+  const budgetCount = (lo: number, hi: number) =>
+    groups.filter((g) => g.cheapest?.price != null && g.cheapest.price >= lo && g.cheapest.price < hi).length;
+  const conditions = CONDITIONS.filter(([v]) => v === 'all' || v === condition || loading || conditionCount(v) > 0);
+  const budgets = BUDGETS.filter(([v, , lo, hi]) => v === 'all' || v === budget || loading || budgetCount(lo, hi) > 0);
 
   const filtered = useMemo(() => {
     const words = q.toLowerCase().split(/\s+/).filter(Boolean);
@@ -83,10 +119,14 @@ export function Phones({ groups, loading }: { groups: ProductGroup[]; loading: b
       </div>
 
       <div className="catalog-layout">
-        <aside className="filters" aria-label="Filters">
+        {sheet && <button type="button" className="sheet-backdrop" aria-label="Close filters" onClick={() => setSheet(false)} />}
+        <aside id="phone-filters" className={sheet ? 'filters open' : 'filters'} aria-label="Filters">
           <div className="filter-head">
-            <h3>Filters</h3>
-            <button type="button" onClick={reset}>Reset</button>
+            <h2>Filters</h2>
+            <span className="filter-head-actions">
+              {active > 0 && <button type="button" onClick={reset}>Reset</button>}
+              <button type="button" className="sheet-close" aria-label="Close filters" onClick={() => setSheet(false)}><XIcon size={20} /></button>
+            </span>
           </div>
           <fieldset>
             <legend>Brand</legend>
@@ -99,17 +139,17 @@ export function Phones({ groups, loading }: { groups: ProductGroup[]; loading: b
           </fieldset>
           <fieldset>
             <legend>Budget</legend>
-            {BUDGETS.map(([v, label]) => (
+            {budgets.map(([v, label, lo, hi]) => (
               <button type="button" key={v} className={chip(budget === v)} aria-pressed={budget === v} onClick={() => setBudget(v)}>
-                {label}
+                {label}{v !== 'all' && !loading && <small className="chip-count">{budgetCount(lo, hi)}</small>}
               </button>
             ))}
           </fieldset>
           <fieldset>
             <legend>Condition</legend>
-            {[['all', 'All'], ['new', 'New'], ['refurbished', 'Refurbished'], ['used', 'Used']].map(([v, label]) => (
+            {conditions.map(([v, label]) => (
               <button type="button" key={v} className={chip(condition === v)} aria-pressed={condition === v} onClick={() => setCondition(v)}>
-                {label}
+                {label}{v !== 'all' && !loading && <small className="chip-count">{conditionCount(v)}</small>}
               </button>
             ))}
           </fieldset>
@@ -123,17 +163,23 @@ export function Phones({ groups, loading }: { groups: ProductGroup[]; loading: b
           </fieldset>
           <fieldset>
             <legend>Cheapest at</legend>
-            {([['all', 'Any store'], ['amazon', 'Amazon.eg'], ['noon', 'Noon']] as const).map(([v, label]) => (
+            {STORES_AT.map(([v, label]) => (
               <button type="button" key={v} className={chip(cheapestAt === v)} aria-pressed={cheapestAt === v} onClick={() => setCheapestAt(v)}>
                 {label}
               </button>
             ))}
           </fieldset>
+          <button type="button" className="button primary sheet-done" onClick={() => setSheet(false)}>
+            Show {filtered.length} {filtered.length === 1 ? 'phone' : 'phones'}
+          </button>
         </aside>
 
         <section className="catalog" aria-label="Results">
           <div className="catalog-toolbar">
             <span aria-live="polite">{loading ? 'Loading phones…' : `${filtered.length} ${filtered.length === 1 ? 'phone' : 'phones'}`}</span>
+            <button type="button" className="button secondary small filters-toggle" aria-expanded={sheet} aria-controls="phone-filters" onClick={() => setSheet(true)}>
+              <FunnelSimpleIcon size={16} /> Filters{active > 0 && <b className="filters-count">{active}</b>}
+            </button>
             <label>
               Sort
               <select value={sort} onChange={(e) => setSort(e.target.value as Sort)}>

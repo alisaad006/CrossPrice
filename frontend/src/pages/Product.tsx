@@ -1,3 +1,4 @@
+import { usePageTitle } from '../lib/usePageTitle';
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { ArrowRightIcon, ArrowUpRightIcon } from '@phosphor-icons/react';
@@ -5,7 +6,7 @@ import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, X
 import { PhoneImage } from '../components/PhoneImage';
 import { productProvider } from '../lib/api';
 import type { PricePoint, ProductGroup } from '../types/product';
-import { STORES, conditionLabel, formatDate, formatPrice, stockLabel, storeColor, storeLabel } from '../lib/utils';
+import { STORES, conditionLabel, formatDate, formatPrice, stockLabel, storeColor, storeLabel, kTicks } from '../lib/utils';
 
 /** "2026-11-20" -> "20 Nov" (short axis labels that fit on phones). */
 const formatDay = (d: string) => {
@@ -16,6 +17,7 @@ const formatDay = (d: string) => {
 export function Product({ groups, loading }: { groups: ProductGroup[]; loading: boolean }) {
   const { id = '' } = useParams();
   const group = groups.find((g) => g.id === id);
+  usePageTitle(group ? [group.model, group.storage].filter(Boolean).join(' ') : loading ? null : 'Phone not found');
   const [history, setHistory] = useState<PricePoint[]>([]);
 
   useEffect(() => {
@@ -125,7 +127,7 @@ export function Product({ groups, loading }: { groups: ProductGroup[]; loading: 
                 <LineChart data={history} margin={{ top: 10, right: 18, left: 4, bottom: 4 }}>
                   <CartesianGrid vertical={false} stroke="var(--viz-grid)" />
                   <XAxis dataKey="date" tick={{ fontSize: 12, fill: 'var(--viz-axis)' }} axisLine={false} tickLine={false} tickMargin={8} tickFormatter={(d: string) => formatDay(d)} minTickGap={18} />
-                  <YAxis domain={['auto', 'auto']} tickFormatter={(v) => `${Math.round(v / 1000)}k`} width={48} tick={{ fontSize: 12, fill: 'var(--viz-axis)' }} axisLine={false} tickLine={false} />
+                  <YAxis domain={['auto', 'auto']} tickFormatter={kTicks(history.flatMap((h) => [h.amazon, h.noon]))} width={52} allowDecimals tick={{ fontSize: 12, fill: 'var(--viz-axis)' }} axisLine={false} tickLine={false} />
                   <Tooltip formatter={(v) => formatPrice(Number(v))}
                     contentStyle={{ background: 'var(--tooltip-bg)', border: '1px solid var(--line)', borderRadius: 12, fontSize: 12, color: 'var(--ink)' }}
                     labelStyle={{ color: 'var(--ink)', fontWeight: 600 }} itemStyle={{ color: 'var(--ink)' }} />

@@ -1,3 +1,4 @@
+import { usePageTitle } from '../lib/usePageTitle';
 import { Link } from 'react-router-dom';
 import {
   ArrowRightIcon, ArrowsLeftRightIcon, CheckCircleIcon, ClockIcon, MagnifyingGlassIcon, ScalesIcon, ShieldCheckIcon,
@@ -64,6 +65,7 @@ function LiveCard({ g }: { g: ProductGroup | null }) {
 }
 
 export function Home({ groups, loading }: { groups: ProductGroup[]; loading: boolean }) {
+  usePageTitle();
   const insights = useInsights();
   const matched = groups.filter((g) => g.onBothStores).sort((a, b) => b.savings - a.savings);
   const featured = matched[0] ?? null;

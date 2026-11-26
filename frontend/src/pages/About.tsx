@@ -1,3 +1,4 @@
+import { usePageTitle } from '../lib/usePageTitle';
 import { Link } from 'react-router-dom';
 import { CheckCircleIcon, GithubLogoIcon } from '@phosphor-icons/react';
 import { Reveal } from '../components/Reveal';
@@ -10,6 +11,7 @@ const PIPELINE: [string, string][] = [
 ];
 
 export function About() {
+  usePageTitle('About');
   return (
     <div className="container page about-page">
       <section className="about-hero">

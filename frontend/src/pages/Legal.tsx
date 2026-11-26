@@ -1,9 +1,11 @@
+import { usePageTitle } from '../lib/usePageTitle';
 import { Link } from 'react-router-dom';
 
 const UPDATED = '25 November 2026';
 const REPO = 'https://github.com/alisaad006/CrossPrice';
 
 export function Privacy() {
+  usePageTitle('Privacy policy');
   return (
     <div className="container page">
       <header className="legal-head">
@@ -31,6 +33,7 @@ export function Privacy() {
 }
 
 export function Terms() {
+  usePageTitle('Terms of use');
   return (
     <div className="container page">
       <header className="legal-head">

@@ -22,7 +22,7 @@ export function SearchBar({ initial = '', cta = 'Search', id }: { initial?: stri
         type="search"
         value={value}
         onChange={(e) => setValue(e.target.value)}
-        placeholder="iPhone 16, Galaxy A56, Redmi Note 15…"
+        placeholder="Try Galaxy A56 or iPhone 16"
         aria-label="Search phones"
       />
       <button className="search-submit" type="submit" aria-label={cta}>
