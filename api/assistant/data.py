@@ -4,6 +4,8 @@ Every question is built from segments: plain text (tag O) or a slot (MODEL, STOR
 Each segment is tokenised on its own, so the tags line up exactly with text.tokenize().
 """
 import random
+from .catalog import CATALOG_MODELS
+from .eval_v2 import HELD_OUT_MODELS
 import re
 from .text import tokenize
 from . import vocab as V
@@ -37,7 +39,61 @@ def model_surface(r, lang, model):
     return s
 
 
-ANDROID = [(b, m) for b, ms in V.ANDROID_MODELS.items() for m in ms]
+ANDROID = sorted({(b, m) for b, ms in V.ANDROID_MODELS.items() for m in ms} |
+                 {(b, m) for b, ms in CATALOG_MODELS.items() for m in ms if m not in HELD_OUT_MODELS})
+_HELD = {m.lower() for m in HELD_OUT_MODELS}
+
+# Each brand's naming pattern, so the model learns how a name is built rather than a fixed list: a phone listed
+# tomorrow ("Galaxy A58", "Redmi Note 18 Pro") is read the same way. Held-out test phones are never produced.
+def _n(r, lo, hi): return str(r.randint(lo, hi))
+SYNTH = {
+    "Samsung": [lambda r: f"Galaxy {pick(r, 'AAAMSF')}{r.randint(0, 99):02d}" + pick(r, ['', '', '', 's', ' FE', ' Plus', ' Ultra', ' Edge', ' 5G']),
+                lambda r: f"Galaxy Z {pick(r, ['Fold', 'Flip'])} {_n(r, 5, 12)}" + pick(r, ['', '', ' FE', ' Ultra'])],
+    "Xiaomi": [lambda r: f"Redmi {_n(r, 9, 20)}" + pick(r, ['', 'C', 'A', ' Pro', 'T']),
+               lambda r: f"Redmi Note {_n(r, 9, 20)}" + pick(r, ['', ' Pro', ' Pro+', ' Pro Max', 'S', ' 5G']),
+               lambda r: f"Redmi A{_n(r, 1, 9)}" + pick(r, ['', ' Pro', '+']),
+               lambda r: f"Poco {pick(r, 'XFMC')}{_n(r, 3, 12)}" + pick(r, ['', ' Pro', ' Ultra', ' Pro Max', ' GT']),
+               lambda r: f"Xiaomi {_n(r, 12, 19)}" + pick(r, ['', 'T', 'T Pro', ' Ultra', ' Pro', ' Lite'])],
+    "Oppo": [lambda r: f"Oppo A{_n(r, 1, 99)}" + pick(r, ['', '', 'x', 's', 't', 'k', ' Pro', ' 5G']),
+             lambda r: f"Oppo Reno {_n(r, 7, 18)}" + pick(r, ['', ' F', ' Pro', ' Pro+', 'T', ' Lite']),
+             lambda r: f"Oppo Find X{_n(r, 5, 12)}" + pick(r, ['', ' Pro', ' Ultra', ' Neo']),
+             lambda r: f"Oppo Find N{_n(r, 2, 6)}" + pick(r, ['', ' Flip'])],
+    "Huawei": [lambda r: f"Huawei nova {_n(r, 9, 18)}" + pick(r, ['', 'i', 's', 'e', ' Pro', ' Max', 's Pro', ' Ultra', ' SE']),
+               lambda r: f"Huawei nova Y{_n(r, 60, 99)}" + pick(r, ['', 's']),
+               lambda r: f"Huawei Pura {_n(r, 60, 99)}" + pick(r, ['', ' Pro', ' Ultra', ' Pro+']),
+               lambda r: f"Huawei Mate {pick(r, ['X', ''])}{_n(r, 5, 80)}" + pick(r, ['', ' Pro', ' Pro+', ' RS'])],
+    "Honor": [lambda r: f"Honor X{_n(r, 5, 9)}{pick(r, 'abcdef')}" + pick(r, ['', '', ' Plus', ' Pro', ' Smart', ' 5G']),
+              lambda r: f"Honor {r.choice([50, 70, 90, 200, 300, 400, 500, 600, 700])}" + pick(r, ['', ' Pro', ' Lite', ' Smart']),
+              lambda r: f"Honor Magic {_n(r, 5, 10)}" + pick(r, ['', ' Pro', ' Lite', ' RSR']),
+              lambda r: f"Honor Magic V{_n(r, 2, 8)}",
+              lambda r: f"Honor Play {_n(r, 7, 60)}" + pick(r, ['', 'a', 'c', ' Plus'])],
+    "Realme": [lambda r: f"Realme {_n(r, 10, 20)}" + pick(r, ['', ' Pro', ' Pro+', 'T', 't', ' 5G']),
+               lambda r: f"Realme C{_n(r, 30, 120)}" + pick(r, ['', '', 's', 'x', 'i', 'y', ' Pro']),
+               lambda r: f"Realme Note {_n(r, 50, 90)}" + pick(r, ['', 'x']),
+               lambda r: f"Realme Narzo {_n(r, 50, 90)}" + pick(r, ['', 'a', 'i', ' Pro', 'i Prime']),
+               lambda r: f"Realme GT {_n(r, 5, 9)}" + pick(r, ['', ' Pro', 'T'])],
+    "Vivo": [lambda r: f"Vivo V{_n(r, 20, 90)}" + pick(r, ['', '', 'e', ' Lite', ' FE', ' Pro', ' 5G']),
+             lambda r: f"Vivo Y{r.choice([_n(r, 1, 9).zfill(2), _n(r, 11, 99), _n(r, 100, 600)])}" + pick(r, ['', '', 's', 'd', 'e', 's Pro', ' Pro']),
+             lambda r: f"Vivo X{r.choice([_n(r, 90, 99), _n(r, 100, 300)])}" + pick(r, ['', ' Pro', ' FE', ' Ultra'])],
+    "Infinix": [lambda r: f"Infinix Hot {_n(r, 40, 80)}" + pick(r, ['', '', 'i', ' Pro', ' Pro+', 's']),
+                lambda r: f"Infinix Note {_n(r, 30, 70)}" + pick(r, ['', 's', ' Pro', ' Pro+', ' VIP']),
+                lambda r: f"Infinix Smart {_n(r, 7, 30)}" + pick(r, ['', ' Plus', ' HD', ' Pro']),
+                lambda r: f"Infinix GT {_n(r, 10, 60)}" + pick(r, [' Pro', '']),
+                lambda r: f"Infinix Zero {_n(r, 30, 60)}" + pick(r, ['', ' Ultra', ' Pro', ' Flip'])],
+}
+
+
+def synth_model(r):
+    """A made-up but realistic name in one brand's pattern; never one of the held-out test phones."""
+    while True:
+        brand = pick(r, list(SYNTH))
+        name = pick(r, SYNTH[brand])(r)
+        if name.lower() not in _HELD:
+            return brand, name
+
+
+def android_pick(r):
+    return synth_model(r) if r.random() < 0.45 else pick(r, ANDROID)
 BRAND_SURFACE = {
     "Samsung": {"en": ["samsung", "Samsung", "galaxy"], "ar": ["سامسونج", "جالاكسي"], "fr": ["samsung"]},
     "Xiaomi": {"en": ["xiaomi", "redmi", "Xiaomi"], "ar": ["شاومي", "ريدمي"], "fr": ["xiaomi", "redmi"]},
@@ -69,6 +125,10 @@ def android_surface(r, lang, brand, model):
         low = w.lower()
         if lang == "ar" and low in V.LAT_TO_AR and r.random() < 0.75:
             out.append(V.LAT_TO_AR[low])
+        elif lang == "ar" and re.fullmatch(r"[a-z]\d+[a-z]?", low) and low[0] in V.AR_LETTER and r.random() < 0.3:
+            m = re.fullmatch(r"([a-z])(\d+)([a-z]?)", low)     # "s26" -> "اس 26", "x9c" -> "اكس 9 سي"
+            tail = (" " + V.AR_LETTER.get(m.group(3), m.group(3))) if m.group(3) else ""
+            out.append(f"{V.AR_LETTER[m.group(1)]} {m.group(2)}{tail}")
         elif re.fullmatch(r"[a-z]\d+[a-z]?", low) and r.random() < 0.25:
             out.append(low[0] + " " + low[1:])                # "s 25"
         else:
@@ -85,8 +145,13 @@ def storage_surface(r, lang, gb):
 
 
 def price_surface(r, lang):
-    k = pick(r, [15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 70, 75, 80, 90, 100, 110, 120, 150])
+    k = pick(r, [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 18, 20, 22, 25, 28, 30, 35, 40, 45, 50, 55, 60, 70, 75, 80,
+                 90, 100, 110, 120, 150])
     style = r.random()
+    if style < 0.08:
+        return f"{k * 1000 + pick(r, [500, 999, 250])}"        # "7500", "12999"
+    if style < 0.16:
+        return f"{k}k"                                         # "15k" (normalise splits it)
     if style < 0.45:
         s = f"{k} {pick(r, V.THOUSAND[lang])}"
     elif style < 0.75:
@@ -97,8 +162,9 @@ def price_surface(r, lang):
     return (s + (" " + cur if cur and r.random() < 0.4 else "")).strip()
 
 
-BUDGET_WORDS = {"ar": ["تحت", "اقل من", "لحد", "في حدود", "بحد اقصي", "مايزيدش عن", "ب"], "en": ["under", "below", "less than", "up to", "max", "within", "for"],
-                "fr": ["ta7t", "a2al men", "le7ad", "fe 7dood"]}
+BUDGET_WORDS = {"ar": ["تحت", "اقل من", "لحد", "في حدود", "بحد اقصي", "مايزيدش عن", "ب", "ميزانيتي", "معايا"],
+                "en": ["under", "below", "less than", "up to", "max", "within", "for", "budget"],
+                "fr": ["ta7t", "a2al men", "le7ad", "fe 7dood", "b", "ma3aya"]}
 STORE_PREP = {"ar": ["في", "من", "علي"], "en": ["on", "at", "from", "in"], "fr": ["fe", "men", "3ala"]}
 
 
@@ -106,7 +172,7 @@ def product_segments(r, lang, need_model=True, allow_store=True, allow_budget=Fa
     """iPhone phrase with optional storage / condition / store / budget, in a natural order."""
     segs = []
     android = r.random() < 0.55
-    brand, model = pick(r, ANDROID) if android else ("Apple", pick(r, V.MODELS))
+    brand, model = android_pick(r) if android else ("Apple", pick(r, V.MODELS))
     cond_first = r.random() < (0.22 if lang == "en" else 0.08)
     if cond_first:
         c = pick(r, list(V.COND))
@@ -233,6 +299,48 @@ MORE = {
          "show me every {P}", "what can {Pr} buy me"],
   "fr": ["ma3aya {Pr}", "budget {Pr}", "iphonat ta7t {Pr}", "ageeb eh b {Pr}"]},
 }
+# v3.7: brands, budgets, ranges, conditions and the site itself (26 Nov 2026)
+MORE2 = {
+ "cheapest": {
+  "ar": ["ارخص موبايل {BR}", "ارخص {BR}", "ارخص تليفون {BR} في {S}", "معايا {Pr} وعايز {BR} ايه ارخص حاجه", "ميزانيتي {Pr} عايز {BR} ارخص حاجه",
+         "ارخص {BR} {B}", "ارخص موبايل في الموقع", "ايه ارخص حاجه عندكم", "بص انا ميزانيتي {Pr} وعايز {BR} ايه ارخص حاجه",
+         "ممكن تقولي ارخص {P} فين", "لو سمحت عايز اعرف ارخص {P} موجود", "ارخص {C} {P}"],
+  "en": ["cheapest {BR} phone", "cheapest {BR}", "what's the cheapest {BR}", "cheapest {BR} {B}", "cheapest {BR} on {S}", "cheapest phone on the site",
+         "my budget is {Pr} what is the cheapest {BR}", "cheapest {C} {P}", "{P} {C} cheapest", "cheapest {BR} right now"],
+  "fr": ["arkhas {BR}", "arkhas {BR} {B}", "arkhas mobile {BR}", "3ayez arkhas {BR}"]},
+ "price": {
+  "ar": ["السلام عليكم كنت عايز اعرف سعر {P} كام", "انا محتار بس الاول قولي بكام {P}", "{P} بكام وفين ارخص", "ممكن اعرف {P} بكام"],
+  "en": ["how much is the {P}", "{P} how much", "what's the {P} going for"],
+  "fr": ["{P} bkam", "el {P} bkam"]},
+ "compare": {
+  "ar": ["لو هشتري {P} اشتريه من امازون ولا نون احسن", "لو سمحت قارنلي سعر {P} بين امازون ونون", "{P} اشتريه منين امازون ولا نون",
+         "{P} انهي متجر ارخص", "قارن سعر {P} بين امازون ونون"],
+  "en": ["{P} which store is cheaper", "is the {P} cheaper on amazon or noon", "{P} amazon vs noon which is cheaper"],
+  "fr": ["{P} amazon wala noon a7san", "{P} noon wala amazon arkhas"]},
+ "history": {
+  "ar": ["سعر {P} نزل ولا لسه", "{P} سعره بيطلع ولا بينزل", "{P} سعره اتغير الاسبوع ده", "هل سعر {P} هينزل ولا اشتري دلوقتي",
+         "كنت عايز اشتري {P} هل سعره هينزل", "{P} سعره نزل ولا زي ما هو", "{P} السعر اتغير", "سعر {P} نزل الشهر ده"],
+  "en": ["has the {P} price dropped", "did the {P} get cheaper", "has the {P} gone down in price", "{P} price trend", "should i wait for {P} to drop"],
+  "fr": ["{P} el se3r nezel", "se3r {P} nezel wala la2"]},
+ "deals": {
+  "ar": ["فيه خصومات علي موبايلات {BR}", "عروض {BR}", "ايه اكتر موبايل نزل سعره", "ايه الموبايلات اللي سعرها نزل", "ايه اكبر خصم عندكم",
+         "فيه عروض علي {BR}", "احسن عروض {BR} النهارده", "ايه اكتر حاجه نزلت النهارده"],
+  "en": ["any good deals on {BR} phones", "biggest discounts on {BR}", "{BR} deals", "top price drops this week", "which phones dropped in price",
+         "best {BR} offers today", "biggest price drops today"],
+  "fr": ["feeh offers 3ala {BR}", "feeh takhfidat 3ala {BR}", "3orood {BR}", "eh akbar khasm"]},
+ "browse": {
+  "ar": ["موبايلات {B}", "عايز موبايل {BR} {B}", "موبايلات {BR} {B}", "ايه موبايلات {BR} اللي عندكم", "ايه موبايلات {BR} المتاحه",
+         "موبايل {BR} ميزانيتي {Pr}", "موبايلات {C}", "موبايلات {C} في {S}", "موبايلات من {Pr} لحد {Pr}", "موبايلات {BR} من {Pr} لحد {Pr}",
+         "موبايلات من {Pk} لحد {Pr}", "موبايلات {BR} من {Pk} لحد {Pr}", "{BR} من {Pk} ل {Pr}", "عايز {BR} من {Pk} لحد {Pr}",
+         "عايز {BR} في حدود {Pr}", "{BR} تحت {Pr}", "ايه المتاح من {BR}", "تليفونات {BR}"],
+  "en": ["phones {B}", "{BR} phones {B}", "show me {BR} phones", "{BR} phones", "{C} phones on {S}", "{C} phones {B}", "phones from {Pr} to {Pr}", "{BR} phones from {Pk} to {Pr}", "phones between {Pk} and {Pr}",
+         "{BR} phones between {Pr} and {Pr}", "{BR} under {Pr}", "what {BR} phones do you have", "list {BR} phones"],
+  "fr": ["3ayez mobile {B}", "3ayez mobile {BR} {B}", "mobilat {BR}", "mobilat {C}", "3ayez {BR} {B}", "mobilat {BR} men {Pk} le {Pr}"]},
+}
+for _intent, _langs in MORE2.items():
+    for _lang, _tpls in _langs.items():
+        T[_intent][_lang] = T[_intent][_lang] + _tpls
+
 for _intent, _langs in MORE.items():
     for _lang, _tpls in _langs.items():
         T[_intent][_lang] = T[_intent][_lang] + _tpls
@@ -245,30 +353,48 @@ OTHER_PARTS = {
                  "ساعدني في الواجب", "اكتبلي بوست", "ترجملي الجمله دي", "ازاي اعمل كيكه", "الدولار بكام", "الذهب بكام النهارده",
                  "صباح الفل", "مساء الفل", "صباح الخير", "مساء النور", "ايه الاخبار", "عامل ايه", "تمام", "اوك", "ههههه", "حلو", "طيب",
                  "تسلم", "تسلم يا معلم", "شكرا يا باشا", "متشكر", "باي", "سلام", "اهلا", "هاي", "ازيك", "انا زهقان", "عايز افسح فين",
-                 "اقرب مطعم فين", "النت بطيء", "الكهربا قطعت", "فيلم حلو اتفرج عليه", "اغنيه حلوه", "عندي امتحان بكره"]},
+                 "اقرب مطعم فين", "النت بطيء", "الكهربا قطعت", "فيلم حلو اتفرج عليه", "اغنيه حلوه", "عندي امتحان بكره",
+                 "انتو بتوصلوا لحد البيت", "بتبيعوا لابتوبات", "عندكم سماعات", "عندكم شواحن", "ازاي اشحن الموبايل بسرعه", "الموقع ده بتاع مين",
+                 "بتجيبوا الاسعار منين", "انتو تبع امازون", "ممكن ادفع كاش", "فيه ضمان", "ايه رايك في الماتش امبارح", "شكرا جدا", "شكرا يا معلم",
+                 "ازاي استخدم الموقع", "ممكن اكلم خدمه العملاء", "الموقع مش شغال", "عندكم ايربودز", "عندكم ساعات ذكيه"]},
  "en": {"open": ["", "", "hey", "so", "yo", "please"],
         "body": ["what time is it", "whats the weather", "what's up", "lol", "haha", "ok", "okay", "cool", "nice", "thx", "thanks", "ty",
                  "thank you so much", "bye", "see you", "good night", "who are you", "are you a bot", "who built you", "what can you do",
                  "tell me something funny", "tell me a joke", "can you help me with my homework", "write me a poem", "translate this to english",
                  "who won the game", "what's the dollar rate", "gold price today", "how do i make pasta", "recommend a movie",
-                 "i'm bored", "how old are you", "where are you from", "what's your favorite color", "good morning", "hello there"]},
+                 "i'm bored", "how old are you", "where are you from", "what's your favorite color", "good morning", "hello there",
+                 "what is crossprice", "how do you get the prices", "do you deliver", "do you sell laptops", "do you have airpods",
+                 "is this site legit", "how does this work", "can i pay cash", "is there a warranty", "who owns this site", "thanks a lot"]},
  "fr": {"open": ["", "ya basha", "bos"],
         "body": ["ezayak", "3amel eh", "shokran", "tamam", "enta meen", "el sa3a kam", "el gaw 3amel eh", "eh el akhbar", "hahaha", "salam",
                  "ahlan", "sa7 el nom", "mesa2 el kheir", "2ollii nokta"]},
 }
-BUDGET = {"ar": ["تحت {Pr}", "اقل من {Pr}", "في حدود {Pr}", "لحد {Pr}", "بحد اقصي {Pr}", "مايزيدش عن {Pr}", "تحت ال {Pr}", "في حدود ال {Pr}"],
-          "en": ["under {Pr}", "below {Pr}", "less than {Pr}", "up to {Pr}", "within {Pr}", "for {Pr}"],
-          "fr": ["ta7t {Pr}", "a2al men {Pr}", "le7ad {Pr}"]}
+BUDGET = {"ar": ["تحت {Pr}", "اقل من {Pr}", "في حدود {Pr}", "لحد {Pr}", "بحد اقصي {Pr}", "مايزيدش عن {Pr}", "تحت ال {Pr}", "في حدود ال {Pr}",
+                 "ميزانيتي {Pr}", "ب {Pr}", "معايا {Pr}"],
+          "en": ["under {Pr}", "below {Pr}", "less than {Pr}", "up to {Pr}", "within {Pr}", "for {Pr}", "budget {Pr}"],
+          "fr": ["ta7t {Pr}", "a2al men {Pr}", "le7ad {Pr}", "b {Pr}", "fe 7dood {Pr}"]}
 POLITE = {"ar": ["لو سمحت", "من فضلك", "يا باشا", "بسرعه", ""], "en": ["please", "pls", ""], "fr": ["law sama7t", "please", ""]}
 
 
 def _render(r, lang, template, intent):
     segs = []
-    pieces = template.replace("{B}", "\x00B\x00").replace("{P}", "\x00P\x00").replace("{Pr}", "\x00R\x00").split("\x00")
+    pieces = (template.replace("{BR}", "\x00BR\x00").replace("{B}", "\x00B\x00").replace("{P}", "\x00P\x00")
+              .replace("{Pr}", "\x00R\x00").replace("{Pk}", "\x00K\x00").replace("{C}", "\x00C\x00").replace("{S}", "\x00S\x00").split("\x00"))
     for p in pieces:
         if p == "P":
             segs += product_segments(r, lang, need_model=intent in ("compare", "price", "history") or r.random() < 0.8,
-                                     allow_store=intent in ("cheapest", "price"), allow_budget=intent in ("cheapest", "browse"))
+                                     allow_store=intent in ("cheapest", "price", "browse"), allow_budget=intent in ("cheapest", "browse"))
+        elif p == "K":                                    # the first number of a range, often bare: "من 10 لحد 20 الف"
+            segs.append((pick(r, ["5", "7", "8", "10", "12", "15", "20", "25", "30", "40"]), "PRICE"))
+        elif p == "BR":
+            b = pick(r, [k for k in BRAND_SURFACE if k != "Apple"] + ["Apple"])
+            segs.append((pick(r, BRAND_SURFACE[b][lang]), None))
+        elif p == "C":
+            c = pick(r, ["used", "refurbished", "refurbished", "new"])
+            segs.append((pick(r, V.COND[c][lang]), "COND"))
+        elif p == "S":
+            st = pick(r, list(V.STORE))
+            segs.append((pick(r, V.STORE[st][lang]), "STORE")) 
         elif p == "R":
             segs.append((price_surface(r, lang), "PRICE"))
         elif p == "B":

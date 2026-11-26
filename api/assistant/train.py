@@ -9,6 +9,7 @@ from .data import generate, INTENTS, TAGS
 from .model import Net, Assistant, sentence_features, token_features
 from .eval_set import EVAL
 from .eval_hard import DEV as HARD_DEV, TEST as HARD_TEST, DEV_BRANDS, TEST_BRANDS
+from .eval_v2 import DEV_V2, TEST_V2
 from . import nlu
 
 HERE = os.path.dirname(__file__)
@@ -32,7 +33,10 @@ def _spans(tags):
     return out
 
 
-def main(n=24000, seed=7, members=3):
+def main(n=None, seed=7, members=None):
+    # 26 Nov 2026: 64,000 questions (was 24,000) and 5 networks per ensemble (was 3); 96,000 scored the same, slower (env vars let a quick run use less)
+    n = n or int(os.environ.get("ASSISTANT_TRAIN_N", 64000))
+    members = members or int(os.environ.get("ASSISTANT_MEMBERS", 5))
     log = print
     t0 = time.time()
     data = generate(n, seed)
@@ -69,14 +73,15 @@ def main(n=24000, seed=7, members=3):
             misses.append({"q": q, "want": [want_intent, want], "got": [r["intent"], {k: v for k, v in r["entities"].items() if v}]})
     # harder hand-written set (eval_hard.py): DEV was used while improving the model, TEST never was
     hard = {}
-    for name, items in (("dev", HARD_DEV), ("test", HARD_TEST), ("brands_dev", DEV_BRANDS), ("brands_test", TEST_BRANDS)):
+    for name, items in (("dev", HARD_DEV), ("test", HARD_TEST), ("brands_dev", DEV_BRANDS), ("brands_test", TEST_BRANDS),
+                        ("v2_dev", DEV_V2), ("v2_test", TEST_V2)):
         good = 0
         for q, want_intent, want in items:
             r = nlu.parse(q, model)
             ok = r["intent"] in (want_intent if isinstance(want_intent, tuple) else (want_intent,)) and \
                 all(r["entities"].get(k) == v for k, v in want.items())
             good += ok
-            if not ok and name in ("test", "brands_test"):
+            if not ok and name in ("test", "brands_test", "v2_test"):
                 misses.append({"q": q, "set": name, "want": [want_intent, want],
                                "got": [r["intent"], {k: v for k, v in r["entities"].items() if v}]})
         hard[name] = round(good / len(items), 4)
@@ -87,6 +92,7 @@ def main(n=24000, seed=7, members=3):
               "hard_questions": len(HARD_DEV) + len(HARD_TEST), "hard_dev_correct": hard["dev"], "hard_test_correct": hard["test"],
               "brand_questions": len(DEV_BRANDS) + len(TEST_BRANDS), "brands_dev_correct": hard["brands_dev"],
               "brands_test_correct": hard["brands_test"],
+              "v2_questions": len(DEV_V2) + len(TEST_V2), "v2_dev_correct": hard["v2_dev"], "v2_test_correct": hard["v2_test"],
               "seconds": round(time.time() - t0, 1),
               "misses": misses}
     model.save(os.path.join(HERE, "model.npz"), {k: v for k, v in report.items() if k != "misses"})

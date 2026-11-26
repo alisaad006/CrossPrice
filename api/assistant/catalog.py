@@ -1,0 +1,12 @@
+"""Real phone names from the site's catalog on 25 Nov 2026 (Silver/Gold model names), used as training names.
+eval_v2.HELD_OUT_MODELS are left out on purpose: TEST_V2 measures phones the model has never seen."""
+CATALOG_MODELS = {
+    "Honor": ['Honor 400 Pro', 'Honor 50 Lite', 'Honor 600', 'Honor 600 Pro', 'Honor Magic V5', 'Honor Magic V6', 'Honor Play 20a', 'Honor X5c', 'Honor X5c Plus', 'Honor X6c', 'Honor X6e', 'Honor X7d', 'Honor X7e', 'Honor X7e Plus', 'Honor X8d', 'Honor X9b', 'Honor X9c', 'Honor X9c Smart', 'Honor X9e Pro'],
+    "Huawei": ['Huawei nova 14i', 'Huawei nova 15 Max', 'Huawei nova 16s'],
+    "Infinix": ['Infinix GT 30 Pro', 'Infinix Hot 60', 'Infinix Hot 60 Pro', 'Infinix Hot 60 Pro+', 'Infinix Hot 60i', 'Infinix Note 50', 'Infinix Note 50s', 'Infinix Note 60', 'Infinix Note Edge', 'Infinix Smart 10', 'Infinix Smart 20'],
+    "Oppo": ['Oppo A2 Pro', 'Oppo A3', 'Oppo A5', 'Oppo A6', 'Oppo A6 Pro', 'Oppo A6t', 'Oppo A79', 'Oppo Reno 11', 'Oppo Reno 12 F', 'Oppo Reno 14 F', 'Oppo Reno 15', 'Oppo Reno 15 F', 'Oppo Reno 15 Pro', 'Oppo Reno 16', 'Oppo Reno 16 F', 'Oppo Reno 8t'],
+    "Realme": ['Realme 14', 'Realme 14 Pro', 'Realme 15', 'Realme 15 Pro', 'Realme 15t', 'Realme 16', 'Realme 16 Pro', 'Realme C100', 'Realme C100i', 'Realme C100x', 'Realme C30s', 'Realme C71', 'Realme C75', 'Realme C75x', 'Realme C85 Pro', 'Realme Narzo 50a', 'Realme Narzo 50i Prime', 'Realme Note 60x', 'Realme Note 70'],
+    "Samsung": ['Galaxy A03', 'Galaxy A04s', 'Galaxy A07', 'Galaxy A07s', 'Galaxy A16', 'Galaxy A17', 'Galaxy A18', 'Galaxy A26', 'Galaxy A27', 'Galaxy A34', 'Galaxy A35', 'Galaxy A36', 'Galaxy A53', 'Galaxy A56', 'Galaxy A73', 'Galaxy M33', 'Galaxy M34', 'Galaxy S25 FE', 'Galaxy S25 Ultra', 'Galaxy S26', 'Galaxy S26 FE', 'Galaxy S26 Plus', 'Galaxy Z Fold 7', 'Galaxy Z Fold 8', 'Galaxy Z Fold 8 Ultra'],
+    "Vivo": ['Vivo V25e', 'Vivo V30', 'Vivo V50 Lite', 'Vivo V60', 'Vivo V60 Lite', 'Vivo V70', 'Vivo V80', 'Vivo Y04', 'Vivo Y05', 'Vivo Y05e', 'Vivo Y11d', 'Vivo Y19s Pro', 'Vivo Y21', 'Vivo Y21d', 'Vivo Y27s', 'Vivo Y31'],
+    "Xiaomi": ['Poco C71', 'Poco C85', 'Poco F8 Pro', 'Poco F8 Ultra', 'Poco X7 Pro', 'Poco X8 Pro Max', 'Redmi 15', 'Redmi 15C', 'Redmi 17', 'Redmi A5', 'Redmi A7', 'Redmi A7 Pro', 'Redmi Note 12 Pro', 'Redmi Note 12S', 'Redmi Note 13 Pro', 'Redmi Note 14 Pro', 'Redmi Note 14 Pro+', 'Redmi Note 15', 'Redmi Note 15 Pro', 'Redmi Note 15 Pro+', 'Redmi Note 17', 'Redmi Note 17 Pro Max', 'Xiaomi 17T'],
+}

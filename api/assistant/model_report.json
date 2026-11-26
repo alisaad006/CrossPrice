@@ -1,15 +1,59 @@
 {
-  "ensemble_members": 3,
-  "trained_on": 21600,
-  "held_out": 2400,
-  "held_out_intent_accuracy": 0.9996,
-  "held_out_slot_f1": 0.9997,
+  "ensemble_members": 5,
+  "trained_on": 57600,
+  "held_out": 6400,
+  "held_out_intent_accuracy": 0.9991,
+  "held_out_slot_f1": 0.9988,
   "hand_written_questions": 60,
   "hand_written_intent_accuracy": 1.0,
   "hand_written_entities_correct": 1.0,
   "hard_questions": 176,
   "hard_dev_correct": 1.0,
   "hard_test_correct": 1.0,
-  "seconds": 95.3,
-  "misses": []
+  "brand_questions": 50,
+  "brands_dev_correct": 1.0,
+  "brands_test_correct": 1.0,
+  "v2_questions": 177,
+  "v2_dev_correct": 1.0,
+  "v2_test_correct": 0.9773,
+  "seconds": 488.3,
+  "misses": [
+    {
+      "q": "ارخص جالاكسي s25 ف اي ٢٥٦ جيجا",
+      "set": "v2_test",
+      "want": [
+        "cheapest",
+        {
+          "model": "Galaxy S25 FE",
+          "storage_gb": 256
+        }
+      ],
+      "got": [
+        "cheapest",
+        {
+          "model": "Galaxy S25",
+          "brand": "Samsung",
+          "storage_gb": 256
+        }
+      ]
+    },
+    {
+      "q": "كام تمن انفينكس زيرو 40",
+      "set": "v2_test",
+      "want": [
+        "price",
+        {
+          "model": "Infinix Zero 40"
+        }
+      ],
+      "got": [
+        "price",
+        {
+          "brand": "Infinix",
+          "condition": "new",
+          "max_price": 40000
+        }
+      ]
+    }
+  ]
 }

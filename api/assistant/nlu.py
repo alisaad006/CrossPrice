@@ -46,15 +46,17 @@ def read_android(words):
     """'ريدمي نوت 14 برو plus' -> ('Redmi Note 14 Pro+', 'Xiaomi'); 'a 56' -> ('Galaxy A56', 'Samsung').
     Uses the same naming rules as Silver (transform/cleaning.py), so the name matches the warehouse."""
     from transform.cleaning import _android_model
-    lat = [V.AR_TO_LAT.get(w, w) for w in words]
+    lat = [V.AR_TO_LAT.get(w, V.LETTER_AR.get(w, w)) for w in words]   # "اس 26" -> "s 26" (only inside a model name)
     brand = next((_ANDROID_LINE[w] for w in lat if w in _ANDROID_LINE), None)
     text = " ".join(lat)
     if brand is None and re.search(r"(?:^|\s)[asmz]\d{2}\b", text):
         brand = "Samsung"                                   # "a56", "s25 ultra" with no brand word (glued only: "on a 16 plus" is an iPhone)
     if brand is None:
         return None, None
+    text = re.sub(r"\b([a-z]) (\d{1,3})\b", r"\1\2", text)              # "f 8" -> "f8", "x 9" -> "x9" (letters typed apart)
+    text = re.sub(r"\b([a-z]{1,2}\d{1,3}) ([a-ei-y])\b(?!\s*\d)", r"\1\2", text)   # "x9 d" -> "x9d", "y31 d" -> "y31d"
     text = re.sub(r"\bpro plus\b", "pro+", text)
-    text = re.sub(r"\b(\d+)\s*([cistxe])\b(?!\s*\d)", r"\1\2", text)    # "15 c" -> "15c", "13 i" -> "13i" (not Reno 14 F)
+    text = re.sub(r"\b(\d+)\s*([acdistxe])\b(?!\s*\d)", r"\1\2", text)    # "15 c" -> "15c", "13 i" -> "13i" (not Reno 14 F)
     first = _BRAND_FIRST_WORD[brand]
     text = re.sub(r"\b([asmz])(\d{2})\b", r"\1 \2", text)
     title = f"{first} {text}" if first and not text.startswith(first.split()[0]) else text
@@ -114,6 +116,7 @@ def parse(question: str, model: Assistant = None):
     intent, conf, tags = model.predict(tokens)
     ent = {"model": None, "exact_model": False, "brand": None, "storage_gb": None, "condition": None, "store": None,
            "max_price": None, "min_price": None}
+    prices = []
     for kind, words in spans(tokens, tags):
         if kind == "MODEL" and ent["model"] is None:
             android, brand = read_android(words)
@@ -130,10 +133,15 @@ def parse(question: str, model: Assistant = None):
         elif kind == "PRICE":
             v = read_price(words)
             if v:
+                prices.append(v)
                 i = tokens.index(words[0])
                 before = set(tokens[max(0, i - 3):i])
                 low = before & V.MIN_WORDS or (before & V.BETWEEN_WORDS and ent["min_price"] is None)
                 ent["min_price" if low else "max_price"] = v
+    if len(prices) >= 2 and ent["min_price"] is None:          # "من 10 لحد 20 الف", "from 5k to 8k": a range
+        lo, hi = min(prices[:2]), max(prices[:2])
+        if lo < hi:
+            ent["min_price"], ent["max_price"] = lo, hi
     if ent["brand"] is None:
         ent["brand"] = brand_of(tokens) or ("Apple" if ent["model"] and ent["model"].startswith("iPhone") else None)
     ent["unsupported_brand"] = bool(set(tokens) & V.NOT_SOLD_BRANDS)

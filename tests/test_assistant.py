@@ -238,3 +238,44 @@ def test_hard_test_set():
         if r["intent"] != want_intent or any(r["entities"].get(k) != v for k, v in want.items()):
             bad.append(q)
     assert len(bad) <= 2, bad          # 100 % today; allow a little room for retraining noise
+
+
+# ---------------------------------------------------------------- v3.7 (26 Nov 2026)
+@pytest.mark.parametrize("words, model", [
+    ("بوكو اف 8 برو", "Poco F8 Pro"), ("جالاكسي اس 26 بلس", "Galaxy S26 Plus"), ("هونر اكس 9 سي", "Honor X9c"),
+    ("honor x 9 d", "Honor X9d"), ("vivo y 31 d", "Vivo Y31d"), ("realme narzo 50 a", "Realme Narzo 50a"),
+    ("oppo reno 14 f", "Oppo Reno 14 F"), ("galaxy a 07 s", "Galaxy A07s"),
+])
+def test_android_names_with_letters_apart_or_in_arabic(words, model):
+    assert nlu.read_android(words.split())[0] == model
+
+
+def test_two_prices_are_a_range():
+    e = nlu.parse("موبايلات هونر من 10 لحد 20 الف")["entities"]
+    assert (e["min_price"], e["max_price"], e["brand"]) == (10000, 20000, "Honor")
+
+
+def test_feminine_and_plural_conditions():
+    assert nlu.parse("موبايلات مستعمله")["entities"]["condition"] == "used"
+    assert nlu.parse("موبايلات متجدده في امازون")["entities"]["condition"] == "refurbished"
+
+
+def test_generator_never_produces_a_held_out_phone():
+    import random
+    from api.assistant.data import ANDROID, synth_model
+    from api.assistant.eval_v2 import HELD_OUT_MODELS
+    held = {m.lower() for m in HELD_OUT_MODELS}
+    assert not any(m.lower() in held for _, m in ANDROID)
+    r = random.Random(1)
+    assert not any(synth_model(r)[1].lower() in held for _ in range(20000))
+
+
+def test_trained_model_on_new_question_set():
+    from api.assistant.eval_v2 import DEV_V2, TEST_V2
+    def score(items):
+        ok = 0
+        for q, wi, want in items:
+            r = nlu.parse(q)
+            ok += r["intent"] in (wi if isinstance(wi, tuple) else (wi,)) and all(r["entities"].get(k) == v for k, v in want.items())
+        return ok / len(items)
+    assert score(DEV_V2) >= 0.95 and score(TEST_V2) >= 0.93

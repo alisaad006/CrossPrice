@@ -19,11 +19,11 @@ VARIANT = {"pro": {"en": ["pro", "Pro"], "ar": ["برو", "بروو"], "fr": ["p
 GB = {"en": ["gb", "GB", "giga", " gb", "g"], "ar": ["جيجا", "جيجابايت", "جيجا بايت", "جيبي", "gb"], "fr": ["giga", "gb", "g"]}
 TB = {"en": ["tb", "TB", "tera"], "ar": ["تيرا", "تيرابايت", "tb"], "fr": ["tera", "tb"]}
 COND = {"new": {"en": ["new", "brand new", "sealed"], "ar": ["جديد", "جديده", "متبرشم", "زيرو", "زيرو متبرشم"], "fr": ["gedid", "gdid", "zero"]},
-        "used": {"en": ["used", "second hand", "pre owned"], "ar": ["مستعمل", "استعمال", "مستخدم", "كسر زيرو"], "fr": ["mosta3mal", "used"]},
-        "refurbished": {"en": ["refurbished", "renewed", "refurb"], "ar": ["مجدد", "ريفيربيشد", "متجدد", "رفربش"], "fr": ["refurbished", "mogaded"]}}
+        "used": {"en": ["used", "second hand", "pre owned"], "ar": ["مستعمل", "استعمال", "مستخدم", "كسر زيرو", "مستعمله", "مستعملين", "مستعمله نضيفه"], "fr": ["mosta3mal", "used"]},
+        "refurbished": {"en": ["refurbished", "renewed", "refurb"], "ar": ["مجدد", "ريفيربيشد", "متجدد", "رفربش", "متجدده", "مجدده", "متجددين"], "fr": ["refurbished", "mogaded"]}}
 STORE = {"amazon": {"en": ["amazon", "Amazon", "amazon.eg", "amazon egypt"], "ar": ["امازون", "أمازون", "امزون"], "fr": ["amazon"]},
          "noon": {"en": ["noon", "Noon", "noon.com"], "ar": ["نون"], "fr": ["noon", "non"]}}
-THOUSAND = {"en": ["k", "thousand", "000"], "ar": ["الف", "ألف", "الاف", "k"], "fr": ["alf", "k"]}
+THOUSAND = {"en": ["k", "thousand", "000"], "ar": ["الف", "ألف", "الاف", "k", "آلاف"], "fr": ["alf", "k", "alaf", "elf"]}
 POUND = {"en": ["egp", "pounds", "le", ""], "ar": ["جنيه", "ج", "جنية", ""], "fr": ["geneh", "egp", ""]}
 
 # --- reading surface forms back (used by the normaliser in nlu.py; all already text.normalise()d)
@@ -35,11 +35,12 @@ COND_READ = {"new": "new", "brand": "new", "sealed": "new", "جديد": "new", "
              "used": "used", "second": "used", "pre": "used", "owned": "used", "مستعمل": "used", "استعمال": "used", "مستخدم": "used",
              "كسر": "used", "mosta3mal": "used",
              "refurbished": "refurbished", "renewed": "refurbished", "refurb": "refurbished", "مجدد": "refurbished",
-             "ريفيربيشد": "refurbished", "متجدد": "refurbished", "رفربش": "refurbished", "mogaded": "refurbished"}
+             "ريفيربيشد": "refurbished", "متجدد": "refurbished", "رفربش": "refurbished", "mogaded": "refurbished",
+             "مستعمله": "used", "مستعملين": "used", "متجدده": "refurbished", "مجدده": "refurbished", "متجددين": "refurbished"}
 STORE_READ = {"amazon": "amazon", "امازون": "amazon", "امزون": "amazon", "eg": None, "egypt": None,
               "noon": "noon", "نون": "noon", "non": "noon", "com": None}
 TB_WORDS = {"tb", "tera", "تيرا", "تيرابايت"}
-THOUSAND_WORDS = {"k", "thousand", "الف", "الاف", "alf"}
+THOUSAND_WORDS = {"k", "thousand", "الف", "الاف", "alf", "alaf", "elf", "thousands"}
 MIN_WORDS = {"فوق", "اكتر", "اكثر", "above", "over", "more", "min", "minimum", "starting"}
 BETWEEN_WORDS = {"between", "بين", "ma", "ben"}       # "between 30k and 40k": the first number is the minimum
 
@@ -85,4 +86,9 @@ LAT_TO_AR = {"samsung": "سامسونج", "galaxy": "جالاكسي", "xiaomi": 
              "honor": "هونر", "magic": "ماجيك", "realme": "ريلمي", "vivo": "فيفو", "infinix": "انفينكس", "hot": "هوت",
              "smart": "سمارت", "ultra": "الترا", "lite": "لايت", "fold": "فولد", "flip": "فليب", "pro": "برو", "plus": "بلس",
              "edge": "ايدج"}
+# model letters said in Arabic ("سامسونج اس 26", "بوكو اف 8", "هونر اكس 9"): read only inside a model name, where "اي"/"في" can't mean "any"/"in"
+LETTER_AR = {"اس": "s", "اف": "f", "اي": "a", "ايه": "a", "ام": "m", "اكس": "x", "سي": "c", "واي": "y", "زد": "z", "جي": "g",
+             "تي": "t", "في": "v", "نارزو": "narzo", "زيرو": "zero", "بلاي": "play", "ماجك": "magic"}
+# how the generator says a model letter in Arabic (one spelling each)
+AR_LETTER = {"s": "اس", "f": "اف", "a": "اي", "m": "ام", "x": "اكس", "c": "سي", "y": "واي", "z": "زد", "g": "جي", "t": "تي", "v": "في"}
 NOT_SOLD_BRANDS = {"pixel", "بيكسل", "nokia", "نوكيا", "motorola", "موتورولا", "tecno", "تكنو", "oneplus", "ون بلس", "google"}

@@ -35,11 +35,11 @@ Character n-grams make it tolerant to spelling: “iphon”, “ايفن” and 
 Training is written by hand: forward pass, backpropagation (checked against numerical gradients in the tests),
 Adam optimiser, mini-batches, feature dropout.
 
-**Ensemble:** three intent networks and three slot networks are trained on the same data from different random
+**Ensemble:** five intent networks and five slot networks (three before v3.7.0) are trained on the same data from different random
 starts, and their probabilities are averaged. One network alone scores 98.9–100 % on the hard test set depending
-on the seed; the average of three is 100 % and no longer depends on that luck.
+on the seed; the average is 100 % and no longer depends on that luck.
 
-**The data** (`api/assistant/data.py`): ~24,000 labelled questions generated from templates in three languages,
+**The data** (`api/assistant/data.py`): 64,000 labelled questions (24,000 before v3.7.0) generated from templates in three languages,
 with every phone in the catalogue, storage sizes, conditions, stores, budgets, polite words and random typos.
 Several ways to ask each thing (Egyptian, English, Franco), the condition before or after the phone, stores with or
 without "on/في", and a large mix of chit-chat for "other" (some of it with words like كام and النهارده).
@@ -53,7 +53,9 @@ without "on/في", and a large mix of chit-chat for "other" (some of it with wor
 | **Hard hand-written questions, test half (88, `eval_hard.py`)** | **100 %** intent and entities (was 88.6 % before v3.3.0) |
 | Hard hand-written questions, dev half (88) | 100 % (used while improving, so not an honest score) |
 | **Other brands, test half (25, `eval_hard.py`)** | **100 %** |
-| Training time | ~95 s on a laptop CPU (3 + 3 networks) |
+| **Third set, test half (88, `eval_v2.py`), incl. 25 phones never seen in training** | **97.7 %** (was 86.4 %) · new phones 25 / 25 |
+| Third set, dev half (89) | 100 % (was 91.0 %; used while improving) |
+| Training time | ~8 min on one CPU core (5 + 5 networks, 57,600 questions); runs while `docker compose build api` |
 
 **How the accuracy was raised (v3.3.0).** The first 60 questions said 100 %, so a harder set of 176 was written to
 look like what people really type: slang, typos, glued words (“15promax”, “للايفون”), Arabic digits, chit-chat.
@@ -91,3 +93,30 @@ docker compose up -d --build api       # the Docker build trains the model itsel
   Nokia, Tecno ...) get a polite “we don't cover that brand yet”.
 - One phone per question (“15 or 16?” answers about one of them).
 - It does not chat about other topics; it is a price assistant.
+
+
+## Bigger training (v3.7.0, 26 Nov 2026)
+
+The first two sets had both reached 100 %, so they could no longer show whether a change helped. A third set of 177
+questions (`eval_v2.py`) was written first, before any change, and split the same way (dev to improve, test only
+measured). It found two real gaps:
+
+- **Phone names.** The generator only knew ~80 Android phones, but the site sold 184 models on 25 Nov: 125 of them
+  (68 %) had never appeared in training. Training now uses the real catalogue (`catalog.py`) plus names generated in
+  each brand's pattern (`SYNTH` in `data.py`: "Galaxy A58", "Redmi Note 18 Pro", "Honor X9e Plus"...), so the model
+  learns how a name is built instead of a list. **25 real phones are kept out of training on purpose**
+  (`HELD_OUT_MODELS`) and appear only in the test half: all 25 are read correctly.
+- **Phrasing.** Model letters said in Arabic ("جالكسي اس 26 بلس", "بوكو اف 8 برو"), Android budgets from 3,000 and
+  "15k" / "7 alaf", price ranges ("من 10 لحد 20 الف" sets min and max), "مستعمله" / "متجدده", brand deals
+  ("فيه خصومات علي سامسونج"), and questions about the site itself ("what is crossprice", "بتوصلوا البيت").
+
+| | before | after |
+| --- | --- | --- |
+| Third set, test half (88) | 86.4 % | **97.7 %** |
+| Third set, dev half (89) | 91.0 % | 100 % |
+| Every older set | 100 % | 100 % |
+
+96,000 questions scored the same as 64,000 and took 50 % longer, so 64,000 is the default
+(`ASSISTANT_TRAIN_N` and `ASSISTANT_MEMBERS` change it for a quick run).
+The two test misses were left as they are, so the test half stays honest: "ف اي" for FE, and "زيرو" in
+"انفينكس زيرو 40" read as the condition "new".
