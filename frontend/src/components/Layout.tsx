@@ -52,11 +52,9 @@ export function Layout() {
   const links: [string, string][] = [['/', 'Home'], ['/phones', 'Phones'], ['/compare', 'Compare'], ['/insights', 'Insights'], ['/about', 'About']];
 
   return (
-    // The glass look (soft colour fields behind translucent panels) is on the home page first; the rest follows once approved.
-    <div className={['app', dark && 'dark', pathname === '/' && 'glass'].filter(Boolean).join(' ')}>
-      {pathname === '/' && (
-        <div className="ambient" aria-hidden="true"><i className="blob b1" /><i className="blob b2" /><i className="blob b3" /><i className="blob b4" /></div>
-      )}
+    // Glass look on every page: soft colour fields behind translucent panels (v3.9).
+    <div className={dark ? 'app dark glass' : 'app glass'}>
+      <div className="ambient" aria-hidden="true"><i className="blob b1" /><i className="blob b2" /><i className="blob b3" /><i className="blob b4" /></div>
       <a className="skip-link" href="#main">Skip to content</a>
       <header className="nav">
         <Brand />

@@ -969,3 +969,57 @@ html:has(.app.glass) body { background: var(--page, #eef1ea); }
   .app.glass .glass-steps h3 { font-size: 16px; line-height: 24px; }
   .app.glass .glass-steps p { font-size: 12px; line-height: 16px; }
 }
+
+/* ---------- glass look on every page (v3.9.2) ---------- */
+.app.glass .surface, .app.glass .history-card, .app.glass .viz-card, .app.glass .kpi, .app.glass .offer-card, .app.glass .compare-row,
+.app.glass .compare-stats > div, .app.glass .filters, .app.glass .detail-image, .app.glass .empty-state, .app.glass .chat-panel,
+.app.glass .step-card, .app.glass .legal, .app.glass .not-found-card {
+  background: var(--glass); border: 1px solid var(--glass-line); box-shadow: var(--glass-shadow);
+  -webkit-backdrop-filter: blur(24px) saturate(150%); backdrop-filter: blur(24px) saturate(150%);
+  border-radius: var(--r-3xl);
+}
+.app.glass.dark .surface, .app.glass.dark .history-card, .app.glass.dark .viz-card, .app.glass.dark .kpi, .app.glass.dark .offer-card,
+.app.glass.dark .compare-row, .app.glass.dark .compare-stats > div, .app.glass.dark .filters, .app.glass.dark .empty-state {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), var(--glass-shadow);
+}
+/* charts follow the palette: lime is the one bright colour, everything else recedes */
+.app.glass { --viz-accent: #65a30d; --viz-grid: rgba(9, 9, 11, 0.07); --viz-surface: rgba(255, 255, 255, 0.9); --tooltip-bg: rgba(255, 255, 255, 0.92); }
+.app.glass.dark { --viz-accent: #c8f04c; --viz-grid: rgba(255, 255, 255, 0.07); --viz-surface: #161814; --tooltip-bg: rgba(22, 24, 20, 0.92); }
+/* page heads: big and short, like the home page */
+.app.glass .page-head h1 { font-size: 56px; line-height: 56px; letter-spacing: -0.04em; }
+.app.glass .page-head h1 span { color: var(--lime-text); }
+.app.glass.dark .page-head h1 span { color: var(--lime); }
+.app.glass .breadcrumb, .app.glass .breadcrumb a { color: var(--muted); }
+/* the one bright colour marks the cheaper price and the selected filter */
+.app.glass .chip.active, .app.glass .filter-tabs button.active { background: var(--lime); color: var(--lime-ink); border-color: var(--lime); }
+.app.glass .filter-tabs { background: var(--glass); border: 1px solid var(--glass-line); border-radius: var(--r-full); padding: var(--s-25);
+  -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); }
+.app.glass .offer-card.best { border-color: var(--lime); box-shadow: 0 0 0 1px var(--lime), var(--glass-shadow); }
+.app.glass .offer-card .cheapest, .app.glass .saving-pill, .app.glass .saving-banner { background: var(--accent-soft); color: var(--ink); }
+.app.glass .saving-banner { border: 1px solid var(--glass-line); border-radius: var(--r-2xl); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); }
+.app.glass .saving-banner strong, .app.glass .saving-pill { color: var(--lime-text); }
+.app.glass.dark .saving-banner strong, .app.glass.dark .saving-pill { color: var(--lime); }
+.app.glass .bar.best { background: var(--lime); }
+.app.glass .best-price { color: var(--lime-text); }
+.app.glass.dark .best-price { color: var(--lime); }
+.app.glass .kpi strong { letter-spacing: -0.03em; }
+.app.glass .viz-select, .app.glass select { background: var(--glass); border-color: var(--glass-line); color: var(--ink); }
+.app.glass .footer { background: var(--glass); }
+.app.glass .phone-photo, .app.glass .product-image, .app.glass .mini-photo, .app.glass .detail-image > :first-child { border-radius: var(--r-2xl); }
+@media (max-width: 760px) {
+  .app.glass .page-head h1 { font-size: 40px; line-height: 44px; }
+  /* the filter sheet on phones stays solid enough to read over the page */
+  .app.glass .filters { background: var(--glass-strong); }
+}
+.app.glass .filter-chip { background: var(--soft); border-color: transparent; }
+.app.glass .filter-chip.active { background: var(--lime); border-color: var(--lime); color: var(--lime-ink); }
+@media (max-width: 760px) {
+  /* Insights tabs: one row that scrolls sideways instead of running off the screen */
+  .app.glass .tab-switch { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+  .app.glass .tab-switch::-webkit-scrollbar { display: none; }
+  .app.glass .tab-switch button { flex: 0 0 auto; }
+}
+.app.glass .tab-switch { background: var(--glass); border-color: var(--glass-line); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); }
+.app.glass .tab-switch button.active { background: var(--lime); color: var(--lime-ink); }
+.app.glass .legal { padding: var(--s-400); margin-bottom: var(--s-800); }
+@media (max-width: 760px) { .app.glass .legal { padding: var(--s-300) var(--s-200); } }

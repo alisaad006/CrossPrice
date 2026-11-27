@@ -4,10 +4,10 @@ import { CheckCircleIcon, GithubLogoIcon } from '@phosphor-icons/react';
 import { Reveal } from '../components/Reveal';
 
 const PIPELINE: [string, string][] = [
-  ['Read both stores', 'Every morning a scraper reads the phone listings on Noon at 7:00 and on Amazon.eg at 7:30 Cairo time, for nine brands.'],
-  ['Clean and check', 'Each title is read into brand, model, storage and condition. Listings that are not phones, or that have no price or storage, are set aside instead of shown.'],
-  ['Match like for like', 'Offers are grouped only when the model, storage and condition match, then the lowest price on each store is kept.'],
-  ['Show the lower price', 'The site, the market insights and the assistant all read the same daily tables, so every answer agrees.'],
+  ['Read', 'Noon at 7:00, Amazon.eg at 7:30'],
+  ['Clean', 'Not a phone, no price? Set aside'],
+  ['Match', 'Same model, storage and condition'],
+  ['Show', 'The lower price, everywhere'],
 ];
 
 export function About() {
@@ -16,7 +16,7 @@ export function About() {
     <div className="container page about-page">
       <section className="about-hero">
         <h1>Phone prices in Egypt,<br />side by side</h1>
-        <p>CrossPrice compares Amazon.eg and Noon every morning and shows you where the same phone costs less. It is free, it has no accounts, and it does not sell anything.</p>
+        <p>Amazon.eg vs Noon, every morning. Free, no account, nothing to sell.</p>
       </section>
 
       <Reveal as="section" aria-labelledby="pipeline-title">

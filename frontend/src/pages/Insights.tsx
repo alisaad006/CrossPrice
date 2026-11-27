@@ -720,7 +720,7 @@ export function Insights() {
         <div>
           <span className="breadcrumb"><Link to="/">Home</Link> / Insights</span>
           <h1>Market insights</h1>
-          <p>What the daily prices from Amazon.eg and Noon say about the phone market{latest ? `, up to ${day(latest)}` : ''}.</p>
+          <p>What the daily prices say{latest ? `, up to ${day(latest)}` : ''}.</p>
         </div>
         <div className="insights-controls">
         {brandList.length > 1 && tab !== 'monitor' && (

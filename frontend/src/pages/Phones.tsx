@@ -113,7 +113,7 @@ export function Phones({ groups, loading }: { groups: ProductGroup[]; loading: b
         <div>
           <nav aria-label="Breadcrumb"><small className="breadcrumb"><Link to="/">Home</Link> / <span aria-current="page">Phones</span></small></nav>
           <h1>All phones</h1>
-          <p>Every phone on Amazon.eg and Noon from {brands.length || 'nine'} {brands.length === 1 ? 'brand' : 'brands'}, with the store that sells it cheapest.</p>
+          <p>{brands.length || 'Nine'} {brands.length === 1 ? 'brand' : 'brands'}, both stores, cheapest first.</p>
         </div>
         <SearchBar initial={q} />
       </div>

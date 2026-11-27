@@ -26,7 +26,7 @@ export function Compare({ groups, loading }: { groups: ProductGroup[]; loading: 
         <div>
           <nav aria-label="Breadcrumb"><small className="breadcrumb"><Link to="/">Home</Link> / <span aria-current="page">Compare</span></small></nav>
           <h1>Compare smarter<span>.</span></h1>
-          <p>Every phone sold by both Amazon.eg and Noon today, side by side, with how much you save.</p>
+          <p>Phones on both stores, side by side.</p>
         </div>
       </div>
 

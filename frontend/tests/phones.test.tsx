@@ -93,6 +93,6 @@ describe('Test2 report (27 Nov 2026)', () => {
         <Routes><Route path="/phones" element={<Phones groups={[GROUPS[2]]} loading={false} />} /></Routes>
       </MemoryRouter>,
     );
-    expect(screen.getByText(/from 1 brand,/)).toBeInTheDocument();
+    expect(screen.getByText(/^1 brand, both stores/)).toBeInTheDocument();
   });
 });
