@@ -285,7 +285,12 @@ If one store fails, the other still reaches Gold, but the run is marked **failed
 ```powershell
 docker compose up -d --build airflow          # first time ~10 min, then turn the DAG on in the UI
 .\scripts\schedule_noon_scraper.ps1           # once: register the 07:00 Noon task (-Remove to delete)
+.\scripts\schedule_startup.ps1               # once: start Docker + the project at every sign-in (-Remove to delete)
 ```
+
+**PC off at 07:00?** Nothing is lost for that day: at sign-in the *CrossPrice startup* task starts Docker Desktop and
+`docker compose up -d`, the Noon task runs (it waits up to 10 min for MinIO) and Airflow runs the missed 07:30 run
+(`catchup=False`). Only a day the PC stays off completely has no prices. Log: `debug\startup.log`.
 
 Rebuild a day without scraping: *Trigger DAG w/ config* → `{"date": "2026-11-19", "scrape": false}`.
 
