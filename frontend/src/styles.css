@@ -768,31 +768,47 @@ select { cursor: pointer; }
 
 /* =====================================================================
    Glass look (27 Nov 2026), after the reference video: translucent, blurred panels over soft colour
-   fields, one bright colour (lime) for what matters, a big number with a small word instead of text.
+   fields, one bright colour for what matters (rust since 27 Nov), a big number with a small word instead of text.
    Scoped to .app.glass (the home page for now) so the other pages stay as they are until approved.
    ===================================================================== */
+/* Brand palette (27 Nov 2026): #0A0F14 #0F3D3E #2E6F73 #7FB3B8 #EADCC8 #C6601F. Rust (--hi) is the one bright colour
+   for what matters (the cheaper price, buttons, the selected filter); teal and cream carry the rest.
+   Store and condition colours were checked with the dataviz palette validator on both surfaces. */
 .app.glass {
-  --page: #eef1ea;
-  --glass: rgba(255, 255, 255, 0.55); --glass-strong: rgba(255, 255, 255, 0.72); --glass-line: rgba(255, 255, 255, 0.75);
-  --glass-edge: rgba(9, 9, 11, 0.06); --glass-shadow: 0 1px 1px rgba(9, 9, 11, 0.03), 0 12px 40px rgba(40, 60, 20, 0.10);
-  --lime: #c3ef3b; --lime-ink: #0d1203; --lime-text: #3f6212;
-  --accent: var(--lime); --accent-ink: var(--lime-ink); --accent-text: var(--lime-text); --accent-soft: rgba(195, 239, 59, 0.22);
-  --surface: var(--glass-strong); --soft: rgba(9, 9, 11, 0.05); --line: var(--glass-edge);
-  --nav-bg: rgba(255, 255, 255, 0.55); --menu-bg: rgba(238, 241, 234, 0.9);
-  --viz-same: rgba(9, 9, 11, 0.16); --bar-muted: rgba(9, 9, 11, 0.10);
-  --blob-1: #c3ef3b; --blob-2: #2bb3a3; --blob-3: #f2a93b; --blob-4: #9fd8ff; --blob-alpha: 0.55;
+  --page: #f5efe6;
+  --glass: rgba(255, 251, 245, 0.58); --glass-strong: rgba(255, 251, 245, 0.82); --glass-line: rgba(255, 255, 255, 0.8);
+  --glass-edge: rgba(15, 61, 62, 0.09); --glass-shadow: 0 1px 1px rgba(10, 15, 20, 0.03), 0 12px 40px rgba(15, 61, 62, 0.10);
+  --hi: #b9551a; --hi-ink: #ffffff; --hi-text: #a44a14;
+  --teal: #2e6f73; --cream: #eadcc8;
+  --ink: #0a0f14; --sub: #24393b; --muted: #5e7577;
+  --accent: var(--hi); --accent-ink: var(--hi-ink); --accent-text: var(--hi-text); --accent-soft: rgba(198, 96, 31, 0.12);
+  --surface: var(--glass-strong); --soft: rgba(15, 61, 62, 0.06); --line: var(--glass-edge); --line-strong: rgba(15, 61, 62, 0.16);
+  --nav-bg: rgba(255, 251, 245, 0.6); --menu-bg: rgba(245, 239, 230, 0.92);
+  --hero-from: #0a0f14; --hero-to: #2e6f73;
+  --store-amazon: #a8701a; --store-noon: #00929c; --viz-amazon: #a8701a; --viz-noon: #00929c;
+  --viz-new: #3f7fb5; --viz-refurb: #b4502e; --viz-used: #8a8f98;
+  --viz-same: rgba(10, 15, 20, 0.16); --bar-muted: rgba(15, 61, 62, 0.10);
+  --blob-1: #e9a26e; --blob-2: #7fb3b8; --blob-3: #eadcc8; --blob-4: #2e6f73; --blob-alpha: 0.5;
   background: var(--page);
 }
 .app.glass.dark {
-  --page: #0b0d0a;
-  --glass: rgba(24, 27, 22, 0.52); --glass-strong: rgba(28, 31, 26, 0.68); --glass-line: rgba(255, 255, 255, 0.08);
-  --glass-edge: rgba(255, 255, 255, 0.08); --glass-shadow: 0 1px 1px rgba(0, 0, 0, 0.3), 0 16px 48px rgba(0, 0, 0, 0.45);
-  --lime: #c8f04c; --lime-ink: #0d1203; --lime-text: #d4f56b;
-  --soft: rgba(255, 255, 255, 0.06); --nav-bg: rgba(20, 22, 18, 0.55); --menu-bg: rgba(11, 13, 10, 0.9);
-  --viz-same: rgba(255, 255, 255, 0.22); --bar-muted: rgba(255, 255, 255, 0.12);
-  --blob-1: #6f8f12; --blob-2: #0e6b62; --blob-3: #8a5410; --blob-4: #1d4d6b; --blob-alpha: 0.65;
+  --page: #0a0f14;
+  --glass: rgba(15, 30, 34, 0.5); --glass-strong: rgba(14, 26, 30, 0.8); --glass-line: rgba(127, 179, 184, 0.14);
+  --glass-edge: rgba(127, 179, 184, 0.12); --glass-shadow: 0 1px 1px rgba(0, 0, 0, 0.3), 0 16px 48px rgba(0, 0, 0, 0.5);
+  --hi: #e07a33; --hi-ink: #0a0f14; --hi-text: #f0944f;
+  --teal: #7fb3b8;
+  --ink: #f3ebdf; --sub: #c9d3d2; --muted: #8ea3a4;
+  --accent-soft: rgba(224, 122, 51, 0.16);
+  --soft: rgba(127, 179, 184, 0.08); --line-strong: rgba(127, 179, 184, 0.22);
+  --nav-bg: rgba(12, 22, 26, 0.6); --menu-bg: rgba(10, 15, 20, 0.92);
+  --hero-from: #f3ebdf; --hero-to: #7fb3b8;
+  --store-amazon: #c4861c; --store-noon: #1197a0; --viz-amazon: #c4861c; --viz-noon: #1197a0;
+  --viz-new: #4e95c8; --viz-refurb: #d0654e; --viz-used: #8a8f98;
+  --viz-same: rgba(243, 235, 223, 0.22); --bar-muted: rgba(127, 179, 184, 0.14);
+  --blob-1: #c6601f; --blob-2: #0f3d3e; --blob-3: #2e6f73; --blob-4: #7fb3b8; --blob-alpha: 0.45;
 }
-html:has(.app.glass) body { background: var(--page, #eef1ea); }
+html:has(.app.glass) body { background: #f5efe6; }
+html:has(.app.glass.dark) body { background: #0a0f14; }
 
 /* the colour fields behind everything (fixed, drift slowly; transform only) */
 .ambient { position: fixed; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
@@ -819,25 +835,25 @@ html:has(.app.glass) body { background: var(--page, #eef1ea); }
 /* Windows "Transparency effects" off (prefers-reduced-transparency): keep the colour fields (they are colour,
    not transparency) and only make the panels a little more solid; hiding the fields removed the whole look. */
 @media (prefers-reduced-transparency: reduce) {
-  .app.glass { --glass: rgba(255, 255, 255, 0.7); }
-  .app.glass.dark { --glass: rgba(24, 27, 22, 0.72); }
+  .app.glass { --glass: rgba(255, 251, 245, 0.75); }
+  .app.glass.dark { --glass: rgba(14, 26, 30, 0.75); }
 }
 
 /* shared pieces */
 .app.glass .pill { display: inline-flex; align-items: center; gap: var(--s-75); align-self: flex-start; padding: var(--s-50) var(--s-100);
   border-radius: var(--r-full); background: var(--glass); border: 1px solid var(--glass-line); color: var(--sub);
   font-size: 13px; line-height: 20px; font-weight: 500; -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); }
-.app.glass .live-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--lime); box-shadow: 0 0 0 4px var(--accent-soft); }
-.app.glass .lime { color: var(--lime-text); }
-.app.glass.dark .lime { color: var(--lime); }
+.app.glass .live-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--hi); box-shadow: 0 0 0 4px var(--accent-soft); }
+.app.glass .hi { color: var(--hi-text); }
+.app.glass.dark .hi { color: var(--hi); }
 .app.glass .section-title { font-size: 28px; line-height: 36px; font-weight: 600; letter-spacing: -0.02em; margin-bottom: var(--s-300); }
 .app.glass .section-heading { align-items: center; margin-bottom: var(--s-300); }
 .app.glass .section-heading .section-title { margin: 0; }
 .app.glass .section-heading > a { color: var(--ink); opacity: 0.75; }
-.app.glass .button.primary, .app.glass .search-submit { background: var(--lime); color: var(--lime-ink); }
-.app.glass .button.primary:hover, .app.glass .search-submit:hover { background: color-mix(in srgb, var(--lime) 86%, #000); }
+.app.glass .button.primary, .app.glass .search-submit { background: var(--hi); color: var(--hi-ink); }
+.app.glass .button.primary:hover, .app.glass .search-submit:hover { background: color-mix(in srgb, var(--hi) 86%, #000); }
 .app.glass .search-bar { border-radius: var(--r-full); max-width: 600px; }
-.app.glass .search-bar:focus-within { border-color: var(--lime); box-shadow: 0 0 0 4px var(--accent-soft), var(--glass-shadow); }
+.app.glass .search-bar:focus-within { border-color: var(--hi); box-shadow: 0 0 0 4px var(--accent-soft), var(--glass-shadow); }
 .app.glass .brand-accent { color: inherit; }
 .store-dot.same { background: var(--viz-same); }
 
@@ -864,7 +880,7 @@ html:has(.app.glass) body { background: var(--page, #eef1ea); }
 .duel-store { display: inline-flex; align-items: center; color: var(--sub); font-size: 14px; line-height: 20px; font-weight: 500; }
 .duel-track { height: 10px; border-radius: var(--r-full); background: var(--bar-muted); overflow: hidden; }
 .duel-track > span { display: block; height: 100%; border-radius: var(--r-full); background: var(--viz-same); transform-origin: left; animation: grow 900ms var(--ease) both; }
-.duel-row.best .duel-track > span { background: var(--lime); }
+.duel-row.best .duel-track > span { background: var(--hi); }
 .duel-row strong { font-size: 16px; line-height: 24px; font-weight: 600; white-space: nowrap; }
 .duel-row:not(.best) strong { color: var(--muted); font-weight: 500; }
 @keyframes grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
@@ -874,7 +890,7 @@ html:has(.app.glass) body { background: var(--page, #eef1ea); }
 
 /* how it works: icon, two words, one short line */
 .glass-steps .step-card { padding: var(--s-300); gap: var(--s-75); position: relative; }
-.step-icon { width: 44px; height: 44px; display: grid; place-items: center; border-radius: var(--r-full); background: var(--lime); color: var(--lime-ink); margin-bottom: var(--s-100); }
+.step-icon { width: 44px; height: 44px; display: grid; place-items: center; border-radius: var(--r-full); background: var(--hi); color: var(--hi-ink); margin-bottom: var(--s-100); }
 .app.glass .glass-steps .step-num { position: absolute; top: var(--s-300); right: var(--s-300); width: auto; height: auto; background: none; color: var(--muted); font-size: 13px; font-weight: 500; }
 .app.glass .glass-steps h3 { font-size: 22px; line-height: 28px; font-weight: 600; letter-spacing: -0.01em; }
 .app.glass .glass-steps p { color: var(--muted); font-size: 14px; line-height: 20px; }
@@ -903,23 +919,23 @@ html:has(.app.glass) body { background: var(--page, #eef1ea); }
 .gap-bars { flex: 1; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); align-items: end; gap: var(--s-100); min-height: 190px; padding-top: var(--s-400); }
 .gb { position: relative; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: var(--s-75); }
 .gb-bar { width: 100%; max-width: 36px; border-radius: var(--r-full); background: var(--bar-muted); transform-origin: bottom; animation: rise 900ms var(--ease) both; }
-.gb.today .gb-bar { background: var(--lime); }
+.gb.today .gb-bar { background: var(--hi); }
 .gb small { color: var(--muted); font-size: 11px; line-height: 16px; }
 .gb-tip { position: absolute; top: calc(-1 * var(--s-300)); right: 0; white-space: nowrap; padding: var(--s-25) var(--s-75); border-radius: var(--r-full);
-  background: var(--lime); color: var(--lime-ink); font-size: 12px; line-height: 16px; font-weight: 600; }
+  background: var(--hi); color: var(--hi-ink); font-size: 12px; line-height: 16px; font-weight: 600; }
 @keyframes rise { from { transform: scaleY(0); } to { transform: scaleY(1); } }
 .chip-cloud { display: flex; flex-wrap: wrap; gap: var(--s-75); }
 .app.glass .chip-cloud .chip { display: inline-flex; align-items: center; gap: var(--s-75); padding: var(--s-75) var(--s-100); border-radius: var(--r-full);
   background: var(--soft); border: 1px solid var(--glass-edge); color: var(--ink); font-size: 14px; line-height: 20px; font-weight: 500; text-decoration: none;
   transition: background var(--t-color) var(--ease); }
 .app.glass .chip-cloud .chip b { color: var(--muted); font-weight: 600; font-size: 12px; }
-.app.glass .chip-cloud .chip:hover { background: var(--lime); color: var(--lime-ink); }
+.app.glass .chip-cloud .chip:hover { background: var(--hi); color: var(--hi-ink); }
 .app.glass .chip-cloud .chip:hover b { color: inherit; opacity: 0.7; }
 
 /* cards, faq and the last call to action */
 .app.glass .product-card { border-radius: var(--r-3xl); }
 .app.glass .product-image { background: var(--soft); }
-.app.glass .save-badge { background: var(--lime); color: var(--lime-ink); }
+.app.glass .save-badge { background: var(--hi); color: var(--hi-ink); }
 .app.glass .faq-layout { display: block; }
 .app.glass .faq-list { padding: var(--s-100) var(--s-300); }
 .app.glass .faq-list details { border-color: var(--glass-edge); }
@@ -982,26 +998,26 @@ html:has(.app.glass) body { background: var(--page, #eef1ea); }
 .app.glass.dark .compare-row, .app.glass.dark .compare-stats > div, .app.glass.dark .filters, .app.glass.dark .empty-state {
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), var(--glass-shadow);
 }
-/* charts follow the palette: lime is the one bright colour, everything else recedes */
-.app.glass { --viz-accent: #65a30d; --viz-grid: rgba(9, 9, 11, 0.07); --viz-surface: rgba(255, 255, 255, 0.9); --tooltip-bg: rgba(255, 255, 255, 0.92); }
-.app.glass.dark { --viz-accent: #c8f04c; --viz-grid: rgba(255, 255, 255, 0.07); --viz-surface: #161814; --tooltip-bg: rgba(22, 24, 20, 0.92); }
+/* charts follow the palette: the highlight colour is the one bright colour, everything else recedes */
+.app.glass { --viz-accent: #b9551a; --viz-grid: rgba(15, 61, 62, 0.08); --viz-surface: #fbf7f1; --tooltip-bg: rgba(251, 247, 241, 0.95); }
+.app.glass.dark { --viz-accent: #e07a33; --viz-grid: rgba(127, 179, 184, 0.08); --viz-surface: #0e1a1e; --tooltip-bg: rgba(14, 26, 30, 0.95); }
 /* page heads: big and short, like the home page */
 .app.glass .page-head h1 { font-size: 56px; line-height: 56px; letter-spacing: -0.04em; }
-.app.glass .page-head h1 span { color: var(--lime-text); }
-.app.glass.dark .page-head h1 span { color: var(--lime); }
+.app.glass .page-head h1 span { color: var(--hi-text); }
+.app.glass.dark .page-head h1 span { color: var(--hi); }
 .app.glass .breadcrumb, .app.glass .breadcrumb a { color: var(--muted); }
 /* the one bright colour marks the cheaper price and the selected filter */
-.app.glass .chip.active, .app.glass .filter-tabs button.active { background: var(--lime); color: var(--lime-ink); border-color: var(--lime); }
+.app.glass .chip.active, .app.glass .filter-tabs button.active { background: var(--hi); color: var(--hi-ink); border-color: var(--hi); }
 .app.glass .filter-tabs { background: var(--glass); border: 1px solid var(--glass-line); border-radius: var(--r-full); padding: var(--s-25);
   -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); }
-.app.glass .offer-card.best { border-color: var(--lime); box-shadow: 0 0 0 1px var(--lime), var(--glass-shadow); }
+.app.glass .offer-card.best { border-color: var(--hi); box-shadow: 0 0 0 1px var(--hi), var(--glass-shadow); }
 .app.glass .offer-card .cheapest, .app.glass .saving-pill, .app.glass .saving-banner { background: var(--accent-soft); color: var(--ink); }
 .app.glass .saving-banner { border: 1px solid var(--glass-line); border-radius: var(--r-2xl); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); }
-.app.glass .saving-banner strong, .app.glass .saving-pill { color: var(--lime-text); }
-.app.glass.dark .saving-banner strong, .app.glass.dark .saving-pill { color: var(--lime); }
-.app.glass .bar.best { background: var(--lime); }
-.app.glass .best-price { color: var(--lime-text); }
-.app.glass.dark .best-price { color: var(--lime); }
+.app.glass .saving-banner strong, .app.glass .saving-pill { color: var(--hi-text); }
+.app.glass.dark .saving-banner strong, .app.glass.dark .saving-pill { color: var(--hi); }
+.app.glass .bar.best { background: var(--hi); }
+.app.glass .best-price { color: var(--hi-text); }
+.app.glass.dark .best-price { color: var(--hi); }
 .app.glass .kpi strong { letter-spacing: -0.03em; }
 .app.glass .viz-select, .app.glass select { background: var(--glass); border-color: var(--glass-line); color: var(--ink); }
 .app.glass .footer { background: var(--glass); }
@@ -1012,7 +1028,7 @@ html:has(.app.glass) body { background: var(--page, #eef1ea); }
   .app.glass .filters { background: var(--glass-strong); }
 }
 .app.glass .filter-chip { background: var(--soft); border-color: transparent; }
-.app.glass .filter-chip.active { background: var(--lime); border-color: var(--lime); color: var(--lime-ink); }
+.app.glass .filter-chip.active { background: var(--hi); border-color: var(--hi); color: var(--hi-ink); }
 @media (max-width: 760px) {
   /* Insights tabs: one row that scrolls sideways instead of running off the screen */
   .app.glass .tab-switch { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
@@ -1020,6 +1036,16 @@ html:has(.app.glass) body { background: var(--page, #eef1ea); }
   .app.glass .tab-switch button { flex: 0 0 auto; }
 }
 .app.glass .tab-switch { background: var(--glass); border-color: var(--glass-line); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); }
-.app.glass .tab-switch button.active { background: var(--lime); color: var(--lime-ink); }
+.app.glass .tab-switch button.active { background: var(--hi); color: var(--hi-ink); }
 .app.glass .legal { padding: var(--s-400); margin-bottom: var(--s-800); }
 @media (max-width: 760px) { .app.glass .legal { padding: var(--s-300) var(--s-200); } }
+
+/* ---------- logo (27 Nov 2026) ---------- */
+.brand-logo { width: 36px; height: 36px; border-radius: 10px; display: block; box-shadow: 0 0 0 1px rgba(127, 179, 184, 0.18), 0 4px 14px rgba(10, 15, 20, 0.25); }
+.nav .brand { padding: 0; }
+.wordmark { font-size: 18px; line-height: 24px; font-weight: 600; letter-spacing: -0.02em; color: var(--ink); }
+.wordmark span { color: var(--hi-text, var(--accent-text)); }
+.app.glass.dark .wordmark span { color: var(--hi); }
+/* the assistant button in the brand colours: deep teal with cream text, a rust ring on hover */
+.app.glass .chat-fab { background: #0f3d3e; color: #f3ebdf; box-shadow: 0 0 0 1px rgba(127, 179, 184, 0.25), 0 12px 32px rgba(10, 15, 20, 0.35); }
+.app.glass .chat-fab:hover { box-shadow: 0 0 0 2px var(--hi), 0 12px 32px rgba(10, 15, 20, 0.35); }

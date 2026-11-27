@@ -60,7 +60,7 @@ function LiveCard({ g }: { g: ProductGroup | null }) {
         })}
       </div>
       <div className="live-saving">
-        <div><small>You keep</small><strong className="lime">{formatPrice(g.savings)}</strong></div>
+        <div><small>You keep</small><strong className="hi">{formatPrice(g.savings)}</strong></div>
         <Link className="button primary small" to={`/product/${encodeURIComponent(g.id)}`}>Open <ArrowRightIcon size={16} /></Link>
       </div>
     </Reveal>
@@ -151,7 +151,7 @@ export function Home({ groups, loading }: { groups: ProductGroup[]; loading: boo
           <div className="stat-row">
             <div className="glass-card stat"><strong>{listings != null ? num(listings) : '—'}</strong><small>listings today</small></div>
             <div className="glass-card stat"><strong>{brands.length || '—'}</strong><small>{brands.length === 1 ? 'brand' : 'brands'}</small></div>
-            <div className="glass-card stat"><strong className="lime">{lastWithBoth?.avg_saving != null ? formatPrice(lastWithBoth.avg_saving) : '—'}</strong><small>average gap</small></div>
+            <div className="glass-card stat"><strong className="hi">{lastWithBoth?.avg_saving != null ? formatPrice(lastWithBoth.avg_saving) : '—'}</strong><small>average gap</small></div>
           </div>
         </div>
         <LiveCard g={loading ? null : featured} />
@@ -194,7 +194,7 @@ export function Home({ groups, loading }: { groups: ProductGroup[]; loading: boo
             </article>
             <Link className="glass-card tile tile-num tile-link" to={cheapest ? `/product/${encodeURIComponent(cheapest.id)}` : '/phones'}>
               <h3>Cheapest phone</h3>
-              <strong className="big lime">{cheapest?.cheapest ? formatPrice(cheapest.cheapest.price) : '—'}</strong>
+              <strong className="big hi">{cheapest?.cheapest ? formatPrice(cheapest.cheapest.price) : '—'}</strong>
               <small className="tile-foot">{cheapest ? `${cheapest.model} ${cheapest.storage ?? ''}` : ''}</small>
             </Link>
             <article className="glass-card tile tile-num">

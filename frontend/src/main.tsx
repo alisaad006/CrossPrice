@@ -14,6 +14,7 @@ import { Privacy, Terms } from './pages/Legal';
 import { groupOffers } from './lib/adapter';
 import { isApiMode, productProvider } from './lib/api';
 import type { Offer } from './types/product';
+import { hideSplash, startSplashFallback } from './lib/splash';
 import './styles.css';
 
 function App() {
@@ -37,7 +38,11 @@ function App() {
         if (isApiMode) console.error('[CrossPrice] could not load offers:', e);
         setError(true);
       })
-      .finally(() => alive && setLoading(false));
+      .finally(() => {
+        if (!alive) return;
+        setLoading(false);
+        hideSplash();          // the first page has its prices: the splash can go
+      });
     return () => {
       alive = false;
     };
@@ -70,6 +75,7 @@ function App() {
   );
 }
 
+startSplashFallback();
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
     <App />

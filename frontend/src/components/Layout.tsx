@@ -15,10 +15,12 @@ function readTheme(): boolean {
   return typeof window !== 'undefined' && window.matchMedia?.('(prefers-color-scheme: dark)').matches;
 }
 
-export function Brand() {
+/** The logo (27 Nov 2026). The nav shows the mark alone; `word` adds "CrossPrice" where the name is needed (footer). */
+export function Brand({ word = false }: { word?: boolean }) {
   return (
-    <Link className="brand" to="/">
-      <img className="brand-logo" src="/logo.svg" alt="CrossPrice logo" width={28} height={28} /><span>Cross<span className="brand-accent">Price</span></span>
+    <Link className={word ? 'brand with-word' : 'brand'} to="/" aria-label="CrossPrice home">
+      <img className="brand-logo" src="/logo.png" alt="" width={36} height={36} />
+      {word && <span className="wordmark" aria-hidden="true">Cross<span>Price</span></span>}
     </Link>
   );
 }
@@ -102,7 +104,7 @@ export function Layout() {
       <footer className="footer">
         <div className="footer-main">
           <div>
-            <Brand />
+            <Brand word />
             <p>Compares the same phone on Amazon.eg and Noon every morning, so you buy at the lower price.</p>
           </div>
           <nav aria-label="Shop">
