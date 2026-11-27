@@ -22,52 +22,117 @@
     <meta name="twitter:title" content="CrossPrice: buy your next phone at the lower price" />
     <meta name="twitter:description" content="Amazon.eg and Noon compared every morning, same model, storage and condition." />
     <meta name="twitter:image" content="/og.jpg" />
-    <!-- Splash screen: plain HTML/CSS so it paints before any script loads. Once per visit (sessionStorage);
-         main.tsx removes it when the app is ready (at least 900 ms after the page started, so it never just flashes). -->
+    <!-- Splash screen (motion graphic, ~4.3 s): product outlines pop in and float, fly together into the centre,
+         the mark draws itself (handle, then the two ribbons), turns into the real logo and the name rises.
+         Plain HTML/CSS/SVG so it plays before any script loads. Once per visit; a tap skips it; reduced motion shows
+         the logo only. main.tsx hides it once the prices are in and the intro has played (lib/splash.ts). -->
     <style>
-      #splash { position: fixed; inset: 0; z-index: 9999; display: grid; place-items: center; overflow: hidden;
+      #splash { position: fixed; inset: 0; z-index: 9999; display: grid; place-items: center; overflow: hidden; cursor: pointer;
         background: #0a0f14; color: #f3ebdf; font-family: 'Geist Variable', 'Segoe UI', system-ui, sans-serif;
-        transition: opacity 450ms cubic-bezier(0.22, 1, 0.36, 1), visibility 0s linear 450ms; }
-      #splash.light { background: #f5efe6; color: #0a0f14; }
+        --teal: #7fb3b8; --teal-2: #2e6f73; --cream: #eadcc8; --rust: #e07a33;
+        transition: opacity 600ms cubic-bezier(0.22, 1, 0.36, 1), visibility 0s linear 600ms; }
+      #splash.light { background: #f5efe6; color: #0a0f14; --teal: #2e6f73; --teal-2: #0f3d3e; --cream: #b08d5b; --rust: #c6601f; }
       #splash.gone { opacity: 0; visibility: hidden; }
       #splash.skip { display: none; }
       #splash .glow { position: absolute; width: 70vmax; height: 70vmax; border-radius: 50%; filter: blur(90px); opacity: 0;
-        animation: sp-glow 1200ms cubic-bezier(0.22, 1, 0.36, 1) forwards; }
-      #splash .g1 { background: #c6601f; left: -38vmax; top: 10vh; }
-      #splash .g2 { background: #2e6f73; right: -36vmax; top: -10vh; animation-delay: 120ms; }
+        animation: sp-fade-to 1400ms cubic-bezier(0.22, 1, 0.36, 1) 1500ms forwards; --to: 0.5; }
+      #splash .g1 { background: #c6601f; left: -40vmax; top: 12vh; }
+      #splash .g2 { background: #2e6f73; right: -38vmax; top: -12vh; }
       #splash.light .g1 { background: #e9a26e; } #splash.light .g2 { background: #7fb3b8; }
-      #splash .mark { position: relative; display: flex; flex-direction: column; align-items: center; gap: 20px; }
-      #splash img { width: 112px; height: 112px; border-radius: 28px; box-shadow: 0 0 0 1px rgba(127, 179, 184, 0.2), 0 24px 60px rgba(0, 0, 0, 0.45);
-        opacity: 0; transform: scale(0.86); animation: sp-in 700ms cubic-bezier(0.22, 1, 0.36, 1) 80ms forwards; }
-      #splash .word { font-size: 30px; line-height: 36px; font-weight: 600; letter-spacing: -0.03em; opacity: 0; transform: translateY(10px);
-        animation: sp-in 600ms cubic-bezier(0.22, 1, 0.36, 1) 380ms forwards; }
-      #splash .word span { color: #e07a33; } #splash.light .word span { color: #b9551a; }
-      #splash .bar { width: 120px; height: 2px; border-radius: 2px; background: rgba(127, 179, 184, 0.2); overflow: hidden; opacity: 0;
-        animation: sp-in 400ms ease 600ms forwards; }
-      #splash .bar i { display: block; height: 100%; width: 40%; border-radius: 2px; background: linear-gradient(90deg, #7fb3b8, #e07a33);
-        animation: sp-load 1100ms cubic-bezier(0.65, 0, 0.35, 1) 600ms infinite; }
-      @keyframes sp-in { to { opacity: 1; transform: none; } }
-      @keyframes sp-glow { to { opacity: 0.5; } }
-      @keyframes sp-load { from { transform: translateX(-110%); } to { transform: translateX(260%); } }
+      #splash .stage { position: relative; width: min(92vw, 560px); aspect-ratio: 1; }
+      #splash svg.scene { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+      /* 1. products: pop in (staggered), float, then fly to the centre */
+      #splash .item { transform-box: fill-box; transform-origin: center; opacity: 0;
+        animation: sp-pop 520ms cubic-bezier(0.34, 1.56, 0.64, 1) var(--d) forwards,
+                   sp-float 1800ms ease-in-out calc(var(--d) + 520ms) infinite alternate; }
+      #splash .fly { transform-box: view-box; transform-origin: 200px 200px;
+        animation: sp-fly 620ms cubic-bezier(0.55, 0, 0.75, 0.4) 1300ms forwards; }
+      #splash .item * { fill: none; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+      #splash .t * { stroke: var(--teal); } #splash .c * { stroke: var(--cream); } #splash .r * { stroke: var(--rust); }
+      #splash .dot { fill: currentColor !important; stroke: none !important; }
+      /* 2. the burst where they meet */
+      #splash .burst { transform-box: fill-box; transform-origin: center; opacity: 0; fill: none; stroke: var(--rust); stroke-width: 2;
+        animation: sp-burst 700ms cubic-bezier(0.22, 1, 0.36, 1) 1750ms forwards; }
+      #splash .burst.b2 { stroke: var(--teal); animation-delay: 1850ms; }
+      /* 3. the mark draws itself */
+      #splash .draw { fill: none; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; stroke-dashoffset: 1; }
+      #splash .handle { stroke: #eadcc8; stroke-width: 7; animation: sp-draw 480ms ease-out 1800ms forwards; }
+      #splash .ribA { stroke: url(#sp-a); stroke-width: 14; animation: sp-draw 650ms cubic-bezier(0.65, 0, 0.35, 1) 1980ms forwards; }
+      #splash .ribB { stroke: url(#sp-b); stroke-width: 14; animation: sp-draw 650ms cubic-bezier(0.65, 0, 0.35, 1) 2160ms forwards; }
+      #splash.light .handle { stroke: #0f3d3e; }
+      #splash.light .ribB { stroke: url(#sp-bl); }
+      #splash.light .vector { filter: drop-shadow(0 0 6px rgba(198, 96, 31, 0.35)); }
+      #splash .vector { transform-box: fill-box; transform-origin: center; filter: drop-shadow(0 0 6px rgba(224, 122, 51, 0.55)); animation: sp-out 420ms ease 2950ms forwards; }
+      /* 4. the real logo and the name */
+      #splash .logo { position: absolute; left: 50%; top: 50%; width: 30%; aspect-ratio: 1; border-radius: 24%; translate: -50% -50%;
+        box-shadow: 0 0 0 1px rgba(127, 179, 184, 0.2), 0 24px 60px rgba(0, 0, 0, 0.45); opacity: 0; scale: 0.9;
+        animation: sp-logo 650ms cubic-bezier(0.22, 1, 0.36, 1) 2880ms forwards; }
+      #splash .word { position: absolute; left: 0; right: 0; top: calc(50% + 19%); text-align: center; font-size: clamp(24px, 5vw, 34px);
+        line-height: 1.2; font-weight: 600; letter-spacing: -0.03em; opacity: 0; transform: translateY(12px);
+        animation: sp-rise 620ms cubic-bezier(0.22, 1, 0.36, 1) 3150ms forwards; }
+      #splash .word span { color: var(--rust); }
+      #splash .tag { display: block; margin-top: 6px; font-size: 13px; letter-spacing: 0.02em; font-weight: 500; opacity: 0.6; }
+      #splash .hint { position: absolute; bottom: 24px; left: 0; right: 0; text-align: center; font-size: 12px; opacity: 0;
+        animation: sp-fade-to 400ms ease 1200ms forwards; --to: 0.4; }
+      @keyframes sp-pop { from { opacity: 0; transform: scale(0.2) rotate(-25deg); } to { opacity: 1; transform: scale(1) rotate(0); } }
+      @keyframes sp-float { to { transform: translateY(-8px) rotate(4deg); } }
+      @keyframes sp-fly { to { transform: translate(var(--fx), var(--fy)) scale(0.05); opacity: 0; } }
+      @keyframes sp-burst { 0% { opacity: 0.9; transform: scale(0.2); } 100% { opacity: 0; transform: scale(2.4); } }
+      @keyframes sp-draw { to { stroke-dashoffset: 0; } }
+      @keyframes sp-out { to { opacity: 0; transform: scale(1.06); } }
+      @keyframes sp-logo { to { opacity: 1; scale: 1; } }
+      @keyframes sp-rise { to { opacity: 1; transform: none; } }
+      @keyframes sp-fade-to { to { opacity: var(--to); } }
       @media (prefers-reduced-motion: reduce) {
+        #splash svg.scene, #splash .hint { display: none; }
         #splash *, #splash { animation: none !important; transition: none !important; }
-        #splash img, #splash .word, #splash .bar { opacity: 1; transform: none; }
+        #splash .logo, #splash .word { opacity: 1; scale: 1; transform: none; }
         #splash .glow { opacity: 0.5; }
       }
     </style>
   </head>
   <body>
-    <div id="splash" role="status" aria-label="Loading CrossPrice">
+    <div id="splash" role="status" aria-label="Loading CrossPrice" title="Tap to skip">
       <i class="glow g1"></i><i class="glow g2"></i>
-      <div class="mark">
-        <img src="/logo.png" alt="" width="112" height="112" />
-        <div class="word">Cross<span>Price</span></div>
-        <div class="bar"><i></i></div>
+      <div class="stage">
+        <svg class="scene" viewBox="0 0 400 400" aria-hidden="true">
+          <defs>
+            <linearGradient id="sp-a" gradientUnits="userSpaceOnUse" x1="150" y1="166" x2="244" y2="236">
+              <stop offset="0" stop-color="#8cc4c8"/><stop offset="0.42" stop-color="#2e6f73"/><stop offset="0.58" stop-color="#c6601f"/><stop offset="1" stop-color="#f08a3c"/>
+            </linearGradient>
+            <linearGradient id="sp-b" gradientUnits="userSpaceOnUse" x1="250" y1="166" x2="156" y2="236">
+              <stop offset="0" stop-color="#8cc4c8"/><stop offset="0.42" stop-color="#2e6f73"/><stop offset="0.58" stop-color="#eadcc8"/><stop offset="1" stop-color="#f3e6d3"/>
+            </linearGradient>
+            <linearGradient id="sp-bl" gradientUnits="userSpaceOnUse" x1="250" y1="166" x2="156" y2="236">
+              <stop offset="0" stop-color="#5f9ea3"/><stop offset="0.42" stop-color="#0f3d3e"/><stop offset="0.58" stop-color="#b08d5b"/><stop offset="1" stop-color="#c9a679"/>
+            </linearGradient>
+          </defs>
+          <g class="fly" style="--fx:140px;--fy:130px"><g transform="translate(60 70)"><g class="item t" style="--d:0ms"><rect x="-16" y="-28" width="32" height="56" rx="7"/><line x1="-5" y1="-22" x2="5" y2="-22"/><circle class="dot" cx="0" cy="21" r="2"/></g></g></g>
+          <g class="fly" style="--fx:-100px;--fy:145px"><g transform="translate(300 55)"><g class="item r" style="--d:90ms"><path d="M-22 -10 L-4 -26 L22 -26 L22 0 L4 16 Z"/><circle cx="12" cy="-16" r="3"/></g></g></g>
+          <g class="fly" style="--fx:-130px;--fy:-30px"><g transform="translate(330 230)"><g class="item c" style="--d:180ms"><rect x="-14" y="-24" width="28" height="48" rx="6"/><rect x="-8" y="-17" width="10" height="10" rx="3"/></g></g></g>
+          <g class="fly" style="--fx:-85px;--fy:-130px"><g transform="translate(285 330)"><g class="item t" style="--d:270ms"><rect x="-20" y="-12" width="40" height="34" rx="6"/><path d="M-9 -12 V-17 A9 9 0 0 1 9 -17 V-12"/></g></g></g>
+          <g class="fly" style="--fx:105px;--fy:-120px"><g transform="translate(95 320)"><g class="item r" style="--d:360ms"><path d="M-20 10 V0 A20 20 0 0 1 20 0 V10"/><rect x="-24" y="4" width="9" height="16" rx="4"/><rect x="15" y="4" width="9" height="16" rx="4"/></g></g></g>
+          <g class="fly" style="--fx:160px;--fy:10px"><g transform="translate(40 190)"><g class="item c" style="--d:450ms"><path d="M-20 -8 L-2 -22 L20 -22 L20 2 L2 16 Z"/><line x1="-6" y1="-4" x2="6" y2="-12"/></g></g></g>
+          <g class="fly" style="--fx:25px;--fy:175px"><g transform="translate(175 25)"><g class="item r" style="--d:540ms"><circle cx="-9" cy="-9" r="5"/><circle cx="9" cy="9" r="5"/><line x1="11" y1="-13" x2="-11" y2="13"/></g></g></g>
+          <g class="fly" style="--fx:-5px;--fy:-160px"><g transform="translate(205 360)"><g class="item t" style="--d:630ms"><rect x="-15" y="-26" width="30" height="52" rx="7"/><line x1="-8" y1="16" x2="8" y2="16"/></g></g></g>
+          <circle class="burst" cx="200" cy="200" r="40"/><circle class="burst b2" cx="200" cy="200" r="40"/>
+          <g transform="translate(140 140) scale(1.2)"><g class="vector">
+            <path class="draw handle" pathLength="1" d="M35 31 V25 A15 15 0 0 1 65 25 V31"/>
+            <path class="draw ribB" pathLength="1" d="M82 60 V44 Q82 34 73 39 L18 78"/>
+            <path class="draw ribA" pathLength="1" d="M18 60 V44 Q18 34 27 39 L82 78"/>
+          </g></g>
+        </svg>
+        <img class="logo" src="/logo.png" alt="" width="168" height="168" />
+        <div class="word">Cross<span>Price</span><small class="tag">Same phone. Lower price.</small></div>
       </div>
+      <span class="hint">Tap to skip</span>
     </div>
     <script>
       (function () {
         var s = document.getElementById('splash');
+        var still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+        window.__splashStart = performance.now();
+        window.__splashMin = still ? 700 : 4300;          // let the intro play to the end, then hold the logo
         try {
           var theme = localStorage.getItem('crossprice-theme');
           var dark = theme ? theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
@@ -75,7 +140,7 @@
           if (sessionStorage.getItem('crossprice-splash')) s.className += ' skip';
           sessionStorage.setItem('crossprice-splash', '1');
         } catch (e) { /* storage blocked: show it */ }
-        window.__splashStart = performance.now();
+        s.addEventListener('click', function () { window.__splashMin = 0; s.classList.add('gone'); setTimeout(function () { s.remove(); }, 650); });
       })();
     </script>
     <div id="root"></div>
