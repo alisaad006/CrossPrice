@@ -1,21 +1,22 @@
 import { usePageTitle } from '../lib/usePageTitle';
 import { Link } from 'react-router-dom';
 import {
-  ArrowRightIcon, ArrowsLeftRightIcon, CheckCircleIcon, ClockIcon, MagnifyingGlassIcon, ScalesIcon, ShieldCheckIcon,
-  StorefrontIcon, TranslateIcon, TagIcon,
+  ArrowRightIcon, ArrowsLeftRightIcon, CheckCircleIcon, MagnifyingGlassIcon, ShoppingBagIcon, LightningIcon,
 } from '@phosphor-icons/react';
 import { SearchBar } from '../components/SearchBar';
-import { MarketTeaser } from '../components/MarketTeaser';
 import { ProductCard, ProductCardSkeleton } from '../components/ProductCard';
 import { PhoneImage } from '../components/PhoneImage';
 import { Reveal } from '../components/Reveal';
 import { TaglineReveal } from '../components/TaglineReveal';
 import { useInsights } from '../lib/useInsights';
 import type { ProductGroup } from '../types/product';
+import type { MarketDay } from '../types/insights';
 import { STORES, conditionLabel, formatPrice, storeLabel } from '../lib/utils';
 
 const CTA = 'Find the lowest price';
 const num = (n: number) => new Intl.NumberFormat('en-US').format(n);
+const plural = (n: number, one: string, many = `${one}s`) => `${num(n)} ${n === 1 ? one : many}`;
+const shortDay = (dt: string) => new Date(`${dt}T00:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 
 export const FAQ: [string, string][] = [
   ['Does CrossPrice sell phones?', 'No. CrossPrice only compares prices. When you pick an offer you go straight to Amazon.eg or Noon and buy there, under the store’s own delivery and warranty.'],
@@ -29,14 +30,14 @@ export const FAQ: [string, string][] = [
   ['Can I ask in Arabic?', 'Yes. The assistant at the bottom right understands Arabic, English and Franco, for example “ارخص سامسونج a56”, and answers from the same daily prices.'],
 ];
 
+/** Hero card: the biggest saving today, with the two prices drawn as bars so the gap is seen before it is read. */
 function LiveCard({ g }: { g: ProductGroup | null }) {
-  if (!g) return <div className="live-card skeleton sk" aria-hidden="true" />;
-  const href = `/product/${encodeURIComponent(g.id)}`;
+  if (!g) return <div className="glass-card live-card sk" aria-hidden="true" />;
+  const max = Math.max(...STORES.map((s) => g.byStore[s]?.price ?? 0));
   return (
-    <Reveal as="aside" className="live-card" aria-label="Biggest saving today">
-      <div className="live-head">
-        <small>Biggest saving today</small>
-        <span className="live-badge"><CheckCircleIcon size={14} weight="fill" /> Same phone on both stores</span>
+    <Reveal as="aside" className="glass-card live-card" aria-label="Biggest saving today">
+      <div className="live-top">
+        <span className="pill"><LightningIcon size={14} weight="fill" /> Biggest saving today</span>
       </div>
       <div className="live-phone">
         <div className="mini-photo"><PhoneImage src={g.imageUrl} alt="" /></div>
@@ -45,22 +46,78 @@ function LiveCard({ g }: { g: ProductGroup | null }) {
           <small>{[g.storage, conditionLabel(g.condition)].filter(Boolean).join(' · ')}</small>
         </div>
       </div>
-      <div className="live-rows">
+      <div className="duel" role="list">
         {STORES.map((s) => {
+          const price = g.byStore[s]?.price ?? null;
           const best = g.cheapest?.store === s;
           return (
-            <div className={best ? 'live-row best' : 'live-row'} key={s}>
-              <span><i className={`store-dot ${s}`} />{storeLabel(s)}{best && <span className="tag">Lower price</span>}</span>
-              <strong>{formatPrice(g.byStore[s]?.price)}</strong>
+            <div className={best ? 'duel-row best' : 'duel-row'} role="listitem" key={s}>
+              <span className="duel-store"><i className={`store-dot ${s}`} />{storeLabel(s)}</span>
+              <span className="duel-track" aria-hidden="true"><span style={{ width: `${price && max ? (price / max) * 100 : 0}%` }} /></span>
+              <strong>{formatPrice(price)}</strong>
             </div>
           );
         })}
       </div>
       <div className="live-saving">
-        <div><small>You keep</small><strong>{formatPrice(g.savings)}</strong></div>
-        <Link className="button secondary small" to={href}>See both offers <ArrowRightIcon size={16} /></Link>
+        <div><small>You keep</small><strong className="lime">{formatPrice(g.savings)}</strong></div>
+        <Link className="button primary small" to={`/product/${encodeURIComponent(g.id)}`}>Open <ArrowRightIcon size={16} /></Link>
       </div>
     </Reveal>
+  );
+}
+
+/** Ring: share of today's matched phones that are cheaper at each store. */
+function WinRing({ day }: { day: MarketDay }) {
+  const total = day.compared || 1;
+  const r = 44, c = 2 * Math.PI * r;
+  const parts: [string, number][] = [['var(--store-noon)', day.noon_cheaper], ['var(--store-amazon)', day.amazon_cheaper], ['var(--viz-same)', day.same_price]];
+  let offset = 0;
+  const leader = day.noon_cheaper >= day.amazon_cheaper ? 'noon' : 'amazon';
+  const pct = Math.round(((leader === 'noon' ? day.noon_cheaper : day.amazon_cheaper) / total) * 100);
+  return (
+    <div className="ring-wrap">
+      <svg viewBox="0 0 120 120" className="ring" role="img" aria-label={`${storeLabel(leader)} cheaper on ${pct}% of phones sold by both`}>
+        <circle cx="60" cy="60" r={r} className="ring-track" />
+        {parts.map(([color, n]) => {
+          const len = (n / total) * c;
+          const el = n > 0 && (
+            <circle key={color} cx="60" cy="60" r={r} fill="none" stroke={color} strokeWidth="10" strokeLinecap="round"
+              strokeDasharray={`${Math.max(len - 4, 0.1)} ${c}`} strokeDashoffset={-offset} transform="rotate(-90 60 60)" />
+          );
+          offset += len;
+          return el;
+        })}
+        <text x="60" y="58" textAnchor="middle" className="ring-num">{pct}%</text>
+        <text x="60" y="76" textAnchor="middle" className="ring-label">{storeLabel(leader)}</text>
+      </svg>
+      <ul className="ring-legend">
+        <li><i className="store-dot noon" />Noon <b>{day.noon_cheaper}</b></li>
+        <li><i className="store-dot amazon" />Amazon.eg <b>{day.amazon_cheaper}</b></li>
+        {day.same_price > 0 && <li><i className="store-dot same" />Same <b>{day.same_price}</b></li>}
+      </ul>
+    </div>
+  );
+}
+
+/** Bars: average gap per day; today is the lit bar with its value above it (as in the reference design). */
+function GapBars({ days }: { days: MarketDay[] }) {
+  const pts = days.filter((d) => d.avg_saving != null).slice(-7);
+  if (pts.length < 2) return null;
+  const max = Math.max(...pts.map((d) => d.avg_saving!));
+  return (
+    <div className="gap-bars" role="img" aria-label={`Average gap per day, today ${formatPrice(pts[pts.length - 1].avg_saving)}`}>
+      {pts.map((d, i) => {
+        const today = i === pts.length - 1;
+        return (
+          <div className={today ? 'gb today' : 'gb'} key={d.dt} title={`${shortDay(d.dt)}: ${formatPrice(d.avg_saving)}`}>
+            {today && <span className="gb-tip">{formatPrice(d.avg_saving)}</span>}
+            <span className="gb-bar" style={{ height: `${Math.max((d.avg_saving! / max) * 100, 6)}%` }} />
+            <small>{shortDay(d.dt).split(' ')[0]}</small>
+          </div>
+        );
+      })}
+    </div>
   );
 }
 
@@ -71,34 +128,30 @@ export function Home({ groups, loading }: { groups: ProductGroup[]; loading: boo
   const featured = matched[0] ?? null;
   const deals = [...matched, ...groups.filter((g) => !g.onBothStores)].slice(0, 4);
   const brands = Object.values(
-    groups.reduce<Record<string, { brand: string; phones: number; from: number }>>((acc, g) => {
-      const b = (acc[g.brand] ??= { brand: g.brand, phones: 0, from: Infinity });
-      b.phones += 1;
-      if (g.cheapest?.price != null) b.from = Math.min(b.from, g.cheapest.price);
+    groups.reduce<Record<string, { brand: string; phones: number }>>((acc, g) => {
+      (acc[g.brand] ??= { brand: g.brand, phones: 0 }).phones += 1;
       return acc;
     }, {}),
   ).sort((a, b) => b.phones - a.phones);
   const days = insights?.market_daily ?? [];
   const today = days[days.length - 1];
-  const listings = today ? today.amazon_listings + today.noon_listings : null;
   const lastWithBoth = [...days].reverse().find((d) => d.compared > 0);
+  const listings = today ? today.amazon_listings + today.noon_listings : null;
   const refurbished = groups.filter((g) => g.condition !== 'new').length;
+  const cheapest = groups.filter((g) => g.cheapest?.price != null).sort((a, b) => (a.cheapest?.price ?? 0) - (b.cheapest?.price ?? 0))[0];
 
   return (
     <>
-      <section className="container hero" aria-labelledby="hero-title">
+      <section className="container hero glass-hero" aria-labelledby="hero-title">
         <div className="hero-content">
-          <span className="eyebrow"><i aria-hidden="true" />Prices read this morning from Amazon.eg and Noon</span>
-          <h1 id="hero-title" className="hero-title">Buy your next phone<br />at the lower price</h1>
-          <p className="hero-sub">
-            The same phone often costs thousands of pounds more in one store than the other. CrossPrice checks both
-            stores every morning and shows you which one is cheaper today.
-          </p>
+          <span className="pill"><i className="live-dot" aria-hidden="true" />Updated this morning</span>
+          <h1 id="hero-title" className="hero-title">Same phone.<br />Lower price.</h1>
+          <p className="hero-sub">Amazon.eg and Noon, side by side, every morning.</p>
           <SearchBar cta={CTA} />
-          <div className="hero-proof">
-            {listings != null && <span><StorefrontIcon size={16} /><b>{num(listings)}</b> listings checked today</span>}
-            {brands.length > 0 && <span><TagIcon size={16} /><b>{brands.length}</b> {brands.length === 1 ? 'brand' : 'brands'}</span>}
-            {lastWithBoth?.avg_saving != null && <span><ScalesIcon size={16} /><b>{formatPrice(lastWithBoth.avg_saving)}</b> average gap for the same phone</span>}
+          <div className="stat-row">
+            <div className="glass-card stat"><strong>{listings != null ? num(listings) : '—'}</strong><small>listings today</small></div>
+            <div className="glass-card stat"><strong>{brands.length || '—'}</strong><small>{brands.length === 1 ? 'brand' : 'brands'}</small></div>
+            <div className="glass-card stat"><strong className="lime">{lastWithBoth?.avg_saving != null ? formatPrice(lastWithBoth.avg_saving) : '—'}</strong><small>average gap</small></div>
           </div>
         </div>
         <LiveCard g={loading ? null : featured} />
@@ -106,87 +159,70 @@ export function Home({ groups, loading }: { groups: ProductGroup[]; loading: boo
 
       <div className="container">
         <Reveal as="section" className="section" aria-labelledby="how-title">
-          <div className="section-heading">
-            <div>
-              <span className="kicker">How it works</span>
-              <h2 id="how-title">Three steps, about a minute</h2>
-            </div>
-          </div>
-          <ol className="steps">
-            {[
-              ['Search your phone', 'Type a model like Galaxy A56 or iPhone 16, or browse by brand and budget.', <MagnifyingGlassIcon size={18} key="i" />],
-              ['See both stores side by side', 'Amazon.eg and Noon prices for the exact same model, storage and condition.', <ArrowsLeftRightIcon size={18} key="i" />],
-              ['Buy where it costs less', 'Open the cheaper offer and buy on the store’s own website.', <CheckCircleIcon size={18} key="i" />],
-            ].map(([t, b], i) => (
-              <li className="step-card" key={String(t)}>
-                <span className="step-num">{i + 1}</span>
+          <h2 id="how-title" className="section-title">How it works</h2>
+          <ol className="steps glass-steps">
+            {([
+              ['Search', 'Type the phone', MagnifyingGlassIcon],
+              ['Compare', 'Both stores, side by side', ArrowsLeftRightIcon],
+              ['Buy', 'At the lower price', ShoppingBagIcon],
+            ] as const).map(([t, b, Icon], i) => (
+              <li className="glass-card step-card" key={t}>
+                <span className="step-icon"><Icon size={22} /></span>
+                <span className="step-num">0{i + 1}</span>
                 <h3>{t}</h3>
                 <p>{b}</p>
               </li>
             ))}
           </ol>
         </Reveal>
-      </div>
 
-      <TaglineReveal
-        lines={['Same phone, same storage,', 'same condition.', 'Only the price is different.']}
-        note={lastWithBoth?.avg_saving != null ? `On the phones both stores sold on the last day we compared, the gap was ${formatPrice(lastWithBoth.avg_saving)} on average.` : undefined}
-      />
-
-      <div className="container">
-        <Reveal as="section" aria-labelledby="why-title">
+        <Reveal as="section" className="section" aria-labelledby="today-title">
           <div className="section-heading">
-            <div>
-              <span className="kicker">Why CrossPrice</span>
-              <h2 id="why-title">Everything you need before you pay</h2>
-            </div>
+            <h2 id="today-title" className="section-title">Today in numbers</h2>
+            <Link to="/insights">All insights <ArrowRightIcon size={16} /></Link>
           </div>
-          <div className="benefits">
-            <article className="benefit">
-              <span className="benefit-icon"><ScalesIcon size={20} /></span>
-              <h3>Know the gap before you pay</h3>
-              <p>Both prices for the same phone, with the difference worked out for you.</p>
-              {lastWithBoth?.avg_saving != null && <div className="figure">{formatPrice(lastWithBoth.avg_saving)}<small>average gap on {lastWithBoth.compared} phones sold by both stores</small></div>}
+          <div className="bento">
+            <article className="glass-card tile tile-ring">
+              <h3>Who is cheaper</h3>
+              {lastWithBoth ? <WinRing day={lastWithBoth} /> : <div className="sk" style={{ height: 140 }} />}
+              <small className="tile-foot">{lastWithBoth ? `${lastWithBoth.compared} phones on both stores` : ''}</small>
             </article>
-            <article className="benefit">
-              <span className="benefit-icon"><ClockIcon size={20} /></span>
-              <h3>Prices from this morning</h3>
-              <p>Both stores are read every day at 7:00 and 7:30 Cairo time, so you never compare last week&rsquo;s prices.</p>
-              <div className="figure">Daily<small>new prices every morning</small></div>
+            <article className="glass-card tile tile-bars">
+              <h3>Average gap</h3>
+              {days.length ? <GapBars days={days} /> : <div className="sk" style={{ height: 140 }} />}
+              <small className="tile-foot">same phone, per day</small>
             </article>
-            <article className="benefit">
-              <span className="benefit-icon"><ShieldCheckIcon size={20} /></span>
-              <h3>Like for like, always</h3>
-              <p>Model, storage and condition must match before two offers are compared. No 128GB against 256GB.</p>
-              {groups.length > 0 && <div className="figure">{num(groups.length)}<small>phones tracked today</small></div>}
+            <Link className="glass-card tile tile-num tile-link" to={cheapest ? `/product/${encodeURIComponent(cheapest.id)}` : '/phones'}>
+              <h3>Cheapest phone</h3>
+              <strong className="big lime">{cheapest?.cheapest ? formatPrice(cheapest.cheapest.price) : '—'}</strong>
+              <small className="tile-foot">{cheapest ? `${cheapest.model} ${cheapest.storage ?? ''}` : ''}</small>
+            </Link>
+            <article className="glass-card tile tile-num">
+              <h3>Phones tracked</h3>
+              <strong className="big">{groups.length ? num(groups.length) : '—'}</strong>
+              <small className="tile-foot">{refurbished ? `${plural(refurbished, 'refurbished or used', 'refurbished or used')}` : ''}</small>
             </article>
-            <article className="benefit">
-              <span className="benefit-icon"><TagIcon size={20} /></span>
-              <h3>Nine brands in one place</h3>
-              <p>Apple, Samsung, Xiaomi, Oppo, Huawei, Honor, Realme, Vivo and Infinix, filtered by budget in one click.</p>
-              {brands.length > 0 && <div className="figure">{brands.length}<small>{brands.length === 1 ? 'brand' : 'brands'} with prices today</small></div>}
-            </article>
-            <article className="benefit">
-              <span className="benefit-icon"><CheckCircleIcon size={20} /></span>
-              <h3>Refurbished next to new</h3>
-              <p>See how much less a refurbished or used phone costs than the same phone new.</p>
-              {refurbished > 0 && <div className="figure">{num(refurbished)}<small>refurbished and used phones today</small></div>}
-            </article>
-            <article className="benefit">
-              <span className="benefit-icon"><TranslateIcon size={20} /></span>
-              <h3>Ask in Arabic or English</h3>
-              <p>Type &ldquo;cheapest Galaxy A56&rdquo; or ask in Arabic. The assistant answers from the same prices.</p>
+            <article className="glass-card tile tile-brands">
+              <h3>Brands</h3>
+              <div className="chip-cloud">
+                {brands.map((b) => (
+                  <Link key={b.brand} className="chip" to={`/phones?brand=${encodeURIComponent(b.brand)}`}>
+                    {b.brand} <b>{b.phones}</b>
+                  </Link>
+                ))}
+              </div>
             </article>
           </div>
         </Reveal>
+      </div>
 
+      <TaglineReveal lines={['Same phone. Same storage.', 'Only the price changes.']} />
+
+      <div className="container">
         <Reveal as="section" className="section" aria-labelledby="deals-title">
           <div className="section-heading">
-            <div>
-              <span className="kicker">Today</span>
-              <h2 id="deals-title">Biggest savings today</h2>
-            </div>
-            <Link to="/compare">Compare every phone <ArrowRightIcon size={16} /></Link>
+            <h2 id="deals-title" className="section-title">Biggest savings</h2>
+            <Link to="/compare">Compare all <ArrowRightIcon size={16} /></Link>
           </div>
           <div className="product-grid deals-grid" aria-busy={loading}>
             {loading
@@ -195,38 +231,9 @@ export function Home({ groups, loading }: { groups: ProductGroup[]; loading: boo
           </div>
         </Reveal>
 
-        {!loading && brands.length > 1 && (
-          <Reveal as="section" className="section" aria-labelledby="brands-title">
-            <div className="section-heading">
-              <div>
-                <span className="kicker">Brands</span>
-                <h2 id="brands-title">Shop by brand</h2>
-              </div>
-              <Link to="/phones">All phones <ArrowRightIcon size={16} /></Link>
-            </div>
-            <div className="brand-grid">
-              {brands.map((b) => (
-                <Link key={b.brand} className="brand-tile" to={`/phones?brand=${encodeURIComponent(b.brand)}`}>
-                  <span className="brand-mark" aria-hidden="true">{b.brand.slice(0, 1)}</span>
-                  <strong>{b.brand}</strong>
-                  <small>{b.phones} {b.phones === 1 ? 'phone' : 'phones'}, from {formatPrice(b.from)}</small>
-                </Link>
-              ))}
-            </div>
-          </Reveal>
-        )}
-
-        <Reveal className="section"><MarketTeaser /></Reveal>
-
         <Reveal as="section" className="section faq-layout" id="faq" aria-labelledby="faq-title">
-          <div className="section-heading">
-            <div>
-              <span className="kicker">Questions</span>
-              <h2 id="faq-title">What people ask before they buy</h2>
-              <p>Short answers about where the prices come from and how the comparison works.</p>
-            </div>
-          </div>
-          <div className="faq-list">
+          <h2 id="faq-title" className="section-title">Questions</h2>
+          <div className="faq-list glass-card">
             {FAQ.map(([q, a]) => (
               <details key={q}>
                 <summary>{q}</summary>
@@ -236,14 +243,13 @@ export function Home({ groups, loading }: { groups: ProductGroup[]; loading: boo
           </div>
         </Reveal>
 
-        <Reveal as="section" className="final-cta" aria-labelledby="cta-title">
-          <h2 id="cta-title">Check your phone before you buy it</h2>
-          <p>It takes one search to see both prices for the same phone.</p>
+        <Reveal as="section" className="glass-card final-cta" aria-labelledby="cta-title">
+          <h2 id="cta-title">Check before you buy</h2>
           <SearchBar cta={CTA} />
           <div className="assurances">
-            <span><CheckCircleIcon size={16} weight="fill" />Free to use</span>
-            <span><CheckCircleIcon size={16} weight="fill" />No account needed</span>
-            <span><CheckCircleIcon size={16} weight="fill" />Links go straight to the store</span>
+            <span><CheckCircleIcon size={16} weight="fill" />Free</span>
+            <span><CheckCircleIcon size={16} weight="fill" />No account</span>
+            <span><CheckCircleIcon size={16} weight="fill" />Straight to the store</span>
           </div>
         </Reveal>
       </div>

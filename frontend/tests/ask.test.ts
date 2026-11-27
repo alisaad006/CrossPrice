@@ -29,7 +29,7 @@ describe('assistant client', () => {
 
   it('demo links open the phone on the store, not the store home page', async () => {
     const { demoOffers } = await import('../src/lib/mockData');
-    const urls = demoOffers.map((o) => o.url);
+    const urls = demoOffers.map((o) => o.url ?? "");
     expect(urls.every((u) => /amazon\.eg\/s\?k=|noon\.com\/egypt-en\/search\/\?q=/.test(u))).toBe(true);
     expect(urls[0]).toContain('iPhone');
   });

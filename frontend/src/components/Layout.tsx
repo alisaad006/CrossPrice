@@ -52,7 +52,11 @@ export function Layout() {
   const links: [string, string][] = [['/', 'Home'], ['/phones', 'Phones'], ['/compare', 'Compare'], ['/insights', 'Insights'], ['/about', 'About']];
 
   return (
-    <div className={dark ? 'app dark' : 'app'}>
+    // The glass look (soft colour fields behind translucent panels) is on the home page first; the rest follows once approved.
+    <div className={['app', dark && 'dark', pathname === '/' && 'glass'].filter(Boolean).join(' ')}>
+      {pathname === '/' && (
+        <div className="ambient" aria-hidden="true"><i className="blob b1" /><i className="blob b2" /><i className="blob b3" /><i className="blob b4" /></div>
+      )}
       <a className="skip-link" href="#main">Skip to content</a>
       <header className="nav">
         <Brand />

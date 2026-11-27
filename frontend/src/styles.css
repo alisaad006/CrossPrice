@@ -765,3 +765,205 @@ select { cursor: pointer; }
   .brand-table th, .brand-table td { padding-left: var(--s-50); padding-right: var(--s-50); }
   .brand-table th:first-child, .brand-table td:first-child { padding-left: 0; }
 }
+
+/* =====================================================================
+   Glass look (27 Nov 2026), after the reference video: translucent, blurred panels over soft colour
+   fields, one bright colour (lime) for what matters, a big number with a small word instead of text.
+   Scoped to .app.glass (the home page for now) so the other pages stay as they are until approved.
+   ===================================================================== */
+.app.glass {
+  --page: #eef1ea;
+  --glass: rgba(255, 255, 255, 0.55); --glass-strong: rgba(255, 255, 255, 0.72); --glass-line: rgba(255, 255, 255, 0.75);
+  --glass-edge: rgba(9, 9, 11, 0.06); --glass-shadow: 0 1px 1px rgba(9, 9, 11, 0.03), 0 12px 40px rgba(40, 60, 20, 0.10);
+  --lime: #c3ef3b; --lime-ink: #0d1203; --lime-text: #3f6212;
+  --accent: var(--lime); --accent-ink: var(--lime-ink); --accent-text: var(--lime-text); --accent-soft: rgba(195, 239, 59, 0.22);
+  --surface: var(--glass-strong); --soft: rgba(9, 9, 11, 0.05); --line: var(--glass-edge);
+  --nav-bg: rgba(255, 255, 255, 0.55); --menu-bg: rgba(238, 241, 234, 0.9);
+  --viz-same: rgba(9, 9, 11, 0.16); --bar-muted: rgba(9, 9, 11, 0.10);
+  --blob-1: #c3ef3b; --blob-2: #2bb3a3; --blob-3: #f2a93b; --blob-4: #9fd8ff; --blob-alpha: 0.55;
+  background: var(--page);
+}
+.app.glass.dark {
+  --page: #0b0d0a;
+  --glass: rgba(24, 27, 22, 0.52); --glass-strong: rgba(28, 31, 26, 0.68); --glass-line: rgba(255, 255, 255, 0.08);
+  --glass-edge: rgba(255, 255, 255, 0.08); --glass-shadow: 0 1px 1px rgba(0, 0, 0, 0.3), 0 16px 48px rgba(0, 0, 0, 0.45);
+  --lime: #c8f04c; --lime-ink: #0d1203; --lime-text: #d4f56b;
+  --soft: rgba(255, 255, 255, 0.06); --nav-bg: rgba(20, 22, 18, 0.55); --menu-bg: rgba(11, 13, 10, 0.9);
+  --viz-same: rgba(255, 255, 255, 0.22); --bar-muted: rgba(255, 255, 255, 0.12);
+  --blob-1: #6f8f12; --blob-2: #0e6b62; --blob-3: #8a5410; --blob-4: #1d4d6b; --blob-alpha: 0.65;
+}
+html:has(.app.glass) body { background: var(--page, #eef1ea); }
+
+/* the colour fields behind everything (fixed, drift slowly; transform only) */
+.ambient { position: fixed; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
+.ambient .blob { position: absolute; width: 46vmax; height: 46vmax; border-radius: 50%; filter: blur(80px); opacity: var(--blob-alpha);
+  will-change: transform; animation: drift 28s var(--ease) infinite alternate; }
+.ambient .b1 { background: var(--blob-1); top: -14vmax; left: -10vmax; }
+.ambient .b2 { background: var(--blob-2); top: 18vh; right: -16vmax; animation-duration: 34s; }
+.ambient .b3 { background: var(--blob-3); bottom: -20vmax; left: 20vw; width: 38vmax; height: 38vmax; animation-duration: 40s; opacity: calc(var(--blob-alpha) * 0.7); }
+.ambient .b4 { background: var(--blob-4); top: 55vh; left: -12vmax; width: 30vmax; height: 30vmax; animation-duration: 31s; opacity: calc(var(--blob-alpha) * 0.6); }
+@keyframes drift { from { transform: translate3d(0, 0, 0) scale(1); } to { transform: translate3d(6vmax, 4vmax, 0) scale(1.08); } }
+.app.glass > main, .app.glass > .footer { position: relative; z-index: 1; }   /* above the colour fields; nav and menu keep their own fixed position */
+
+/* glass panels */
+.app.glass .glass-card, .app.glass .product-card, .app.glass .nav, .app.glass .search-bar, .app.glass .mobile-panel, .app.glass .footer {
+  background: var(--glass); border: 1px solid var(--glass-line); box-shadow: var(--glass-shadow);
+  -webkit-backdrop-filter: blur(24px) saturate(150%); backdrop-filter: blur(24px) saturate(150%);
+}
+.app.glass .glass-card { border-radius: var(--r-3xl); }
+.app.glass.dark .glass-card, .app.glass.dark .product-card, .app.glass.dark .search-bar { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), var(--glass-shadow); }
+.app.glass .footer { border-radius: 0; border-width: 1px 0 0; box-shadow: none; }
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .app.glass { --glass: var(--glass-strong); }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .app.glass { --glass: var(--page); --glass-strong: var(--page); }
+  .ambient { display: none; }
+}
+
+/* shared pieces */
+.app.glass .pill { display: inline-flex; align-items: center; gap: var(--s-75); align-self: flex-start; padding: var(--s-50) var(--s-100);
+  border-radius: var(--r-full); background: var(--glass); border: 1px solid var(--glass-line); color: var(--sub);
+  font-size: 13px; line-height: 20px; font-weight: 500; -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); }
+.app.glass .live-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--lime); box-shadow: 0 0 0 4px var(--accent-soft); }
+.app.glass .lime { color: var(--lime-text); }
+.app.glass.dark .lime { color: var(--lime); }
+.app.glass .section-title { font-size: 28px; line-height: 36px; font-weight: 600; letter-spacing: -0.02em; margin-bottom: var(--s-300); }
+.app.glass .section-heading { align-items: center; margin-bottom: var(--s-300); }
+.app.glass .section-heading .section-title { margin: 0; }
+.app.glass .section-heading > a { color: var(--ink); opacity: 0.75; }
+.app.glass .button.primary, .app.glass .search-submit { background: var(--lime); color: var(--lime-ink); }
+.app.glass .button.primary:hover, .app.glass .search-submit:hover { background: color-mix(in srgb, var(--lime) 86%, #000); }
+.app.glass .search-bar { border-radius: var(--r-full); max-width: 600px; }
+.app.glass .search-bar:focus-within { border-color: var(--lime); box-shadow: 0 0 0 4px var(--accent-soft), var(--glass-shadow); }
+.app.glass .brand-accent { color: inherit; }
+.store-dot.same { background: var(--viz-same); }
+
+/* hero */
+.app.glass .glass-hero { padding-top: var(--s-800); }
+.app.glass .hero-title { font-size: 72px; line-height: 72px; letter-spacing: -0.04em; }
+.app.glass .hero-sub { font-size: 18px; line-height: 28px; color: var(--sub); }
+.stat-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-100); max-width: 600px; }
+.stat { padding: var(--s-200); display: flex; flex-direction: column; gap: var(--s-25); }
+.stat strong { font-size: 24px; line-height: 32px; font-weight: 600; letter-spacing: -0.02em; white-space: nowrap; }
+.stat small { color: var(--muted); font-size: 12px; line-height: 16px; font-weight: 500; text-transform: lowercase; }
+
+/* hero card: two prices as bars */
+.app.glass .live-card { padding: var(--s-300); display: flex; flex-direction: column; gap: var(--s-300); border-radius: var(--r-3xl); min-height: 0; }
+.app.glass .live-card.sk { min-height: 380px; }
+.app.glass .live-phone { display: flex; align-items: center; gap: var(--s-200); }
+.app.glass .live-phone strong { display: block; font-size: 20px; line-height: 28px; font-weight: 600; }
+.app.glass .live-phone small { color: var(--muted); font-size: 13px; line-height: 20px; }
+.app.glass .mini-photo { background: var(--soft); border-radius: var(--r-2xl); }
+.duel { display: flex; flex-direction: column; gap: var(--s-100); }
+.duel-row { display: grid; grid-template-columns: max-content minmax(48px, 1fr) auto; align-items: center; gap: var(--s-100); }
+.duel { --store-col: 96px; }
+.duel-store { min-width: var(--store-col); }
+.duel-store { display: inline-flex; align-items: center; color: var(--sub); font-size: 14px; line-height: 20px; font-weight: 500; }
+.duel-track { height: 10px; border-radius: var(--r-full); background: var(--bar-muted); overflow: hidden; }
+.duel-track > span { display: block; height: 100%; border-radius: var(--r-full); background: var(--viz-same); transform-origin: left; animation: grow 900ms var(--ease) both; }
+.duel-row.best .duel-track > span { background: var(--lime); }
+.duel-row strong { font-size: 16px; line-height: 24px; font-weight: 600; white-space: nowrap; }
+.duel-row:not(.best) strong { color: var(--muted); font-weight: 500; }
+@keyframes grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+.app.glass .live-saving { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--s-200); padding-top: var(--s-200); border-top: 1px solid var(--glass-edge); }
+.app.glass .live-saving small { display: block; color: var(--muted); font-size: 12px; line-height: 16px; }
+.app.glass .live-saving strong { font-size: 36px; line-height: 40px; font-weight: 600; letter-spacing: -0.03em; white-space: nowrap; }
+
+/* how it works: icon, two words, one short line */
+.glass-steps .step-card { padding: var(--s-300); gap: var(--s-75); position: relative; }
+.step-icon { width: 44px; height: 44px; display: grid; place-items: center; border-radius: var(--r-full); background: var(--lime); color: var(--lime-ink); margin-bottom: var(--s-100); }
+.app.glass .glass-steps .step-num { position: absolute; top: var(--s-300); right: var(--s-300); width: auto; height: auto; background: none; color: var(--muted); font-size: 13px; font-weight: 500; }
+.app.glass .glass-steps h3 { font-size: 22px; line-height: 28px; font-weight: 600; letter-spacing: -0.01em; }
+.app.glass .glass-steps p { color: var(--muted); font-size: 14px; line-height: 20px; }
+
+/* today in numbers (bento) */
+.bento { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: auto; gap: var(--s-200); }
+.bento .tile { min-height: 150px; }
+.bento .tile-brands { min-height: 0; }
+.tile { padding: var(--s-300); display: flex; flex-direction: column; gap: var(--s-100); min-width: 0; }
+.tile h3 { color: var(--sub); font-size: 14px; line-height: 20px; font-weight: 500; }
+.tile .tile-foot { margin-top: auto; color: var(--muted); font-size: 12px; line-height: 16px; }
+.tile .big { font-size: 40px; line-height: 44px; font-weight: 600; letter-spacing: -0.03em; white-space: nowrap; }
+.tile-ring, .tile-bars { grid-row: span 2; }
+.tile-ring { grid-column: span 1; }
+.tile-bars { grid-column: span 2; }
+.tile-brands { grid-column: 1 / -1; }
+.ring-wrap { display: flex; flex-direction: column; align-items: center; gap: var(--s-200); margin: var(--s-100) 0; }
+.ring { width: 150px; height: 150px; }
+.ring-track { fill: none; stroke: var(--bar-muted); stroke-width: 10; }
+.ring-num { fill: var(--ink); font-size: 24px; font-weight: 600; letter-spacing: -0.02em; }
+.ring-label { fill: var(--muted); font-size: 11px; font-weight: 500; }
+.ring-legend { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--s-50); width: 100%; }
+.ring-legend li { display: flex; align-items: center; gap: var(--s-100); color: var(--sub); font-size: 13px; line-height: 20px; white-space: nowrap; }
+.ring-legend li .store-dot { margin-right: 0; }
+.ring-legend b { margin-left: auto; font-weight: 600; color: var(--ink); }
+.gap-bars { flex: 1; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); align-items: end; gap: var(--s-100); min-height: 190px; padding-top: var(--s-400); }
+.gb { position: relative; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: var(--s-75); }
+.gb-bar { width: 100%; max-width: 36px; border-radius: var(--r-full); background: var(--bar-muted); transform-origin: bottom; animation: rise 900ms var(--ease) both; }
+.gb.today .gb-bar { background: var(--lime); }
+.gb small { color: var(--muted); font-size: 11px; line-height: 16px; }
+.gb-tip { position: absolute; top: calc(-1 * var(--s-300)); right: 0; white-space: nowrap; padding: var(--s-25) var(--s-75); border-radius: var(--r-full);
+  background: var(--lime); color: var(--lime-ink); font-size: 12px; line-height: 16px; font-weight: 600; }
+@keyframes rise { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+.chip-cloud { display: flex; flex-wrap: wrap; gap: var(--s-75); }
+.app.glass .chip-cloud .chip { display: inline-flex; align-items: center; gap: var(--s-75); padding: var(--s-75) var(--s-100); border-radius: var(--r-full);
+  background: var(--soft); border: 1px solid var(--glass-edge); color: var(--ink); font-size: 14px; line-height: 20px; font-weight: 500; text-decoration: none;
+  transition: background var(--t-color) var(--ease); }
+.app.glass .chip-cloud .chip b { color: var(--muted); font-weight: 600; font-size: 12px; }
+.app.glass .chip-cloud .chip:hover { background: var(--lime); color: var(--lime-ink); }
+.app.glass .chip-cloud .chip:hover b { color: inherit; opacity: 0.7; }
+
+/* cards, faq and the last call to action */
+.app.glass .product-card { border-radius: var(--r-3xl); }
+.app.glass .product-image { background: var(--soft); }
+.app.glass .save-badge { background: var(--lime); color: var(--lime-ink); }
+.app.glass .faq-layout { display: block; }
+.app.glass .faq-list { padding: var(--s-100) var(--s-300); }
+.app.glass .faq-list details { border-color: var(--glass-edge); }
+.app.glass .final-cta { padding: var(--s-700) var(--s-400); text-align: center; display: flex; flex-direction: column; align-items: center; gap: var(--s-300);
+  margin-top: var(--s-800); margin-bottom: var(--s-800); background: var(--glass); }
+.app.glass .final-cta h2 { font-size: 40px; line-height: 44px; font-weight: 600; letter-spacing: -0.03em; }
+.app.glass .tagline .w.lit { color: var(--ink); }
+
+@media (max-width: 1000px) {
+  .bento { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .tile-ring, .tile-bars { grid-row: span 1; }
+  .tile-bars, .tile-brands { grid-column: span 2; }
+  .app.glass .hero-title { font-size: 56px; line-height: 56px; }
+}
+@media (max-width: 760px) {
+  .app.glass .hero-title { font-size: 44px; line-height: 46px; }
+  .stat { padding: var(--s-100) var(--s-200); }
+  .stat strong { font-size: 18px; line-height: 24px; }
+  .bento { grid-template-columns: 1fr 1fr; gap: var(--s-100); }
+  .tile { padding: var(--s-200); }
+  .tile .big { font-size: 26px; line-height: 32px; }
+  .tile-ring, .tile-bars, .tile-brands { grid-column: span 2; }
+  .ring-wrap { flex-direction: row; justify-content: center; }
+  .ring { width: 120px; height: 120px; }
+  .ring-legend { width: auto; }
+  .app.glass .live-saving strong { font-size: 28px; line-height: 32px; }
+  .duel { --store-col: 88px; }
+  .duel-store { font-size: 13px; }
+  .duel-row strong { font-size: 14px; }
+  .app.glass .section-heading { flex-direction: row; align-items: center; }
+  .ring-legend { width: auto; min-width: 128px; }
+  .app.glass .final-cta { padding: var(--s-500) var(--s-200); }
+  .app.glass .final-cta h2 { font-size: 30px; line-height: 36px; }
+  .ambient .blob { filter: blur(60px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ambient .blob, .duel-track > span, .gb-bar { animation: none; }
+}
+.app.glass .tile-link { color: inherit; text-decoration: none; transition: transform var(--t-color) var(--ease); }
+.app.glass .tile-link:hover { transform: translateY(-2px); }
+@media (max-width: 760px) {
+  /* how it works: three small cards side by side instead of a full screen of cards */
+  .app.glass .glass-steps { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-75); }
+  .app.glass .glass-steps .step-card { padding: var(--s-200) var(--s-100); align-items: center; text-align: center; gap: var(--s-50); }
+  .app.glass .glass-steps .step-num { display: none; }
+  .app.glass .glass-steps .step-icon { width: 40px; height: 40px; margin-bottom: var(--s-50); }
+  .app.glass .glass-steps h3 { font-size: 16px; line-height: 24px; }
+  .app.glass .glass-steps p { font-size: 12px; line-height: 16px; }
+}
