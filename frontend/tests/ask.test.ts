@@ -18,7 +18,19 @@ describe('assistant client', () => {
       expect(r.answer).toMatch(/48,100/);
     } else {
       expect(fetchMock).not.toHaveBeenCalled();
-      expect(r.answer).toMatch(/live API/);
+      // demo mode talks to the visitor, never about developer settings (Test2 report)
+      expect(r.answer).toMatch(/not available right now/);
+      expect(r.answer).not.toMatch(/VITE_|\.env/);
+      const ar = await productProvider.ask('ايه احسن العروض النهارده');
+      expect(ar.lang).toBe('ar');
+      expect(ar.answer).toMatch(/مش متاحة/);
     }
+  });
+
+  it('demo links open the phone on the store, not the store home page', async () => {
+    const { demoOffers } = await import('../src/lib/mockData');
+    const urls = demoOffers.map((o) => o.url);
+    expect(urls.every((u) => /amazon\.eg\/s\?k=|noon\.com\/egypt-en\/search\/\?q=/.test(u))).toBe(true);
+    expect(urls[0]).toContain('iPhone');
   });
 });

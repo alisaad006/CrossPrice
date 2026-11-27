@@ -52,9 +52,9 @@ describe('Phones page', () => {
 
   it('makes the whole card one link', () => {
     renderPhones();
-    const links = screen.getAllByRole('link');
+    const links = screen.getAllByRole('link').filter((a) => a.classList.contains('card-link'));
     expect(links).toHaveLength(3);
-    expect(links[0]).toHaveClass('card-link');
+    expect(links[0]).toHaveAttribute('href', '/product/a');
   });
 });
 
@@ -62,9 +62,37 @@ describe('Compare page', () => {
   it('counts a phone with the same price on both stores as cheaper at neither', () => {
     const groups = [group('x', 'Apple', 100, 'new', 90), group('y', 'Apple', 100, 'new', 100), group('z', 'Apple', 80, 'new', 95)];
     render(<MemoryRouter><Compare groups={groups} loading={false} /></MemoryRouter>);
-    expect(screen.getByText(/3 at the same price|1 at the same price/)).toBeInTheDocument();
+    expect(screen.getByText(/\(1 same price\)/)).toBeInTheDocument();
+    // every row opens its phone, on phones too (Test2, point 1)
+    expect(screen.getAllByRole('link').filter((a) => a.classList.contains('card-link')).map((a) => a.getAttribute('href')))
+      .toEqual(expect.arrayContaining(['/product/x', '/product/y', '/product/z']));
     const stat = (label: string) => screen.getByText(label).parentElement!.querySelector('strong')!.textContent;
     expect(stat('cheaper at Amazon.eg')).toBe('1');
     expect(stat('cheaper at Noon')).toBe('1');
+  });
+});
+
+
+describe('Test2 report (27 Nov 2026)', () => {
+  it('Reset clears the search words too', () => {
+    renderPhones('/phones?q=gaaay&sort=name');
+    expect(screen.getByText('No phones match “gaaay”')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Clear search and filters' }));
+    expect(screen.getByTestId('url').textContent).toBe('?sort=name');
+    expect(screen.getByText('3 phones')).toBeInTheDocument();
+  });
+
+  it('the breadcrumb Home is a link', () => {
+    renderPhones();
+    expect(screen.getByRole('link', { name: 'Home' })).toHaveAttribute('href', '/');
+  });
+
+  it('says "1 brand", not "1 brands"', () => {
+    render(
+      <MemoryRouter initialEntries={['/phones']}>
+        <Routes><Route path="/phones" element={<Phones groups={[GROUPS[2]]} loading={false} />} /></Routes>
+      </MemoryRouter>,
+    );
+    expect(screen.getByText(/from 1 brand,/)).toBeInTheDocument();
   });
 });

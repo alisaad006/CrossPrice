@@ -36,9 +36,13 @@ export const productProvider = {
   /** The CrossPrice assistant: a question in Arabic or English, answered from today's prices. */
   async ask(question: string, context?: AskReply['context']): Promise<AskReply> {
     if (!isApiMode) {
+      // demo mode (no API): say so in the visitor's language, without developer settings
+      const ar = /[\u0600-\u06FF]/.test(question);
       return {
-        intent: 'other', answer: 'The assistant needs the live API (set VITE_DATA_MODE=api in frontend/.env).', lang: 'en',
-        offers: [], rows: [], history: [],
+        intent: 'other', lang: ar ? 'ar' : 'en', offers: [], rows: [], history: [],
+        answer: ar
+          ? 'المساعد بيرد من أسعار النهارده، وهي مش متاحة دلوقتي. تقدر تدور على الموبايل من خانة البحث وتقارن السعرين على طول.'
+          : 'The assistant answers from today\u2019s prices, which are not available right now. You can still search for a phone and compare both stores.',
       };
     }
     const params = new URLSearchParams({ q: question });

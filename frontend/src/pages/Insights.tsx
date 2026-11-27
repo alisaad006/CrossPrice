@@ -147,7 +147,7 @@ function BrandsCard({ data }: { data: InsightsData }) {
         </ResponsiveContainer>
         <div className="table-wrap">
           <table className="viz-table brand-table">
-            <thead><tr><th>Brand</th><th>Phones</th><th>From</th><th>Typical</th><th>Cheaper on</th></tr></thead>
+            <thead><tr><th>Brand</th><th>Phones</th><th>From</th><th className="hide-sm">Typical</th><th>Cheaper on</th></tr></thead>
             <tbody>
               {rows.map((b) => {
                 const winner = b.on_both === 0 ? null : b.noon_cheaper > b.amazon_cheaper ? 'noon' : b.amazon_cheaper > b.noon_cheaper ? 'amazon' : 'even';
@@ -156,10 +156,10 @@ function BrandsCard({ data }: { data: InsightsData }) {
                     <td><Link to={`/phones?brand=${encodeURIComponent(b.brand)}`}><b>{b.brand}</b></Link></td>
                     <td>{b.phones}</td>
                     <td>{egp(b.min_price)}</td>
-                    <td>{egp(b.median_price)}</td>
+                    <td className="hide-sm">{egp(b.median_price)}</td>
                     <td>{winner == null ? <small>not on both</small> : winner === 'even'
                       ? <small>even ({b.on_both})</small>
-                      : <><StoreTag store={winner} /> <small>{winner === 'noon' ? b.noon_cheaper : b.amazon_cheaper} of {b.on_both}</small></>}</td>
+                      : <span className="cheaper-on"><StoreTag store={winner} /> <small>{winner === 'noon' ? b.noon_cheaper : b.amazon_cheaper}/{b.on_both}</small></span>}</td>
                   </tr>
                 );
               })}

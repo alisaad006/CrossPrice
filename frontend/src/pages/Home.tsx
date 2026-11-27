@@ -97,7 +97,7 @@ export function Home({ groups, loading }: { groups: ProductGroup[]; loading: boo
           <SearchBar cta={CTA} />
           <div className="hero-proof">
             {listings != null && <span><StorefrontIcon size={16} /><b>{num(listings)}</b> listings checked today</span>}
-            {brands.length > 0 && <span><TagIcon size={16} /><b>{brands.length}</b> brands</span>}
+            {brands.length > 0 && <span><TagIcon size={16} /><b>{brands.length}</b> {brands.length === 1 ? 'brand' : 'brands'}</span>}
             {lastWithBoth?.avg_saving != null && <span><ScalesIcon size={16} /><b>{formatPrice(lastWithBoth.avg_saving)}</b> average gap for the same phone</span>}
           </div>
         </div>
@@ -164,7 +164,7 @@ export function Home({ groups, loading }: { groups: ProductGroup[]; loading: boo
               <span className="benefit-icon"><TagIcon size={20} /></span>
               <h3>Nine brands in one place</h3>
               <p>Apple, Samsung, Xiaomi, Oppo, Huawei, Honor, Realme, Vivo and Infinix, filtered by budget in one click.</p>
-              {brands.length > 0 && <div className="figure">{brands.length}<small>brands with prices today</small></div>}
+              {brands.length > 0 && <div className="figure">{brands.length}<small>{brands.length === 1 ? 'brand' : 'brands'} with prices today</small></div>}
             </article>
             <article className="benefit">
               <span className="benefit-icon"><CheckCircleIcon size={20} /></span>

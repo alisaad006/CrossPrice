@@ -24,22 +24,23 @@ export function Compare({ groups, loading }: { groups: ProductGroup[]; loading: 
     <div className="container page">
       <div className="page-head">
         <div>
-          <small className="breadcrumb">Home / Compare</small>
+          <nav aria-label="Breadcrumb"><small className="breadcrumb"><Link to="/">Home</Link> / <span aria-current="page">Compare</span></small></nav>
           <h1>Compare smarter<span>.</span></h1>
           <p>Every phone sold by both Amazon.eg and Noon today, side by side, with how much you save.</p>
         </div>
       </div>
 
       <div className="compare-stats">
-        <div><strong>{matched.length}</strong><small>phones on both stores{wins('same') > 0 && <>, {wins('same')} at the same price</>}</small></div>
+        <div><strong>{matched.length}</strong><small>on both stores{wins('same') > 0 && <> ({wins('same')} same price)</>}</small></div>
         <div><strong>{wins('amazon')}<i className="store-dot amazon" /></strong><small>cheaper at Amazon.eg</small></div>
         <div><strong>{wins('noon')}<i className="store-dot noon" /></strong><small>cheaper at Noon</small></div>
         <div><strong>{formatPrice(biggest)}</strong><small>biggest gap today</small></div>
       </div>
 
       <div className="compare-toolbar">
-        <div className="filter-tabs" role="group" aria-label="Show">
-          {([['all', 'All'], ['amazon', 'Cheaper at Amazon.eg'], ['noon', 'Cheaper at Noon']] as const).map(([v, label]) => (
+        <div className="filter-tabs" role="group" aria-label="Cheaper at">
+          <span className="filter-tabs-label">Cheaper at</span>
+          {([['all', 'All'], ['amazon', 'Amazon.eg'], ['noon', 'Noon']] as const).map(([v, label]) => (
             <button type="button" className={filter === v ? 'active' : ''} aria-pressed={filter === v} onClick={() => setFilter(v)} key={v}>
               {label}
             </button>
@@ -62,7 +63,7 @@ export function Compare({ groups, loading }: { groups: ProductGroup[]; loading: 
               <div className="compare-product">
                 <div className="mini-photo small"><PhoneImage src={g.imageUrl} alt="" /></div>
                 <div>
-                  <strong>{g.model}</strong>
+                  <Link to={`/product/${encodeURIComponent(g.id)}`} className="card-link compare-name">{g.model}</Link>
                   <small>{[g.storage, conditionLabel(g.condition)].filter(Boolean).join(' · ')}</small>
                 </div>
               </div>
@@ -89,9 +90,7 @@ export function Compare({ groups, loading }: { groups: ProductGroup[]; loading: 
               ) : (
                 <div className="saving-pill even">Same price<small>on both stores</small></div>
               )}
-              <Link to={`/product/${encodeURIComponent(g.id)}`} className="round-link" aria-label={`View ${g.model} ${g.storage ?? ''}`}>
-                <ArrowRightIcon size={16} />
-              </Link>
+              <span className="round-link" aria-hidden="true"><ArrowRightIcon size={16} /></span>
             </div>
           );
         })}

@@ -1,7 +1,7 @@
 import { usePageTitle } from '../lib/usePageTitle';
 import { useEffect, useMemo, useState } from 'react';
 import { FunnelSimpleIcon, XIcon } from '@phosphor-icons/react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { ProductCard, ProductCardSkeleton } from '../components/ProductCard';
 import { SearchBar } from '../components/SearchBar';
 import type { ProductGroup, Store } from '../types/product';
@@ -56,7 +56,7 @@ export function Phones({ groups, loading }: { groups: ProductGroup[]; loading: b
   const reset = () =>
     setParams((prev) => {
       const next = new URLSearchParams();
-      const keep = ['q', 'sort'];
+      const keep = ['sort'];      // the search words go too: "No phones match" is often the search itself
       for (const k of keep) { const v = prev.get(k); if (v) next.set(k, v); }
       return next;
     }, { replace: true });
@@ -111,9 +111,9 @@ export function Phones({ groups, loading }: { groups: ProductGroup[]; loading: b
     <div className="container page">
       <div className="page-head">
         <div>
-          <small className="breadcrumb">Home / Phones</small>
+          <nav aria-label="Breadcrumb"><small className="breadcrumb"><Link to="/">Home</Link> / <span aria-current="page">Phones</span></small></nav>
           <h1>All phones</h1>
-          <p>Every phone on Amazon.eg and Noon from {brands.length || 'nine'} brands, with the store that sells it cheapest.</p>
+          <p>Every phone on Amazon.eg and Noon from {brands.length || 'nine'} {brands.length === 1 ? 'brand' : 'brands'}, with the store that sells it cheapest.</p>
         </div>
         <SearchBar initial={q} />
       </div>
@@ -200,7 +200,7 @@ export function Phones({ groups, loading }: { groups: ProductGroup[]; loading: b
             <div className="empty-state">
               <h3>{q ? `No phones match “${q}”` : 'No phones match your filters'}</h3>
               <p>Try a shorter search, another storage size, or reset the filters.</p>
-              <button className="button primary" type="button" onClick={reset}>Reset filters</button>
+              <button className="button primary" type="button" onClick={reset}>{q ? 'Clear search and filters' : 'Reset filters'}</button>
             </div>
           )}
         </section>

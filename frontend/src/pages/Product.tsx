@@ -107,7 +107,7 @@ export function Product({ groups, loading }: { groups: ProductGroup[]; loading: 
 
           {group.onBothStores && group.cheapest && (
             <div className="saving-banner">
-              Buying at {storeLabel(group.cheapest.store)} keeps <strong>{formatPrice(group.savings)}</strong> in your pocket
+              <span>Buying at {storeLabel(group.cheapest.store)} saves you <strong>{formatPrice(group.savings)}</strong></span>
             </div>
           )}
         </div>

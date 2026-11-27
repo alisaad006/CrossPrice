@@ -623,7 +623,7 @@ select { cursor: pointer; }
   .catalog-layout, .product-detail { grid-template-columns: 1fr; }
   .filters { position: static; }
   .compare-row { grid-template-columns: 1fr; gap: var(--s-200); }
-  .compare-row .round-link { display: none; }
+  .compare-row .round-link { position: absolute; top: var(--s-200); right: var(--s-200); }
   .compare-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .footer-main { grid-template-columns: 1fr 1fr; }
   .benefits, .steps { grid-template-columns: 1fr 1fr; }
@@ -723,3 +723,45 @@ select { cursor: pointer; }
 .gen-summary .up { color: var(--orange); }
 /* Store photos are shot on white: in dark mode give them their own white tile instead of a white box on grey */
 .app.dark .phone-photo { background: #fff; border-radius: var(--r-lg); padding: 6%; box-sizing: border-box; }
+
+/* Test2 report (27 Nov 2026) */
+/* Compare: the whole row opens the phone, on phones too */
+.compare-row { position: relative; }
+.compare-name { display: block; color: var(--ink); font-size: 16px; line-height: 24px; font-weight: 500; text-decoration: none; }
+.compare-row:hover .compare-name { color: var(--accent-text); }
+.compare-row:hover .round-link { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.compare-row:has(.card-link:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+.compare-row .compare-product { padding-right: var(--s-500); }
+/* Prices never break between "EGP" and the number */
+.offer-card strong, .store-price strong, .compare-stats strong, .product-price, .figure { white-space: nowrap; }
+.saving-banner { justify-content: flex-start; }
+.saving-banner strong { font-size: inherit; line-height: inherit; }
+.saving-banner span { font-size: 16px; line-height: 24px; }
+.cheaper-on { display: inline-flex; align-items: center; gap: var(--s-50); white-space: nowrap; }
+@media (max-width: 760px) {
+  /* the three filters on one even row, Sort under them */
+  .compare-toolbar { flex-direction: column; align-items: stretch; gap: var(--s-100); }
+  .filter-tabs { flex-wrap: nowrap; padding: var(--s-25); border-radius: var(--r-full); background: var(--soft); }
+  .filter-tabs button { flex: 1 1 0; min-width: 0; padding: var(--s-75) var(--s-50); white-space: nowrap; font-size: 13px; text-align: center; }
+  .compare-toolbar label { justify-content: space-between; }
+  .compare-stats > div { padding: var(--s-200); }
+  .compare-stats strong { font-size: 20px; line-height: 28px; }
+  /* phone page: price on one line, the button under it */
+  .offer-card { flex-wrap: wrap; }
+  .offer-card > a { flex: 1 1 100%; justify-content: center; }
+  .saving-banner { padding: var(--s-100) var(--s-200); }
+  /* product cards are narrow on phones: the saving badge moves to the bottom of the photo so it never covers "Refurbished" */
+  .save-badge { top: auto; bottom: var(--s-75); }
+  .product-badge, .save-badge { max-width: calc(100% - var(--s-100)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* brands table fits the screen: "Typical" is hidden, "Cheaper on" stays */
+  .hide-sm { display: none; }
+  .brand-table th, .brand-table td { padding-left: var(--s-75); padding-right: var(--s-75); }
+}
+.filter-tabs-label { align-self: center; padding: 0 var(--s-75) 0 var(--s-50); color: var(--muted); font-size: 12px; line-height: 16px; font-weight: 500; white-space: nowrap; }
+.brand-table td:last-child { white-space: nowrap; }
+@media (max-width: 760px) { .filter-tabs-label { flex: 0 0 auto; } }
+@media (max-width: 760px) {
+  .brand-table { font-size: 13px; }
+  .brand-table th, .brand-table td { padding-left: var(--s-50); padding-right: var(--s-50); }
+  .brand-table th:first-child, .brand-table td:first-child { padding-left: 0; }
+}

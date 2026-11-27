@@ -31,7 +31,10 @@ const offer = (
   currency: 'EGP',
   rating,
   stock_status: 'in_stock',
-  url: source === 'amazon' ? 'https://www.amazon.eg/' : 'https://www.noon.com/egypt-en/',
+  // demo data has no real listing, so open the store's search for this exact phone (not the store's home page)
+  url: source === 'amazon'
+    ? `https://www.amazon.eg/s?k=${encodeURIComponent(`Apple ${model} ${storage}`)}`
+    : `https://www.noon.com/egypt-en/search/?q=${encodeURIComponent(`Apple ${model} ${storage}`)}`,
   image_url: null,
   scraped_at: AT,
   dt: DT,
