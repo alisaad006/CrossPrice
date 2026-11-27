@@ -31,7 +31,7 @@ class DataSourceError(Exception):
 def create_app(repo: GoldRepository | None = None, settings: Settings | None = None) -> FastAPI:
     settings = settings or Settings()
     if repo is None:
-        repo = GoldRepository(cached(trino_query(settings), settings.cache_seconds))
+        repo = GoldRepository(cached(trino_query(settings), settings.cache_seconds), settings.data_from)
 
     app = FastAPI(title="CrossPrice API", version="1.0.0",
                   description="iPhone prices from Amazon.eg and Noon, compared.",

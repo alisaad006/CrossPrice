@@ -261,3 +261,25 @@ def test_pipeline_reports_a_missing_table_instead_of_failing(client):
 def test_insights_503_when_trino_down():
     c = TestClient(create_app(GoldRepository(FakeGold(fail=True)), Settings()))
     assert c.get("/api/insights").status_code == 503
+
+
+def test_test_days_are_hidden_but_kept():
+    from api.repository import since
+    rows = [{"dt": "2026-10-24", "avg_saving": 61745}, {"dt": "2026-11-17", "avg_saving": 4033}, {"brand": "Apple"},
+            {"run_at": "2026-11-16T07:40:00"}, {"run_at": "2026-11-25T07:40:00"}]
+    assert since(rows, "2026-11-17") == [rows[1], rows[2], rows[4]]
+    assert since(rows, "") == rows and since(None, "2026-11-17") is None
+
+
+def test_insights_and_history_start_at_data_from():
+    from datetime import date
+    def q(sql, params):
+        if "v_market_daily" in sql:
+            return [{"dt": date(2026, 10, 24), "avg_saving": 61745.0}, {"dt": date(2026, 11, 25), "avg_saving": 4143.0}]
+        if "v_price_history" in sql:
+            return [{"platform_key": "noon", "dt": "2026-11-16", "price": 1.0}, {"platform_key": "noon", "dt": "2026-11-18", "price": 2.0}]
+        return []
+    repo = GoldRepository(q, "2026-11-17")
+    assert [r["avg_saving"] for r in repo.insights()["market_daily"]] == [4143.0]
+    assert [p["date"] for p in repo.history("k", 90)] == ["2026-11-18"]
+    assert len(GoldRepository(q).insights()["market_daily"]) == 2

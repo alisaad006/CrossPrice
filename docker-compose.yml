@@ -105,6 +105,7 @@ services:
       TRINO_PORT: "8080"
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173,http://127.0.0.1:5173}
       API_CACHE_SECONDS: ${API_CACHE_SECONDS:-60}
+      DATA_FROM: ${DATA_FROM-2026-11-17}
     ports:
       - "${API_PORT:-8000}:8000"
     networks: [lakehouse]

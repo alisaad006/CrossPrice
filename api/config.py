@@ -15,5 +15,8 @@ class Settings:
     trino_catalog: str = field(default_factory=lambda: os.getenv("TRINO_CATALOG", "iceberg"))
     trino_schema: str = field(default_factory=lambda: os.getenv("TRINO_SCHEMA", "gold"))
     cache_seconds: int = field(default_factory=lambda: int(os.getenv("API_CACHE_SECONDS", "60")))
+    # Days before this are the pipeline's test runs (8 Oct to 16 Nov 2026: 10 Amazon and 50 Noon listings a day, one
+    # bad match on 24 Oct). They stay in Bronze/Silver/Gold; the API just does not show them. Empty = show every day.
+    data_from: str = field(default_factory=lambda: os.getenv("DATA_FROM", "2026-11-17").strip())
     cors_origins: list[str] = field(default_factory=lambda: _list(
         os.getenv("CORS_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173")))

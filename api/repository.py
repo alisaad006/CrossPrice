@@ -79,13 +79,25 @@ def _lower_condition(rows: list[dict]) -> list[dict]:
     return rows
 
 
-def _sections(query, queries: dict) -> dict:
+def _day(row: dict) -> str:
+    v = row.get("dt", row.get("run_at"))
+    return str(v)[:10] if v is not None else ""
+
+
+def since(rows: list[dict] | None, first_day: str | None) -> list[dict] | None:
+    """Drop rows dated before `first_day` (the test days); rows without a date are kept."""
+    if not first_day or rows is None:
+        return rows
+    return [r for r in rows if not _day(r) or _day(r) >= first_day]
+
+
+def _sections(query, queries: dict, first_day: str | None = None) -> dict:
     """Run every query; a section whose table is missing comes back as null (listed in `missing`).
     If all of them fail the data source is down, so the error is raised."""
     out, missing, last_error = {}, [], None
     for name, sql in queries.items():
         try:
-            out[name] = _lower_condition([dict(r) for r in query(sql, ())])
+            out[name] = since(_lower_condition([dict(r) for r in query(sql, ())]), first_day)
         except Exception as exc:  # table not built yet (Gold not re-run) or Trino down
             out[name], last_error = None, exc
             missing.append(name)
@@ -96,8 +108,9 @@ def _sections(query, queries: dict) -> dict:
 
 
 class GoldRepository:
-    def __init__(self, query: Query):
+    def __init__(self, query: Query, data_from: str | None = None):
         self._q = query
+        self._from = data_from or None
 
     def latest_date(self) -> str | None:
         rows = self._q("SELECT max(dt) AS dt FROM v_latest_prices", ())
@@ -145,7 +158,7 @@ class GoldRepository:
             "WHERE product_key = ? AND dt > date_add('day', ?, (SELECT max(dt) FROM v_price_history)) "
             "ORDER BY dt", (product_key, -int(days)))
         by_day: dict[str, dict] = {}
-        for r in rows:
+        for r in since([dict(r) for r in rows], self._from):
             point = by_day.setdefault(r["dt"], {"date": r["dt"], "amazon": None, "noon": None})
             if r["platform_key"] in ("amazon", "noon"):
                 point[r["platform_key"]] = r["price"]
@@ -153,8 +166,8 @@ class GoldRepository:
 
     def insights(self) -> dict:
         """Everything the Insights page draws, in one response."""
-        return _sections(self._q, INSIGHT_QUERIES)
+        return _sections(self._q, INSIGHT_QUERIES, self._from)
 
     def pipeline(self) -> dict:
         """Data-monitor section: rows per day per store, quarantine reasons, recent Silver runs."""
-        return _sections(self._q, PIPELINE_QUERIES)
+        return _sections(self._q, PIPELINE_QUERIES, self._from)
