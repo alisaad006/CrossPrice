@@ -816,9 +816,11 @@ html:has(.app.glass) body { background: var(--page, #eef1ea); }
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   .app.glass { --glass: var(--glass-strong); }
 }
+/* Windows "Transparency effects" off (prefers-reduced-transparency): keep the colour fields (they are colour,
+   not transparency) and only make the panels a little more solid; hiding the fields removed the whole look. */
 @media (prefers-reduced-transparency: reduce) {
-  .app.glass { --glass: var(--page); --glass-strong: var(--page); }
-  .ambient { display: none; }
+  .app.glass { --glass: rgba(255, 255, 255, 0.7); }
+  .app.glass.dark { --glass: rgba(24, 27, 22, 0.72); }
 }
 
 /* shared pieces */
