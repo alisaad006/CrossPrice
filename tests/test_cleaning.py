@@ -189,3 +189,15 @@ def test_clean_product_drops_placeholder_image():
                          "url": "https://www.noon.com/egypt-en/x/N1/p/",
                          "image_url": "https://f.nooncdn.com/s/app/com/noon/images/media-placeholder.svg"})
     assert out["image_url"] is None
+
+
+@pytest.mark.parametrize("title, model", [
+    ("Xiaomi Redmi 17 Note Dual SIM Sky Teal 8GB RAM 256GB - Middle East Version", "Redmi Note 17"),   # Test3 #3
+    ("Xiaomi Redmi 17 Note Pro 5G 12GB RAM 512GB", "Redmi Note 17 Pro"),
+    ("Xiaomi Redmi Note 17 Dual SIM 8GB RAM 256GB", "Redmi Note 17"),
+    ("Xiaomi Redmi 17 Dual SIM Sky Teal 8GB RAM 256GB", "Redmi 17"),
+    ("Xiaomi Redmi 17 Notebook Cover 256GB", "Redmi 17"),                 # "Notebook" is not "Note"
+])
+def test_redmi_note_in_either_word_order(title, model):
+    from transform.cleaning import parse_title
+    assert parse_title(title)["model"] == model

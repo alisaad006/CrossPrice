@@ -306,11 +306,16 @@ def _android_model(title: str, brand: str):
         if _UNIT_AFTER_RE.match(text[match.end():]):            # "512GB", "5000mAh", "120Hz": not a model number
             continue
         line = match.group("line") or ""
+        rest = text[match.end():]
+        # Noon also writes the words the other way round: "Redmi 17 Note" is the Redmi Note 17
+        after_note = re.match(r"\s+note\b", rest, re.I)
+        if brand == "Xiaomi" and line.lower() == "redmi" and after_note:
+            line, rest = "redmi note", rest[after_note.end():]
         head = line_name(line)
         # a one-letter line is written together with its number: Galaxy A56, Oppo A5, Vivo Y29, Honor X9c, Mate X6
         glue = bool(re.search(r"(?:^|\s)[a-z]$", head, re.I))
         name = f"{head}{'' if glue else ' '}{_num_case(num, brand)}"
-        name += _suffixes(text[match.end():], brand)
+        name += _suffixes(rest, brand)
         return re.sub(r"\s+", " ", name).strip()
     return None
 

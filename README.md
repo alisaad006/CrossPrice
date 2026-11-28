@@ -153,7 +153,8 @@ python scripts/check_minio.py
 | `--all` | Process every day found in Bronze |
 | `--category mobiles` | Category to process |
 | `--dry-run` | Run every check and print the report, write nothing |
-| `--max-quarantine-rate 0.2` | Quality gate (also `MAX_QUARANTINE_RATE` in `.env`) |
+| `--max-quarantine-rate 0.2` | Quality gate, per store: share of broken listings (also `MAX_QUARANTINE_RATE` in `.env`) |
+| `--max-no-price-rate 0.5` | Quality gate, per store: share of listings with no price (also `MAX_NO_PRICE_RATE`) |
 
 </details>
 
@@ -302,7 +303,7 @@ Every row is checked against **all** rules. Errors send it to `quarantine`; warn
 |---|---|
 | ❌ **Error → quarantine** | missing title · missing / invalid URL · invalid source · missing product id · missing price · price outside 1,000-500,000 EGP · currency not EGP · missing / future `scraped_at` · invalid rating · missing brand · missing model · **missing storage** |
 | ⚠️ **Warning → kept** | missing color · missing rating · unknown stock status · title may contain scraping noise |
-| 🚦 **Quality gate** | quarantine rate > `MAX_QUARANTINE_RATE` (20%) → `products` untouched, run logged as `failed_quality`, exit code 1 |
+| 🚦 **Quality gate** | checked **per store**: broken listings (with a price) > `MAX_QUARANTINE_RATE` (20%), or listings with no price > `MAX_NO_PRICE_RATE` (50%) → that store's `products` untouched for those days. Run logged as `ok`, `partial` (one store blocked) or `failed_quality` (both blocked, exit code 1) |
 
 > Storage is an error, not a warning: in phones it drives the price. This rule is what catches accessories listed as "iPhone 15 Plus" for 117 EGP.
 

@@ -8,6 +8,7 @@ import {
 import { PulseIcon, ArrowDownRightIcon, ArrowUpRightIcon, DatabaseIcon, InfoIcon, ChartLineIcon as LineIcon, ShoppingBagIcon } from '@phosphor-icons/react';
 import { isApiMode, productProvider } from '../lib/api';
 import { conditionLabel, formatPrice, storeLabel } from '../lib/utils';
+import { latestDataRun, runStatus } from '../lib/runs';
 import type { Condition, Store } from '../types/product';
 import type { Insights as InsightsData, Pipeline, PriceMove } from '../types/insights';
 
@@ -594,7 +595,7 @@ function Monitor() {
 
   const rows = rowsPerDay(data);
   const runs = data.runs ?? [];
-  const last = runs[0];
+  const last = latestDataRun(runs);   // the run behind the newest day, not simply the newest run
   const reasons = Object.entries((data.quality_daily ?? []).reduce<Record<string, number>>((acc, q) => {
     acc[q.reason] = (acc[q.reason] ?? 0) + q.rows;
     return acc;
@@ -604,8 +605,8 @@ function Monitor() {
   return (
     <>
       <div className="kpi-row">
-        <Kpi label="Last price update" value={last ? (last.status === 'ok' ? 'Done' : 'Failed') : '—'}
-          note={last ? `${day(last.run_at)} · ${last.valid_rows} listings kept` : undefined} />
+        <Kpi label="Last price update" value={last ? runStatus(last.status).label : '—'}
+          note={last ? `${day(last.last_day ?? last.run_at)} · ${last.valid_rows} listings kept` : undefined} />
         <Kpi label="Listings set aside" value={last ? pct(last.quarantine_rate * 100) : '—'}
           note={last ? `${last.quarantine_rows} of ${last.cleaned_rows} were not a phone, or had no price or storage` : undefined} />
         <Kpi label="Prices published, latest day" value={lastDay ? lastDay.amazon + lastDay.noon : '—'}
@@ -654,7 +655,7 @@ function Monitor() {
                       <td>{r.first_day === r.last_day ? day(r.first_day ?? '') : `${r.days} days`}</td>
                       <td>{r.valid_rows}</td>
                       <td>{r.quarantine_rows} <small>({pct(r.quarantine_rate * 100)})</small></td>
-                      <td><span className={r.status === 'ok' ? 'status ok' : 'status bad'}>{r.status === 'ok' ? 'Done' : 'Failed'}</span></td>
+                      <td><span className={`status ${runStatus(r.status).tone}`}>{runStatus(r.status).label}</span></td>
                     </tr>
                   ))}
                 </tbody>

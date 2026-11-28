@@ -130,8 +130,9 @@ upgraded to one with views, drop the four tables and run `.\scripts\create_gold_
 | image_url             | varchar       | image of the cheapest listing                                               |
 | color                 | varchar       | color of the cheapest listing (may be null)                                 |
 | listings              | bigint        | how many listings the store has for the product that day                    |
+| stock_status          | varchar       | stock of the cheapest listing: `in_stock`, `low_stock`, `out_of_stock`, `unknown` |
 
-Example: `0ae588064346c810 | Apple | iPhone 15 | 128GB | 128 | New | amazon | Amazon.eg | 2026-11-19 | 45000.00 | https://www.amazon.eg/dp/B0EXAMPLE01 | https://... | Black | 2`
+Example: `0ae588064346c810 | Apple | iPhone 15 | 128GB | 128 | New | amazon | Amazon.eg | 2026-11-19 | 45000.00 | https://www.amazon.eg/dp/B0EXAMPLE01 | https://... | Black | 2 | in_stock`
 
 ### v_price_comparison
 

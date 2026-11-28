@@ -11,7 +11,7 @@ import pytest
 ROOT = Path(__file__).resolve().parent.parent
 VIEWS = {
     "v_latest_prices": ["product_key", "brand", "model", "storage", "storage_gb", "condition", "platform_key",
-                        "platform_name", "dt", "price", "url", "image_url", "color", "listings"],
+                        "platform_name", "dt", "price", "url", "image_url", "color", "listings", "stock_status"],
     "v_price_comparison": ["product_key", "brand", "model", "storage", "storage_gb", "condition", "dt",
                            "amazon_price", "noon_price", "cheapest_platform", "saving", "saving_pct"],
     "v_price_history": ["product_key", "platform_key", "dt", "date_key", "price"],

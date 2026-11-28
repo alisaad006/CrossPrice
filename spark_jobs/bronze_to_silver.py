@@ -5,9 +5,11 @@ Steps: read Bronze -> clean (values, title attributes, same-day duplicates)
        -> validate (valid rows vs quarantine, with every reason)
        -> write Iceberg tables silver.products / silver.quarantine / silver.run_log
 
-If too many rows are quarantined (MAX_QUARANTINE_RATE, default 20%), products are
-NOT written (bad data stays out of Silver), quarantine + run log ARE written, and
-the job exits with code 1 so Airflow marks the task as failed.
+Quality gate, per store (spark_jobs/quality_gate.py): a store whose broken listings are above
+MAX_QUARANTINE_RATE (default 20%), or whose listings without a price are above MAX_NO_PRICE_RATE
+(default 50%), is NOT written to silver.products for these days; the other store still is.
+Quarantine + run log are always written. Status: ok / partial / failed_quality. Only
+failed_quality (no store passed) exits with code 1, so Airflow marks the task as failed.
 
 Run from the project root on Windows:
     .\scripts\run_spark_job.ps1 spark_jobs/bronze_to_silver.py --date 2026-11-17
@@ -23,6 +25,7 @@ from datetime import datetime, timezone
 from pyspark.sql import functions as F
 
 from spark_jobs.bronze_reader import read_bronze
+from spark_jobs.quality_gate import run_gate
 from spark_jobs.silver_cleaning import clean
 from spark_jobs.silver_validation import validate_dataframe
 from spark_jobs.silver_writer import build_run_log, new_run_id, write_silver
@@ -47,7 +50,10 @@ def parse_args():
     p.add_argument("--local-output", default=None, help="write Parquet folders here instead of Iceberg (tests)")
     p.add_argument("--max-quarantine-rate", type=float,
                    default=float(os.getenv("MAX_QUARANTINE_RATE", "0.2")),
-                   help="above this share of quarantined rows, products are not written (default 0.2)")
+                   help="per store: above this share of broken listings, its products are not written (default 0.2)")
+    p.add_argument("--max-no-price-rate", type=float,
+                   default=float(os.getenv("MAX_NO_PRICE_RATE", "0.5")),
+                   help="per store: above this share of listings with no price, its products are not written (default 0.5)")
     return p.parse_args()
 
 
@@ -107,6 +113,19 @@ def print_validation(cleaned, valid, quarantine):
         .groupBy("source", "flag").count().orderBy("source", F.desc("count")).show(truncate=False))
 
 
+def store_counts(cleaned, quarantine) -> dict:
+    """{source: {"cleaned": n, "quarantine": n, "no_price": n}} for the quality gate."""
+    out = {r["source"]: {"cleaned": r["n"], "quarantine": 0, "no_price": 0}
+           for r in cleaned.groupBy("source").agg(F.count("*").alias("n")).collect()}
+    for r in (quarantine.groupBy("source")
+              .agg(F.count("*").alias("q"),
+                   F.sum(F.array_contains("quarantine_reasons", "missing_price").cast("int")).alias("np"))
+              .collect()):
+        out.setdefault(r["source"], {"cleaned": 0, "quarantine": 0, "no_price": 0})
+        out[r["source"]].update(quarantine=r["q"], no_price=r["np"] or 0)
+    return out
+
+
 def main():
     args = parse_args()
     spark = get_spark("crossprice-bronze-to-silver")
@@ -127,27 +146,34 @@ def main():
     counts = {"bronze": raw.count(), "cleaned": cleaned.count(),
               "valid": valid.count(), "quarantine": quarantine.count()}
     days = sorted(r["d"] for r in cleaned.select(F.date_format("dt", "yyyy-MM-dd").alias("d")).distinct().collect())
-    rate = counts["quarantine"] / counts["cleaned"] if counts["cleaned"] else 0.0
-    status = "ok" if rate <= args.max_quarantine_rate else "failed_quality"
+    gate = run_gate(store_counts(cleaned, quarantine), args.max_quarantine_rate, args.max_no_price_rate)
+    status = gate.status
 
-    print(f"\n=== run summary ===\n  days: {days[0]} .. {days[-1]} ({len(days)})\n  {counts}\n"
-          f"  quarantine rate: {rate:.1%} (max {args.max_quarantine_rate:.0%}) -> {status}")
+    print(f"\n=== run summary ===\n  days: {days[0]} .. {days[-1]} ({len(days)})\n  {counts}")
+    print(f"  quality gate per store (broken max {args.max_quarantine_rate:.0%}, "
+          f"no price max {args.max_no_price_rate:.0%}):")
+    for s in gate.stores:
+        print(f"    {s.source:<8} {s.cleaned:>5} listings  broken {s.error_rate:6.1%}  "
+              f"no price {s.no_price_rate:6.1%}  -> {'ok' if s.passed else 'NOT written'}")
+    print(f"  -> {status}")
 
     if args.dry_run:
         print("[SILVER] --dry-run: nothing written")
     else:
         run_log = build_run_log(run_id, args.category, days, counts, status, args.max_quarantine_rate, spark)
-        written = write_silver(spark, valid, quarantine, run_log, days,
-                               write_products=(status == "ok"),
+        written = write_silver(spark, valid.filter(F.col("source").isin(*gate.passed)) if gate.passed else valid,
+                               quarantine, run_log, days,
+                               write_products=bool(gate.passed), sources=gate.passed if gate.failed else None,
                                catalog=ICEBERG_CATALOG, local_output=args.local_output)
-        if status != "ok":
-            print(f"[SILVER] quarantine rate too high - products NOT written. Check {written['quarantine']}")
+        if gate.failed:
+            print(f"[SILVER] too many bad listings from {', '.join(gate.failed)} - their products are NOT written. "
+                  f"Check {written['quarantine']}")
         print("[SILVER] written:")
         for name, target in written.items():
             print(f"[SILVER]   {name:<10} -> {target}")
 
     spark.stop()
-    if status != "ok" and not args.dry_run:
+    if status == "failed_quality" and not args.dry_run:
         sys.exit(1)
 
 

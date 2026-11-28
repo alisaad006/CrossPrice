@@ -78,6 +78,7 @@ def test_latest_prices_cheapest_listing_per_store_on_the_latest_day(serving):
     assert rows[("iPhone 17", "amazon")]["price"] == Decimal("69900.00")
     assert rows[("iPhone 17", "amazon")]["platform_name"] == "Amazon.eg"
     assert len(rows) == 5
+    assert noon17["stock_status"] == "in_stock"        # the cheapest listing's stock, carried to the API
 
 
 def test_price_comparison_only_both_stores(serving):

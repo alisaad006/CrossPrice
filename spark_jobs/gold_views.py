@@ -33,7 +33,8 @@ def _latest_day(fact: DataFrame) -> DataFrame:
 
 
 def build_latest_prices(fact, dim_product, dim_listing, dim_platform) -> DataFrame:
-    """Cheapest offer per product per store on that store's newest day (ties: smaller listing_key)."""
+    """Cheapest offer per product per store on that store's newest day (ties: smaller listing_key),
+    with that listing's stock status as the store showed it (unknown when the card did not say)."""
     day = _latest_day(fact)
     by_store = Window.partitionBy("product_key", "platform_key")
     ranked = (day.withColumn("listings", F.count(F.lit(1)).over(by_store))
@@ -44,7 +45,8 @@ def build_latest_prices(fact, dim_product, dim_listing, dim_platform) -> DataFra
                   .join(dim_listing.select("listing_key", "url", "image_url", "color"), "listing_key", "left")
                   .select("product_key", "brand", "model", "storage", F.col("storage_gb").cast("int"), "condition",
                           "platform_key", "platform_name", "dt", F.col("price").cast("decimal(12,2)"),
-                          "url", "image_url", "color", F.col("listings").cast("long")))
+                          "url", "image_url", "color", F.col("listings").cast("long"),
+                          F.coalesce(F.col("stock_status"), F.lit("unknown")).alias("stock_status")))
 
 
 def build_price_comparison(fact, dim_product) -> DataFrame:

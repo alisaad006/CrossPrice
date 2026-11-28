@@ -569,6 +569,7 @@ select { cursor: pointer; }
 .status { padding: var(--s-25) var(--s-75); border-radius: var(--r-full); font-size: 12px; line-height: 16px; font-weight: 600; }
 .status.ok { background: var(--green-bg); color: var(--green); }
 .status.bad { background: var(--red-bg); color: var(--red); }
+.status.warn { background: var(--orange-bg); color: var(--orange); }
 
 /* ---------- assistant (chat) ---------- */
 .chat-fab { position: fixed; right: var(--s-300); bottom: var(--s-300); z-index: 45; display: inline-flex; align-items: center; gap: var(--s-75);

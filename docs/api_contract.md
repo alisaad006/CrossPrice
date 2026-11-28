@@ -43,7 +43,7 @@ Cheapest offer **per product per store** on Gold's latest day (`v_latest_prices`
     "condition": "new",
     "price": 44500.0,
     "currency": "EGP",
-    "stock_status": "in_stock",
+    "stock_status": "in_stock",          // in_stock | low_stock | out_of_stock | unknown (store card did not say)
     "listings": 1,
     "url": "https://www.noon.com/...",
     "image_url": "https://...",

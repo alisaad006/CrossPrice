@@ -11,6 +11,7 @@ ranked AS (
            f.dt,
            f.price,
            f.listing_key,
+           f.stock_status,
            count(*) OVER (PARTITION BY f.product_key, f.platform_key) AS listings,
            row_number() OVER (PARTITION BY f.product_key, f.platform_key
                               ORDER BY f.price, f.listing_key) AS rn
@@ -30,7 +31,8 @@ SELECT r.product_key,
        dl.url,
        dl.image_url,
        dl.color,
-       r.listings
+       r.listings,
+       coalesce(r.stock_status, 'unknown') AS stock_status
 FROM ranked r
 JOIN iceberg.gold.dim_product  p  ON p.product_key  = r.product_key
 JOIN iceberg.gold.dim_platform pl ON pl.platform_key = r.platform_key

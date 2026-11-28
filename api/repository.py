@@ -27,7 +27,7 @@ def to_offer(row: dict) -> dict:
         "condition": _condition(row["condition"]),
         "price": row["price"],
         "currency": "EGP",
-        "stock_status": "in_stock",
+        "stock_status": row.get("stock_status") or "unknown",   # unknown: the store card did not say
         "listings": row["listings"],
         "url": row["url"],
         "image_url": row["image_url"],
@@ -117,10 +117,19 @@ class GoldRepository:
         return rows[0]["dt"] if rows else None
 
     def offers(self) -> list[dict]:
-        rows = self._q(
-            f"SELECT {PRODUCT_COLS}, platform_key, platform_name, dt, price, url, image_url, color, listings "
-            "FROM v_latest_prices ORDER BY model, storage_gb, condition, platform_key", ())
+        rows = self._offer_rows("ORDER BY model, storage_gb, condition, platform_key", ())
         return [to_offer(r) for r in rows]
+
+    def _offer_rows(self, tail: str, params: tuple) -> list[dict]:
+        """Rows of v_latest_prices. Gold built before v3.11.0 has no stock_status column yet:
+        then the offers are read without it and shown as unknown (never as in stock)."""
+        cols = f"{PRODUCT_COLS}, platform_key, platform_name, dt, price, url, image_url, color, listings"
+        try:
+            return self._q(f"SELECT {cols}, stock_status FROM v_latest_prices {tail}", params)
+        except Exception as exc:
+            if "stock_status" not in str(exc):
+                raise
+            return self._q(f"SELECT {cols} FROM v_latest_prices {tail}", params)
 
     def products(self, on_both_stores: bool | None = None) -> list[dict]:
         sql = (f"SELECT {PRODUCT_COLS}, listings, platforms, colors, on_both_stores, first_seen, last_seen "
@@ -139,9 +148,7 @@ class GoldRepository:
         if not rows:
             return None
         product = to_product(rows[0])
-        offers = self._q(
-            f"SELECT {PRODUCT_COLS}, platform_key, platform_name, dt, price, url, image_url, color, listings "
-            "FROM v_latest_prices WHERE product_key = ? ORDER BY price", (product_key,))
+        offers = self._offer_rows("WHERE product_key = ? ORDER BY price", (product_key,))
         product["offers"] = [to_offer(r) for r in offers]
         return product
 

@@ -16,10 +16,11 @@ P17 = "1b2c3d4e5f607182"
 LATEST = [
     dict(product_key=P15, brand="Apple", model="iPhone 15", storage="128GB", storage_gb=128, condition="New",
          platform_key="amazon", platform_name="Amazon.eg", dt="2026-11-19", price=45000.0,
-         url="https://www.amazon.eg/dp/B0X", image_url="https://img/a.jpg", color="Black", listings=2),
+         url="https://www.amazon.eg/dp/B0X", image_url="https://img/a.jpg", color="Black", listings=2,
+         stock_status="in_stock"),
     dict(product_key=P15, brand="Apple", model="iPhone 15", storage="128GB", storage_gb=128, condition="New",
          platform_key="noon", platform_name="Noon", dt="2026-11-19", price=44500.0,
-         url="https://www.noon.com/x", image_url=None, color=None, listings=1),
+         url="https://www.noon.com/x", image_url=None, color=None, listings=1, stock_status="out_of_stock"),
     dict(product_key=P17, brand="Apple", model="iPhone 17", storage="256GB", storage_gb=256, condition="Refurbished",
          platform_key="noon", platform_name="Noon", dt="2026-11-19", price=50000.0,
          url="https://www.noon.com/y", image_url=None, color="Blue", listings=1),
@@ -283,3 +284,26 @@ def test_insights_and_history_start_at_data_from():
     assert [r["avg_saving"] for r in repo.insights()["market_daily"]] == [4143.0]
     assert [p["date"] for p in repo.history("k", 90)] == ["2026-11-18"]
     assert len(GoldRepository(q).insights()["market_daily"]) == 2
+
+
+def test_offers_carry_the_real_stock_status(client):
+    """Test3 #1: the API used to send in_stock for every offer."""
+    stock = {(o["product_key"], o["source"]): o["stock_status"] for o in client.get("/api/offers").json()}
+    assert stock[(P15, "amazon")] == "in_stock"
+    assert stock[(P15, "noon")] == "out_of_stock"
+    assert stock[(P17, "noon")] == "unknown"          # Gold had no stock status for it: never claimed in stock
+
+
+def test_offers_work_on_gold_without_stock_status_column():
+    """Gold built before the column existed: offers still load, all shown as unknown."""
+    calls = []
+
+    def old_gold(sql, params=()):
+        calls.append(sql)
+        if "stock_status" in sql:
+            raise RuntimeError("Column 'stock_status' cannot be resolved")
+        return [{k: v for k, v in r.items() if k != "stock_status"} for r in LATEST]
+
+    offers = GoldRepository(old_gold).offers()
+    assert len(offers) == 3 and {o["stock_status"] for o in offers} == {"unknown"}
+    assert len(calls) == 2
