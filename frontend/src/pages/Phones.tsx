@@ -1,7 +1,8 @@
 import { usePageTitle } from '../lib/usePageTitle';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { FunnelSimpleIcon, XIcon } from '@phosphor-icons/react';
 import { Link, useSearchParams } from 'react-router-dom';
+import { Pagination } from '../components/Pagination';
 import { ProductCard, ProductCardSkeleton } from '../components/ProductCard';
 import { SearchBar } from '../components/SearchBar';
 import type { ProductGroup, Store } from '../types/product';
@@ -17,6 +18,8 @@ const gbOf = (s: string | null) => (s ? parseFloat(s) * (s.endsWith('TB') ? 1024
 const CONDITIONS: [string, string][] = [['all', 'All'], ['new', 'New'], ['refurbished', 'Refurbished'], ['used', 'Used']];
 const STORES_AT = [['all', 'Any store'], ['amazon', 'Amazon.eg'], ['noon', 'Noon']] as const;
 const SORTS: Sort[] = ['lowest', 'highest', 'saving', 'name'];
+/** Phones per page: only these cards (and their photos) are drawn, so the page stays light. */
+export const PER_PAGE = 12;
 
 export function Phones({ groups, loading }: { groups: ProductGroup[]; loading: boolean }) {
   usePageTitle('All phones');
@@ -34,6 +37,7 @@ export function Phones({ groups, loading }: { groups: ProductGroup[]; loading: b
     setParams((prev) => {
       const next = new URLSearchParams(prev);
       if (v === fallback) next.delete(k); else next.set(k, v);
+      next.delete('page');          // a new filter or sort starts again on page 1
       return next;
     }, { replace: true });
   const setBrand = (v: string) => set('brand', v);
@@ -105,6 +109,24 @@ export function Phones({ groups, loading }: { groups: ProductGroup[]; loading: b
       );
   }, [groups, q, brand, budget, storage, condition, cheapestAt, sort]);
 
+  const pages = Math.max(1, Math.ceil(filtered.length / PER_PAGE));
+  const asked = parseInt(params.get('page') ?? '1', 10);
+  const page = Math.min(Math.max(Number.isFinite(asked) ? asked : 1, 1), pages);
+  const shown = filtered.slice((page - 1) * PER_PAGE, page * PER_PAGE);
+  const top = useRef<HTMLElement>(null);
+  const goTo = (p: number) => {
+    setParams((prev) => {
+      const next = new URLSearchParams(prev);
+      if (p <= 1) next.delete('page'); else next.set('page', String(p));
+      return next;
+    });                             // not replace: the back button returns to the page before
+    top.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });   // back to the first card
+  };
+  const from = (page - 1) * PER_PAGE + 1;
+  const count = filtered.length <= PER_PAGE
+    ? `${filtered.length} ${filtered.length === 1 ? 'phone' : 'phones'}`
+    : `${from}–${from + shown.length - 1} of ${filtered.length} phones`;
+
   const chip = (active: boolean) => (active ? 'filter-chip active' : 'filter-chip');
 
   return (
@@ -174,9 +196,9 @@ export function Phones({ groups, loading }: { groups: ProductGroup[]; loading: b
           </button>
         </aside>
 
-        <section className="catalog" aria-label="Results">
+        <section className="catalog" aria-label="Results" ref={top}>
           <div className="catalog-toolbar">
-            <span aria-live="polite">{loading ? 'Loading phones…' : `${filtered.length} ${filtered.length === 1 ? 'phone' : 'phones'}`}</span>
+            <span aria-live="polite">{loading ? 'Loading phones…' : count}</span>
             <button type="button" className="button secondary small filters-toggle" aria-expanded={sheet} aria-controls="phone-filters" onClick={() => setSheet(true)}>
               <FunnelSimpleIcon size={16} /> Filters{active > 0 && <b className="filters-count">{active}</b>}
             </button>
@@ -192,10 +214,13 @@ export function Phones({ groups, loading }: { groups: ProductGroup[]; loading: b
           </div>
           {loading ? (
             <div className="product-grid" aria-busy="true">
-              {Array.from({ length: 6 }, (_, i) => <ProductCardSkeleton key={i} />)}
+              {Array.from({ length: PER_PAGE }, (_, i) => <ProductCardSkeleton key={i} />)}
             </div>
           ) : filtered.length ? (
-            <div className="product-grid">{filtered.map((g) => <ProductCard key={g.id} group={g} />)}</div>
+            <>
+              <div className="product-grid">{shown.map((g) => <ProductCard key={g.id} group={g} />)}</div>
+              <Pagination page={page} total={pages} onPage={goTo} />
+            </>
           ) : (
             <div className="empty-state">
               <h3>{q ? `No phones match “${q}”` : 'No phones match your filters'}</h3>

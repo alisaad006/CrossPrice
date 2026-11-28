@@ -175,6 +175,17 @@ main { padding-top: var(--s-900); }
 .filter-chip:hover { border-color: var(--line-strong); color: var(--ink); }
 .filter-chip.active { background: var(--ink); border-color: var(--ink); color: var(--page); }
 .filter-chip:active { transform: scale(0.98); }
+/* pagination under the phone grid */
+.pagination { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: var(--s-50); margin-top: var(--s-400); }
+.page-btn { min-width: 40px; height: 40px; padding: 0 var(--s-75); display: inline-grid; place-items: center; border: 1px solid var(--line);
+  border-radius: var(--r-full); background: var(--surface); color: var(--ink); font: inherit; font-size: 14px; font-weight: 600;
+  font-variant-numeric: tabular-nums; cursor: pointer; transition: border-color .15s, background .15s; }
+.page-btn:hover:not(:disabled):not(.current) { border-color: var(--line-strong); }
+.page-btn.current { background: var(--ink); border-color: var(--ink); color: var(--page); cursor: default; }
+.page-btn:disabled { opacity: .4; cursor: default; }
+.page-btn:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.page-gap { min-width: 24px; text-align: center; color: var(--sub); }
+@media (max-width: 480px) { .page-btn { min-width: 36px; height: 36px; } }
 .chip-count { opacity: 0.6; margin-left: var(--s-25); font-size: 12px; line-height: 16px; font-weight: 600; }
 .chips { display: flex; flex-wrap: wrap; gap: var(--s-75); margin-top: var(--s-100); }
 select, input, textarea { border: 1px solid var(--line); border-radius: var(--r-xl); background: var(--surface); color: var(--ink);
@@ -1030,6 +1041,8 @@ html:has(.app.glass.dark) body { background: #0a0f14; }
 }
 .app.glass .filter-chip { background: var(--soft); border-color: transparent; }
 .app.glass .filter-chip.active { background: var(--hi); border-color: var(--hi); color: var(--hi-ink); }
+.app.glass .page-btn { background: var(--soft); border-color: transparent; }
+.app.glass .page-btn.current { background: var(--hi); border-color: var(--hi); color: var(--hi-ink); }
 @media (max-width: 760px) {
   /* Insights tabs: one row that scrolls sideways instead of running off the screen */
   .app.glass .tab-switch { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
