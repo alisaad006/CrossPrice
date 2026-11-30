@@ -279,3 +279,38 @@ def test_trained_model_on_new_question_set():
             ok += r["intent"] in (wi if isinstance(wi, tuple) else (wi,)) and all(r["entities"].get(k) == v for k, v in want.items())
         return ok / len(items)
     assert score(DEV_V2) >= 0.95 and score(TEST_V2) >= 0.93
+
+
+class _BothStores:
+    """iPhone 16 128GB new on both stores, Noon EGP 30 cheaper (Gold on 29 Nov, Test report AI-03)."""
+    def offers(self):
+        return [dict(product_key="a6977672fa0b5961", source=s, store_name=s, model="iPhone 16", brand="Apple",
+                     storage="128GB", storage_gb=128, condition="new", price=p, url=f"https://{s}.example/x",
+                     image_url=None, dt="2026-11-29", color=None)
+                for s, p in (("amazon", 63030.0), ("noon", 63000.0))]
+
+    def comparison(self, limit):
+        return []
+
+    def history(self, product_key, days):
+        return []
+
+
+@needs_model
+@pytest.mark.parametrize("q", ["Compare iPhone 16 on Amazon and Noon", "قارن ايفون 16 امازون ونون",
+                               "iphone 16 amazon or noon"])
+def test_compare_naming_both_stores_keeps_both(q):
+    """AI-03: naming both stores used to keep only the first one, so the answer said "only on Amazon.eg"."""
+    parsed = nlu.parse(q)
+    assert parsed["entities"]["store"] is None
+    out = answer(parsed, _BothStores())
+    assert {o["source"] for o in out["offers"]} == {"amazon", "noon"}
+    assert "63,000" in out["answer"] and "63,030" in out["answer"]
+    assert ("Noon" in out["answer"] or "نون" in out["answer"]) and "only" not in out["answer"]
+
+
+@needs_model
+def test_one_store_named_still_filters():
+    parsed = nlu.parse("ايفون 16 بكام في نون")
+    assert parsed["entities"]["store"] == "noon"
+    assert {o["source"] for o in answer(parsed, _BothStores())["offers"]} == {"noon"}

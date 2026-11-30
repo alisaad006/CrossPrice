@@ -110,6 +110,16 @@ def read_price(words):
     return v if 1000 <= v <= 500000 else None
 
 
+def stores_named(tokens) -> set:
+    """Every store the question names; "ونون" / "وامازون" count too (Arabic "and" written onto the word)."""
+    found = set()
+    for t in tokens:
+        for w in (t, t[1:] if t.startswith("و") else None):
+            if w and V.STORE_READ.get(w):
+                found.add(V.STORE_READ[w])
+    return found
+
+
 def parse(question: str, model: Assistant = None):
     tokens = tokenize(question)[:40]
     model = model or get_model()
@@ -138,6 +148,8 @@ def parse(question: str, model: Assistant = None):
                 before = set(tokens[max(0, i - 3):i])
                 low = before & V.MIN_WORDS or (before & V.BETWEEN_WORDS and ent["min_price"] is None)
                 ent["min_price" if low else "max_price"] = v
+    if len(stores_named(tokens)) >= 2:   # "Amazon and Noon", "امازون ونون": both stores, so no store filter
+        ent["store"] = None
     if len(prices) >= 2 and ent["min_price"] is None:          # "من 10 لحد 20 الف", "from 5k to 8k": a range
         lo, hi = min(prices[:2]), max(prices[:2])
         if lo < hi:

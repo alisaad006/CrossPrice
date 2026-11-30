@@ -127,6 +127,8 @@ def answer(parsed, repo, context=None):
         out["answer"] = say(lang, "أي موبايل تقصد؟ اكتب الموديل، مثلًا: آيفون 16 برو 256 أو جالاكسي A56.", "Which phone do you mean? Add the model, e.g. iPhone 16 Pro 256GB or Galaxy A56.")
         return out
 
+    if intent == "compare":
+        e["store"] = None              # a comparison is Amazon.eg vs Noon: never filter one store out (Test AI-03)
     offers = repo.offers()
     resolve_model(e, offers)
     if intent == "deals":
