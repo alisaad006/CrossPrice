@@ -17,6 +17,16 @@ import re
 
 BRANDS = [  # (pattern, brand); the first one named in the title wins
     (r"\bmacbook\b|\bapple\b", "Apple"),
+    # titles that name only the series ("TUF F16 ...", "Victus 15-fa1033ne ...", "Hb EliteBook ...")
+    (r"\bhb\b|\bvictus\b|\bomen\b|\bpavilion\b|\belitebook\b|\bprobook\b|\bomnibook\b|\bzbook\b|\benvy\b|\bspectre\b",
+     "HP"),
+    (r"\blatitude\b|\binspiron\b|\bvostro\b|\bxps\b|\bprecision\b", "Dell"),
+    (r"\blegion\d*\b|\bloq\b|\bthinkbook\b|\byoga\b", "Lenovo"),
+    (r"\btuf\b|\bexpertbook\b", "ASUS"),
+    (r"\bnitro\b|\baspire\b|\bswift\b|\btravelmate\b|\bextensa\b", "Acer"),
+    (r"\bcyborg\b|\bkatana\b|\bthin gf\b", "MSI"),
+    (r"\bfujitsu\b|\blifebook\b", "Fujitsu"),
+    (r"\bchuwi\b", "Chuwi"),
     (r"\balienware\b", "Dell"),
     (r"\bdell\b", "Dell"),
     (r"\bhp\b|\bhewlett", "HP"),
@@ -44,13 +54,14 @@ SERIES = ["ideapad slim", "ideapad flex", "ideapad gaming", "ideapad", "thinkpad
           "matebook", "magicbook", "galaxy book", "inbook", "surface laptop", "cyborg", "katana", "thin",
           "modern", "prestige", "stealth", "raider", "bravo", "creator"]
 
-_GB_SIZES = (4, 8, 12, 16, 18, 24, 32, 36, 48, 64, 96, 128)
+_GB_SIZES = (4, 6, 8, 12, 16, 18, 20, 24, 32, 36, 40, 48, 64, 96, 128)
 
 
 def _norm(title: str) -> str:
-    t = re.sub(r"[‐-―−]", "-", title)          # unicode dashes
-    t = re.sub(r"(?i)\bgiga\s*bytes?\b", "GB", t)              # "48 Gigabyte"
-    t = re.sub(r"(?i)\btera\s*bytes?\b", "TB", t)
+    t = re.sub("[\u2010-\u2015\u2212]", "-", title)                  # unicode dashes
+    t = re.sub("[\u2122\u00ae\u00a9]", " ", t)                       # "Core\u2122 Ultra", "Ryzen\u2122 7", "Snapdragon\u00ae"
+    t = re.sub(r"(?i)(\d)\s*giga(?:\s*bytes?)?\b", r"\1 GB", t)     # "48 Gigabyte" (not the brand GIGABYTE)
+    t = re.sub(r"(?i)(\d)\s*tera(?:\s*bytes?)?\b", r"\1 TB", t)     # "1 Terabyte", "1 Tera SSD"
     return re.sub(r"\s+", " ", t)
 
 
@@ -63,35 +74,56 @@ def laptop_brand(title: str):
 def cpu(title: str):
     """'Core i5-13420H', 'Core Ultra 5 226V', 'Core 5 120U', 'Ryzen 7 7445HS', 'M4 Pro', 'Snapdragon X Elite' ..."""
     t = title
-    m = re.search(r"(?i)\bcore\s*ultra\s*([3579])\b(?:\s*(?:processor\s*)?[- ]?\s*(\d{3}[a-z]{0,2})\b)?", t)
-    if m:
-        return f"Core Ultra {m.group(1)}" + (f" {m.group(2).upper()}" if m.group(2) else "")
-    m = re.search(r"(?i)\b(?:core\s*)?i\s*([3579])\s*[- ]?\s*(\d{4,5}(?:[a-z]\d|[a-z]{0,2}))\b", t)
+    # Intel Core Ultra 5 226V / Core Ultra X9 378H / "Ultra 9 275HX" (without "Core", only with a number)
+    m = re.search(r"(?i)\b(?:core\s*)?ultra\s*(x?[3579])\b(?:\s*(?:processor\s*)?[- ]?\s*(\d{3}[a-z]{0,2})\b)?", t)
+    if m and (re.search(r"(?i)\bcore\s*ultra\b", t) or m.group(2)):
+        return f"Core Ultra {m.group(1).upper()}" + (f" {m.group(2).upper()}" if m.group(2) else "")
+    # Intel Core i5-13420H, i7 13620H, Ci5-1135G7, Core i7-1185G7
+    m = re.search(r"(?i)\b(?:core\s*|c)?i\s*([3579])\s*[- ]?\s*(\d{4,5}(?:[a-z]\d|[a-z]{0,2}))\b", t)
     if m:
         return f"Core i{m.group(1)}-{m.group(2).upper()}"
-    m = re.search(r"(?i)\bcore\s*([357])\s*[- ]?\s*(\d{3}[a-z]{1,2})\b", t)     # Intel Core 5 120U (2024+ names)
+    # Intel Core 5 120U, Core 7 350, Core 9-270H, "Core 5 Processor 210H" (2024+ names)
+    m = re.search(r"(?i)\bcore\s*([3579])\s*(?:processor\s*)?[- ]?\s*(\d{3}[a-z]{0,2})\b", t)
     if m:
         return f"Core {m.group(1)} {m.group(2).upper()}"
-    m = re.search(r"(?i)\bcore\s*i\s*([3579])\b", t)                          # "Core i5" without a number
+    # "Core i5", "Core-i7", "Core Processor i7", "i5 Processor" (no model number)
+    m = re.search(r"(?i)\b(?:core[\s-]*(?:processor\s*)?|c)?i([3579])\b", t)
     if m:
         return f"Core i{m.group(1)}"
-    m = re.search(r"(?i)\bryzen\s*(?:ai\s*)?([3579])\s*(?:pro\s*)?[- ]?\s*(\d{3,4}[a-z]{0,3})?\b", t)
+    m = re.search(r"(?i)\bxeon\s*((?:e|w)\s*-?\s*\d{4,5}[a-z]{0,2})\b", t)
+    if m:
+        return "Xeon " + re.sub(r"\s+", "", m.group(1)).upper()
+    # AMD
+    m = re.search(r"(?i)\bryzen\s*ai\s*r?([3579]|max\+?)\s*(?:pro\s*)?(hx\s*)?(\d{3})?", t)
+    if m:
+        return ("Ryzen AI " + m.group(1).upper() + (" HX" if m.group(2) else "")
+                + (f" {m.group(3)}" if m.group(3) else "")).strip()
+    m = re.search(r"(?i)\bryzen\s*r?([3579])\s*(?:pro\s*)?[- ]?\s*(\d{3,4}[a-z]{0,3})?\b", t)
     if m:
         return f"Ryzen {m.group(1)}" + (f" {m.group(2).upper()}" if m.group(2) and len(m.group(2)) >= 3 else "")
-    m = re.search(r"(?i)\bryzen\s*ai\s*(max\+?|\d)\s*(\d{3})?", t)
+    m = re.search(r"(?i)\bryzen\s*(z\d(?:\s*extreme|\s*a)?)\b", t)
     if m:
-        return ("Ryzen AI " + m.group(1).upper() + (f" {m.group(2)}" if m.group(2) else "")).strip()
+        return "Ryzen " + m.group(1).title()
+    m = re.search(r"(?i)\b(?:amd\s*|cpu\s*)r([3579])\s*[- ]?\s*(\d{4}[a-z]{0,3})\b|\br([3579])-(\d{4}[a-z]{0,3})\b", t)
+    if m:                                       # "AMD R5 7235HS", "CPU R9-8940HX"
+        return f"Ryzen {m.group(1) or m.group(3)} {(m.group(2) or m.group(4)).upper()}"
+    m = re.search(r"(?i)\bamd\s*(a\d{1,2})\s*-\s*(\d{4}[a-z]?)\b", t)
+    if m:
+        return f"AMD {m.group(1).upper()}-{m.group(2).upper()}"
+    # Apple
     m = re.search(r"(?i)\bapple\s*(m[1-6])(\s*(?:pro|max))?\b|\b(m[1-6])(\s*(?:pro|max))?\s*(?:air\s*)?chip\b", t)
     if m:
         chip = (m.group(1) or m.group(3)).upper()
         extra = (m.group(2) or m.group(4) or "").strip().title()
         return f"{chip} {extra}".strip()
-    m = re.search(r"(?i)\b(m[1-6])\s*(pro|max)?\b(?=[^|,]{0,40}\b(?:cpu|gpu|core)\b)", t)
-    if m and re.search(r"(?i)macbook", t):
-        return f"{m.group(1).upper()} {(m.group(2) or '').title()}".strip()
-    m = re.search(r"(?i)\b(a1[5-9])\s*(pro)?\b", t)
-    if m and re.search(r"(?i)macbook", t):
-        return f"{m.group(1).upper()}" + (" Pro" if m.group(2) else "")
+    if re.search(r"(?i)macbook", t):
+        m = re.search(r"(?i)\b(m[1-6])\s*(pro|max)?\b(?=[^|]{0,40}\b(?:cpu|gpu|core)\b)", t)   # "with M4 Pro, 12-core CPU"
+        if m:
+            return f"{m.group(1).upper()} {(m.group(2) or '').title()}".strip()
+        m = re.search(r"(?i)\b(a1[5-9])\s*(pro)?\b", t)
+        if m:
+            return f"{m.group(1).upper()}" + (" Pro" if m.group(2) else "")
+    # Qualcomm, low-end Intel
     m = re.search(r"(?i)\bsnapdragon\s*(x2?)\s*(elite|plus)?", t)
     if m:
         return f"Snapdragon {m.group(1).upper()}" + (f" {m.group(2).title()}" if m.group(2) else "")
@@ -125,8 +157,9 @@ def ram_gb(title: str):
     t = title
     pats = [
         r"(?i)\b(?:ram|memory)\s*[:\-]?\s*(\d{1,3})\s?gb\b",                                 # "RAM 32 GB"
-        r"(?i)\b(\d{1,3})\s?gb\b[^,|/]{0,12}?\b(?:ram|memory|unified)\b",                    # "16GB RAM", "16GB LPDDR5x RAM"
-        r"(?i)\b(\d{1,3})\s?gb\s*(?:lp)?ddr\d?x?\b",                                          # "16GB DDR5" (not "8GB GDDR7")
+        r"(?i)\b(\d{1,3})\s?gb\b[^,|/\d]{0,12}?\b(?:ram|memory|unified)\b",                    # "16GB RAM", "16GB LPDDR5x RAM"
+        r"(?i)\b(\d{1,3})\s?gb\s*(?:lp)?ddr[345]x?\b",                                         # "16GB DDR5" (DDR6/GDDR = graphics)
+        r"(?i)(?<![a-z])(?:lp)?ddr[345]x?\s*[/,-]?\s*(\d{1,3})\s?gb\b",                          # "DDR5 8GB", "LPDDR5X 32GB"
     ]
     for p in pats:
         for m in re.finditer(p, t):
@@ -145,7 +178,7 @@ def ram_gb(title: str):
 def storage_gb(title: str):
     t = title
     pats = [
-        r"(?i)\b(\d{3,4})\s?gb\b[^,|/]{0,20}?\b(?:ssd|hdd|nvme|emmc|storage|ufs|m\.2)\b",
+        r"(?i)\b(\d{3,4})\s?gb\b[^,|/]{0,20}?\b(?:ssd|sdd|hdd|nvme|emmc|storage|ufs|m\.2)\b",
         r"(?i)\b([1-8])\s?tb\b[^,|/]{0,20}?\b(?:ssd|hdd|nvme|storage|m\.2)\b",
         r"(?i)\b(?:ssd|storage|hard|hdd)\s*[:\-]?\s*(\d{3,4})\s?gb\b",
         r"(?i)\b(?:ssd|storage|hard|hdd)\s*[:\-]?\s*([1-8])\s?tb\b",
@@ -158,7 +191,10 @@ def storage_gb(title: str):
     m = re.search(r"(?i)\b([1-8])\s?tb\b", t)
     if m:
         return int(m.group(1)) * 1024
-    sizes = [int(x) for x in re.findall(r"(?i)\b(128|256|512|1024|2048)\s?gb\b", t)]
+    m = re.search(r"(?i)\b(128|256|512)\s?(?:ssd|hdd)\b", t)                       # "256 SSD", "HARD 256SSD"
+    if m:
+        return int(m.group(1))
+    sizes = [int(x) for x in re.findall(r"(?i)\b(128|240|256|320|480|500|512|1000|1024|2048)\s?gb\b", t)]
     return max(sizes) if sizes else None
 
 

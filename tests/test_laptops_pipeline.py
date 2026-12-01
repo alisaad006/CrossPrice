@@ -43,6 +43,26 @@ CASES = [
      ("Apple", "MacBook Air 13 M2 16GB RAM", "256GB", "New")),
     ("Apple MacBook Pro MX2X3 With 16.2 Inch Display, M4 Pro Chip 14-Core CPU 20-Core GPU | 24GB RAM | 512GB SSD",
      ("Apple", "MacBook Pro 16 M4 Pro 24GB RAM", "512GB", "New")),
+    # quarantined in the first real run (1 Dec): no brand word, "Core™", new Intel names, Ryzen written "R9-",
+    # "Gigabyte" as a size, "1 Tera SSD", the graphics card's memory next to the RAM
+    ("TUF F16 [FX608JHR-RV057W] Intel i7-14650HX /16GB DDR5 /512GB SSD/RTX 5050 8GB DDR7 /FHD+ 144Hz 16-Inch",
+     ("ASUS", "Core i7-14650HX RTX 5050 16GB RAM", "512GB", "New")),
+    ("Victus 15-fa2103ne Gaming Laptop, Intel Core 5 210H, 12GB RAM, 512GB SSD, RTX 3050 6GB",
+     ("HP", "Core 5 210H RTX 3050 12GB RAM", "512GB", "New")),
+    ("ASUS Vivobook 15 X1504MA-BQL855W Intel® Core™ 5 Processor 320 1.5 GHz DDR5 8GB 512GB M.2 NVMe™",
+     ("ASUS", "Core 5 320 8GB RAM", "512GB", "New")),
+    ("ASUS LAPTOP ASUS ROG Strix G16 G614PM-TS659W CPU R9-8940HX RAM 16GB 1TB SSD RTX 5060",
+     ("ASUS", "Ryzen 9 8940HX RTX 5060 16GB RAM", "1TB", "New")),
+    ("GIGABYTE Gaming A16 Laptop With 16 Inch WUXGA Display, Intel Core i7-13620H Processor/16GB RAM DDR5/1TB SSD/8GB "
+     "Nvidia GeForce RTX 4060", ("Gigabyte", "Core i7-13620H RTX 4060 16GB RAM", "1TB", "New")),
+    ("ASUS TUF A16 / Intel Core i7-13700H / 16 GB RAM / 1 Tera SSD / NVIDIA GeForce RTX 4050",
+     ("ASUS", "Core i7-13700H RTX 4050 16GB RAM", "1TB", "New")),
+    ("TUF Gaming A15 [FA506NCG-HN807W] AMD Ryzen™ 7 7445HS / DDR5 8GB/ 512GB SSD/RTX™ 3050 4GB DDR6 / WIN 11",
+     ("ASUS", "Ryzen 7 7445HS RTX 3050 8GB RAM", "512GB", "New")),
+    ("Apple 2024 MacBook Pro Laptop with M4 Pro, 12-core CPU, 16-core GPU: Built for Apple Intelligence, 14.2-inch "
+     "Liquid Retina XDR Display, 24GB Unified Memory, 512GB SSD Storage", ("Apple", "MacBook Pro 14 M4 Pro 24GB RAM", "512GB", "New")),
+    ("Hb EliteBook 840 G7 Laptop, 14\" FHD, 10th Gen lntel Core i7-10810U up to 4.9GHz, 16GB DDR4 RAM, 512GB SSD (Renewed)",
+     ("HP", "Core i7-10810U 16GB RAM", "512GB", "Refurbished")),
 ]
 
 
@@ -58,6 +78,12 @@ def test_same_laptop_from_both_stores_gets_the_same_attributes():
     amazon = parse_laptop_title("HP Victus Gaming Laptop 15-fa2392TX, Intel Core i7-13620H, NVIDIA GeForce RTX 4050 "
                                 "6GB, 16GB DDR4 RAM, 512GB SSD, 15.6 inch FHD 144Hz, Windows 11")
     assert [noon[k] for k in ("brand", "model", "storage_gb")] == [amazon[k] for k in ("brand", "model", "storage_gb")]
+
+
+@pytest.mark.parametrize("title", ["7d Led Optical Usb Wired Gaming Mouse 3200 Dpi For Laptop Pc",
+                                   "Portable Aluminum Laptop Stand Adjustable Foldable Laptop Riser"])
+def test_accessories_in_noons_laptop_category_get_no_model(title):
+    assert parse_laptop_title(title)["model"] is None
 
 
 def test_no_processor_means_no_model():
