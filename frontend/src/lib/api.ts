@@ -2,6 +2,7 @@ import { adaptProducts } from './adapter';
 import { demoHistory, demoOffers } from './mockData';
 import type { AskReply, Offer, PricePoint } from '../types/product';
 import type { Insights, Pipeline } from '../types/insights';
+import { category, type Kind } from './kind';
 
 const base = (import.meta.env.VITE_API_BASE_URL as string | undefined)?.replace(/\/$/, '');
 const mode = (import.meta.env.VITE_DATA_MODE as string | undefined) ?? 'mock';
@@ -15,21 +16,22 @@ async function request<T>(path: string): Promise<T> {
 
 /**
  * Every call the UI makes to the backend. Endpoint paths must match docs/api_contract.md.
- *   GET /offers                       -> latest offer per listing (array or { offers: [...] })
+ *   GET /offers[?category=laptops]    -> latest offer per listing (array or { offers: [...] })
  *   GET /products/{id}/history?days=N -> [{ date, amazon, noon }]
  *   GET /health                       -> { status }
  *   GET /ask?q=...                    -> AskReply (the assistant)
  *   GET /insights, /insights/pipeline -> Insights, Pipeline (the Insights page)
  */
 export const productProvider = {
-  async getOffers(): Promise<Offer[]> {
-    if (!isApiMode) return adaptProducts(demoOffers);
-    return adaptProducts(await request<unknown>('/offers'));
+  async getOffers(kind: Kind = 'phones'): Promise<Offer[]> {
+    if (!isApiMode) return kind === 'laptops' ? adaptProducts((await import('./mockLaptops')).demoLaptops) : adaptProducts(demoOffers);
+    return adaptProducts(await request<unknown>(kind === 'laptops' ? '/offers?category=laptops' : '/offers'));
   },
 
-  async getHistory(productId: string, days = 30): Promise<PricePoint[]> {
-    if (!isApiMode) return demoHistory[productId] ?? [];
-    const data = await request<unknown>(`/products/${encodeURIComponent(productId)}/history?days=${days}`);
+  async getHistory(productId: string, days = 30, kind: Kind = 'phones'): Promise<PricePoint[]> {
+    if (!isApiMode) return kind === 'laptops' ? [] : demoHistory[productId] ?? [];
+    const extra = kind === 'laptops' ? `&category=${category(kind)}` : '';
+    const data = await request<unknown>(`/products/${encodeURIComponent(productId)}/history?days=${days}${extra}`);
     return Array.isArray(data) ? (data as PricePoint[]) : [];
   },
 

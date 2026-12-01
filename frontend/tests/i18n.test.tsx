@@ -62,3 +62,22 @@ describe('language switch', () => {
     expect(screen.getByText('أرخص في نون')).toBeTruthy();
   });
 });
+
+describe('laptops', () => {
+  it('the catalog in laptop mode links to /laptop/ and says laptops', async () => {
+    const { Phones } = await import('../src/pages/Phones');
+    render(<MemoryRouter><Phones kind="laptops" groups={[G]} loading={false} /></MemoryRouter>);
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('All laptops');
+    const link = screen.getByRole('link', { name: /Galaxy A56/ });
+    expect(link.getAttribute('href')).toBe('/laptop/x');
+    expect(screen.getByRole('searchbox').getAttribute('placeholder')).toContain('MacBook');
+  });
+
+  it('asks the API for laptops with ?category=laptops', async () => {
+    const { itemPath, listPath, category } = await import('../src/lib/kind');
+    expect(category('laptops')).toBe('laptops');
+    expect(category('phones')).toBe('mobiles');
+    expect(listPath('laptops')).toBe('/laptops');
+    expect(itemPath('phones', 'ab')).toBe('/product/ab');
+  });
+});

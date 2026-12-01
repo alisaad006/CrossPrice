@@ -4,10 +4,13 @@ import type { ProductGroup } from '../types/product';
 import { conditionLabel, formatPrice, storeColor, storeLabel } from '../lib/utils';
 import { PhoneImage } from './PhoneImage';
 import { t } from '../lib/i18n';
+import { itemPath, type Kind } from '../lib/kind';
 
-export function ProductCard({ group }: { group: ProductGroup }) {
+export function ProductCard({ group, kind = 'phones' }: { group: ProductGroup; kind?: Kind }) {
   const best = group.cheapest;
-  const href = `/product/${encodeURIComponent(group.id)}`;
+  const href = itemPath(kind, group.id);
+  // laptop models are "family + processor + memory": the brand in front says whose laptop it is
+  const name = kind === 'laptops' && !group.model.toLowerCase().startsWith(group.brand.toLowerCase()) ? `${group.brand} ${group.model}` : group.model;
   const spec = [group.storage, group.colors.length > 1 ? t('{n} colors', { n: group.colors.length }) : group.colors[0]]
     .filter(Boolean)
     .join(' · ');
@@ -15,7 +18,7 @@ export function ProductCard({ group }: { group: ProductGroup }) {
   return (
     <article className="product-card">
       <div className="product-image">
-        <PhoneImage src={group.imageUrl} alt="" />
+        <PhoneImage src={group.imageUrl} alt="" laptop={kind === 'laptops'} />
         <span className={group.condition === 'new' ? 'product-badge' : 'product-badge refurb'}>
           {conditionLabel(group.condition)}
         </span>
@@ -23,7 +26,7 @@ export function ProductCard({ group }: { group: ProductGroup }) {
       </div>
       <div className="product-info">
         {/* One link for the whole card: its ::after covers the card, so any spot opens the phone */}
-        <Link to={href} className="product-name card-link">{group.model}{group.storage ? <span className="sr-only"> {group.storage}</span> : null}</Link>
+        <Link to={href} className="product-name card-link">{name}{group.storage ? <span className="sr-only"> {group.storage}</span> : null}</Link>
         <span className="muted">{spec || t('Storage not listed')}</span>
         <strong className="product-price">{formatPrice(best?.price, best?.currency)}</strong>
         {best && (

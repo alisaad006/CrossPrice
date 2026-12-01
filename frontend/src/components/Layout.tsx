@@ -53,7 +53,7 @@ export function Layout() {
     else window.scrollTo(0, 0);
   }, [pathname, hash]);
 
-  const links: [string, string][] = [['/', t('Home')], ['/phones', t('Phones')], ['/compare', t('Compare')], ['/insights', t('Insights')], ['/about', t('About')]];
+  const links: [string, string][] = [['/', t('Home')], ['/phones', t('Phones')], ['/laptops', t('Laptops')], ['/compare', t('Compare')], ['/insights', t('Insights')], ['/about', t('About')]];
 
   return (
     // Glass look on every page: soft colour fields behind translucent panels (v3.9).
@@ -121,6 +121,7 @@ export function Layout() {
           <nav aria-label={t('Shop')}>
             <strong>{t('Shop')}</strong>
             <Link to="/phones">{t('All phones')}</Link>
+            <Link to="/laptops">{t('All laptops')}</Link>
             <Link to="/compare">{t('Compare prices')}</Link>
             <Link to="/phones?condition=refurbished">{t('Refurbished phones')}</Link>
             <Link to="/insights">{t('Market insights')}</Link>

@@ -22,10 +22,11 @@ def _plain(value):
     return value
 
 
-def trino_query(settings: Settings) -> Query:
+def trino_query(settings: Settings, schema: str | None = None) -> Query:
+    """`schema`: the Gold namespace to read (default settings.trino_schema, the phones)."""
     def query(sql: str, params: tuple = ()) -> list[dict]:
         conn = trino.dbapi.connect(host=settings.trino_host, port=settings.trino_port, user=settings.trino_user,
-                                   catalog=settings.trino_catalog, schema=settings.trino_schema,
+                                   catalog=settings.trino_catalog, schema=schema or settings.trino_schema,
                                    http_scheme="http", request_timeout=30)
         try:
             cur = conn.cursor()

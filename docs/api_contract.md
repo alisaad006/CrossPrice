@@ -138,3 +138,12 @@ quarantined rows per day, store and reason), `runs` (v_runs: the last 60 Silver 
 | `CORS_ORIGINS` | `http://localhost:5173,http://127.0.0.1:5173` | sites allowed to call the API from a browser |
 | `API_CACHE_SECONDS` | `60` | how long an answer is reused |
 | `API_PORT` | `8000` | host port (docker-compose) |
+
+## Laptops (v3.17.0)
+
+Every data endpoint (`/health`, `/offers`, `/products`, `/products/{key}`, `/products/{key}/history`, `/comparison`,
+`/insights`, `/insights/pipeline`) takes `?category=mobiles|laptops`. Without it the answer is about phones, as before.
+`laptops` reads Gold namespace `gold_laptops` (env `TRINO_LAPTOPS_SCHEMA`); the response shapes are the same.
+Insights for laptops hold only the generic sections (no generations, storage ladder, price bands or colours: those
+come back as `null` and are listed in `missing`). `/ask` (the assistant) answers about phones only.
+Unknown category: 422.

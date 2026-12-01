@@ -16,6 +16,7 @@ from api.repository import GoldRepository
 from api.assistant import vocab as assistant_vocab
 
 log = logging.getLogger("crossprice.api")
+CATEGORIES = ("mobiles", "laptops")
 KEY = Path(..., pattern=r"^[0-9a-f]{16}$", description="product_key (16 hex characters)")
 
 
@@ -28,13 +29,20 @@ class DataSourceError(Exception):
     """Trino or the Gold tables could not be reached."""
 
 
-def create_app(repo: GoldRepository | None = None, settings: Settings | None = None) -> FastAPI:
+def create_app(repo: GoldRepository | None = None, settings: Settings | None = None,
+               laptops: GoldRepository | None = None) -> FastAPI:
+    """`repo` reads the phones (Gold namespace gold), `laptops` the laptops (gold_laptops).
+    Every data endpoint takes ?category=mobiles|laptops; without it the answer is about phones, as before."""
     settings = settings or Settings()
     if repo is None:
         repo = GoldRepository(cached(trino_query(settings), settings.cache_seconds), settings.data_from)
+    if laptops is None:
+        laptops = GoldRepository(cached(trino_query(settings, settings.laptops_schema), settings.cache_seconds),
+                                 settings.data_from)
+    repos = {"mobiles": repo, "laptops": laptops}
 
     app = FastAPI(title="CrossPrice API", version="1.0.0",
-                  description="iPhone prices from Amazon.eg and Noon, compared.",
+                  description="Phone and laptop prices from Amazon.eg and Noon, compared.",
                   docs_url="/api/docs", openapi_url="/api/openapi.json", redoc_url=None,
                   default_response_class=UTF8JSON)
     app.add_middleware(CORSMiddleware, allow_origins=settings.cors_origins, allow_methods=["GET"],
@@ -44,8 +52,12 @@ def create_app(repo: GoldRepository | None = None, settings: Settings | None = N
     async def _source_down(_, exc):
         return JSONResponse(status_code=503, content={"detail": "Prices are temporarily unavailable."})
 
-    def get_repo() -> GoldRepository:
-        return repo
+    def get_repo(category: str = Query("mobiles", pattern="^(mobiles|laptops)$",
+                                         description="mobiles (default) or laptops")) -> GoldRepository:
+        return repos[category]
+
+    def phones_repo() -> GoldRepository:
+        return repo   # the assistant knows phones only
 
     def safe(call, *args):
         try:
@@ -110,7 +122,7 @@ def create_app(repo: GoldRepository | None = None, settings: Settings | None = N
             model: str | None = Query(None, max_length=40, description="phone from the previous answer (follow-up questions)"),
             storage_gb: int | None = Query(None, ge=16, le=4096),
             condition: str | None = Query(None, pattern="^(new|used|refurbished)$"),
-            rp: GoldRepository = Depends(get_repo)):
+            rp: GoldRepository = Depends(phones_repo)):
         """Ask in your own words: the CrossPrice assistant (a model trained from scratch) answers from today's prices."""
         from api.assistant import nlu
         from api.assistant.answer import answer

@@ -307,3 +307,34 @@ def test_offers_work_on_gold_without_stock_status_column():
     offers = GoldRepository(old_gold).offers()
     assert len(offers) == 3 and {o["stock_status"] for o in offers} == {"unknown"}
     assert len(calls) == 2
+
+
+# ------------------------------------------------------------------ laptops (?category=laptops, Gold namespace gold_laptops)
+def _two_categories():
+    phones, laptops = FakeGold(), FakeGold()
+    return phones, laptops, TestClient(create_app(GoldRepository(phones), Settings(), laptops=GoldRepository(laptops)))
+
+
+def test_category_laptops_reads_the_laptops_namespace():
+    phones, laptops, c = _two_categories()
+    assert c.get("/api/offers?category=laptops").status_code == 200
+    assert laptops.calls and not phones.calls
+    assert c.get("/api/products/aaaaaaaaaaaaaaaa/history?category=laptops").status_code == 200
+    assert c.get("/api/insights?category=laptops").status_code == 200
+    assert not phones.calls
+
+
+def test_no_category_means_phones():
+    phones, laptops, c = _two_categories()
+    assert c.get("/api/offers").status_code == 200
+    assert c.get("/api/offers?category=mobiles").status_code == 200
+    assert phones.calls and not laptops.calls
+
+
+def test_unknown_category_is_rejected():
+    _, _, c = _two_categories()
+    assert c.get("/api/offers?category=tablets").status_code == 422
+
+
+def test_settings_laptops_schema_default():
+    assert Settings().laptops_schema == "gold_laptops"

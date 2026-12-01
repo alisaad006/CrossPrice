@@ -1082,3 +1082,9 @@ html:has(.app.glass.dark) body { background: #0a0f14; }
 .lang-switch { font-size: 13px; font-weight: 600; min-width: 36px; padding: 0 var(--s-75); width: auto; }
 /* the CrossPrice wordmark is a Latin name: it never flips */
 [dir="rtl"] .wordmark { direction: ltr; unicode-bidi: isolate; }
+
+/* drawn laptop when a laptop has no photo (PhoneImage laptop) */
+.laptop-illustration { display: flex; flex-direction: column; align-items: center; width: 62%; }
+.laptop-illustration .screen { width: 84%; aspect-ratio: 16 / 10; border-radius: var(--r-md) var(--r-md) 2px 2px; background: var(--soft-2); border: 2px solid var(--line-strong); }
+.laptop-illustration .base { width: 100%; height: 8px; border-radius: 0 0 var(--r-md) var(--r-md); background: var(--line-strong); }
+.laptop-illustration.large { width: 70%; margin: var(--s-600) auto; }

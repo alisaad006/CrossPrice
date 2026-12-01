@@ -2,8 +2,10 @@ import { useEffect, useState } from 'react';
 import { ArrowRightIcon, MagnifyingGlassIcon } from '@phosphor-icons/react';
 import { useNavigate } from 'react-router-dom';
 import { t } from '../lib/i18n';
+import { listPath, type Kind } from '../lib/kind';
 
-export function SearchBar({ initial = '', cta = t('Search'), id }: { initial?: string; cta?: string; id?: string }) {
+export function SearchBar({ initial = '', cta = t('Search'), id, kind = 'phones' }:
+  { initial?: string; cta?: string; id?: string; kind?: Kind }) {
   const [value, setValue] = useState(initial);
   const navigate = useNavigate();
 
@@ -13,7 +15,8 @@ export function SearchBar({ initial = '', cta = t('Search'), id }: { initial?: s
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     const q = value.trim();
-    navigate(q ? `/phones?q=${encodeURIComponent(q)}` : '/phones');
+    const to = listPath(kind);
+    navigate(q ? `${to}?q=${encodeURIComponent(q)}` : to);
   };
 
   return (
@@ -23,8 +26,8 @@ export function SearchBar({ initial = '', cta = t('Search'), id }: { initial?: s
         type="search"
         value={value}
         onChange={(e) => setValue(e.target.value)}
-        placeholder={t('Try Galaxy A56 or iPhone 16')}
-        aria-label={t('Search phones')}
+        placeholder={kind === 'laptops' ? t('Try IdeaPad, MacBook Air or RTX 4060') : t('Try Galaxy A56 or iPhone 16')}
+        aria-label={kind === 'laptops' ? t('Search laptops') : t('Search phones')}
       />
       <button className="search-submit" type="submit" aria-label={cta}>
         <span className="label">{cta}</span>

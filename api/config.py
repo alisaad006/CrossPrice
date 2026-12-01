@@ -14,6 +14,8 @@ class Settings:
     trino_user: str = field(default_factory=lambda: os.getenv("TRINO_USER", "crossprice-api"))
     trino_catalog: str = field(default_factory=lambda: os.getenv("TRINO_CATALOG", "iceberg"))
     trino_schema: str = field(default_factory=lambda: os.getenv("TRINO_SCHEMA", "gold"))
+    # laptops live in their own Gold namespace (spark_jobs/gold_writer.gold_namespace)
+    laptops_schema: str = field(default_factory=lambda: os.getenv("TRINO_LAPTOPS_SCHEMA", "gold_laptops"))
     cache_seconds: int = field(default_factory=lambda: int(os.getenv("API_CACHE_SECONDS", "60")))
     # Days before this are the pipeline's test runs (8 Oct to 16 Nov 2026: 10 Amazon and 50 Noon listings a day, one
     # bad match on 24 Oct). They stay in Bronze/Silver/Gold; the API just does not show them. Empty = show every day.

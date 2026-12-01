@@ -8,6 +8,7 @@ import { productProvider } from '../lib/api';
 import type { PricePoint, ProductGroup } from '../types/product';
 import { STORES, conditionLabel, formatDate, formatPrice, stockLabel, storeColor, storeLabel, kTicks } from '../lib/utils';
 import { dateLocale, t } from '../lib/i18n';
+import { listPath, type Kind } from '../lib/kind';
 
 /** "2026-11-20" -> "20 Nov" (short axis labels that fit on phones). */
 const formatDay = (d: string) => {
@@ -15,16 +16,17 @@ const formatDay = (d: string) => {
   return Number.isNaN(dt.getTime()) ? d : dt.toLocaleDateString(dateLocale(), { day: 'numeric', month: 'short' });
 };
 
-export function Product({ groups, loading }: { groups: ProductGroup[]; loading: boolean }) {
+export function Product({ groups, loading, kind = 'phones' }: { groups: ProductGroup[]; loading: boolean; kind?: Kind }) {
+  const laptops = kind === 'laptops';
   const { id = '' } = useParams();
   const group = groups.find((g) => g.id === id);
-  usePageTitle(group ? [group.model, group.storage].filter(Boolean).join(' ') : loading ? null : t('Phone not found'));
+  usePageTitle(group ? [group.model, group.storage].filter(Boolean).join(' ') : loading ? null : laptops ? t('Laptop not found') : t('Phone not found'));
   const [history, setHistory] = useState<PricePoint[]>([]);
 
   useEffect(() => {
     let alive = true;
     setHistory([]);
-    if (group) productProvider.getHistory(group.id).then((h) => alive && setHistory(h)).catch(() => alive && setHistory([]));
+    if (group) productProvider.getHistory(group.id, 30, kind).then((h) => alive && setHistory(h)).catch(() => alive && setHistory([]));
     return () => {
       alive = false;
     };
@@ -46,9 +48,9 @@ export function Product({ groups, loading }: { groups: ProductGroup[]; loading: 
     return (
       <div className="container page">
         <div className="empty-state">
-          <h1>{t('Phone not found')}</h1>
-          <p>{t('It may not be listed today. Browse all phones to find a similar one.')}</p>
-          <Link to="/phones" className="button primary">{t('Browse phones')}</Link>
+          <h1>{laptops ? t('Laptop not found') : t('Phone not found')}</h1>
+          <p>{laptops ? t('It may not be listed today. Browse all laptops to find a similar one.') : t('It may not be listed today. Browse all phones to find a similar one.')}</p>
+          <Link to={listPath(kind)} className="button primary">{laptops ? t('Browse laptops') : t('Browse phones')}</Link>
         </div>
       </div>
     );
@@ -59,11 +61,11 @@ export function Product({ groups, loading }: { groups: ProductGroup[]; loading: 
 
   return (
     <div className="container page">
-      <small className="breadcrumb"><Link to="/">{t('Home')}</Link> / <Link to="/phones">{t('Phones')}</Link> / {group.model}</small>
+      <small className="breadcrumb"><Link to="/">{t('Home')}</Link> / <Link to={listPath(kind)}>{laptops ? t('Laptops') : t('Phones')}</Link> / {group.model}</small>
 
       <section className="product-detail">
         <div className="detail-image">
-          <PhoneImage src={group.imageUrl} alt={`${group.model} ${group.storage ?? ''}`} size="large" />
+          <PhoneImage src={group.imageUrl} alt={`${group.model} ${group.storage ?? ''}`} size="large" laptop={laptops} />
           {group.colors.length > 0 && <p className="color-list">{t('Available in {colors}', { colors: group.colors.join('، ') })}</p>}
         </div>
 
@@ -145,13 +147,13 @@ export function Product({ groups, loading }: { groups: ProductGroup[]; loading: 
             </div>
           </>
         ) : (
-          <p className="muted history-empty">{t('Price history for this phone will appear here after a few days of updates.')}</p>
+          <p className="muted history-empty">{laptops ? t('Price history for this laptop will appear here after a few days of updates.') : t('Price history for this phone will appear here after a few days of updates.')}</p>
         )}
       </section>
 
       <section className="details-grid">
         <div className="surface">
-          <h2>{t('Phone details')}</h2>
+          <h2>{laptops ? t('Laptop details') : t('Phone details')}</h2>
           {[
             ['Brand', group.brand],
             ['Model', group.model],

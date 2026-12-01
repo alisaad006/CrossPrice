@@ -11,6 +11,7 @@ import { About } from './pages/About';
 import { Insights } from './pages/Insights';
 import { NotFound } from './pages/NotFound';
 import { Privacy, Terms } from './pages/Legal';
+import { Laptop, Laptops } from './pages/Laptops';
 import { groupOffers } from './lib/adapter';
 import { isApiMode, productProvider } from './lib/api';
 import type { Offer } from './types/product';
@@ -60,6 +61,8 @@ function App() {
           <Route path="phones" element={<Phones groups={groups} loading={loading} />} />
           <Route path="compare" element={<Compare groups={groups} loading={loading} />} />
           <Route path="product/:id" element={<Product groups={groups} loading={loading} />} />
+          <Route path="laptops" element={<Laptops />} />
+          <Route path="laptop/:id" element={<Laptop />} />
           <Route path="insights" element={<Insights />} />
           <Route path="about" element={<About />} />
           <Route path="privacy" element={<Privacy />} />

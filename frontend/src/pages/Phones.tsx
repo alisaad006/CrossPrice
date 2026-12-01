@@ -7,11 +7,12 @@ import { ProductCard, ProductCardSkeleton } from '../components/ProductCard';
 import { SearchBar } from '../components/SearchBar';
 import type { ProductGroup, Store } from '../types/product';
 import { t } from '../lib/i18n';
+import type { Kind } from '../lib/kind';
 import { storeLabel } from '../lib/utils';
 
 type Sort = 'lowest' | 'highest' | 'saving' | 'name';
 /** Budget ranges (EGP, lowest price of the phone). */
-const BUDGETS: [string, string, number, number][] = [
+const PHONE_BUDGETS: [string, string, number, number][] = [
   ['all', 'Any', 0, Infinity], ['u10', 'Under 10K', 0, 10000], ['10-20', '10K to 20K', 10000, 20000],
   ['20-35', '20K to 35K', 20000, 35000], ['35-60', '35K to 60K', 35000, 60000], ['60+', '60K +', 60000, Infinity],
 ];
@@ -23,8 +24,16 @@ const SORTS: Sort[] = ['lowest', 'highest', 'saving', 'name'];
 /** Phones per page: only these cards (and their photos) are drawn, so the page stays light. */
 export const PER_PAGE = 12;
 
-export function Phones({ groups, loading }: { groups: ProductGroup[]; loading: boolean }) {
-  usePageTitle(t('All phones'));
+/** Laptop prices are higher: their own budget ranges. */
+const LAPTOP_BUDGETS: [string, string, number, number][] = [
+  ['all', 'Any', 0, Infinity], ['u20', 'Under 20K', 0, 20000], ['20-35', '20K to 35K', 20000, 35000],
+  ['35-50', '35K to 50K', 35000, 50000], ['50-80', '50K to 80K', 50000, 80000], ['80+', '80K +', 80000, Infinity],
+];
+
+export function Phones({ groups, loading, kind = 'phones' }: { groups: ProductGroup[]; loading: boolean; kind?: Kind }) {
+  const laptops = kind === 'laptops';
+  const BUDGETS = laptops ? LAPTOP_BUDGETS : PHONE_BUDGETS;
+  usePageTitle(laptops ? t('All laptops') : t('All phones'));
   // Every filter lives in the URL, so a refresh, the back button or a shared link keeps it.
   const [params, setParams] = useSearchParams();
   const q = params.get('q') ?? '';
@@ -126,8 +135,8 @@ export function Phones({ groups, loading }: { groups: ProductGroup[]; loading: b
   };
   const from = (page - 1) * PER_PAGE + 1;
   const count = filtered.length <= PER_PAGE
-    ? t(filtered.length === 1 ? '{n} phone' : '{n} phones', { n: filtered.length })
-    : t('{a}–{b} of {n} phones', { a: from, b: from + shown.length - 1, n: filtered.length });
+    ? t(laptops ? (filtered.length === 1 ? '{n} laptop' : '{n} laptops') : filtered.length === 1 ? '{n} phone' : '{n} phones', { n: filtered.length })
+    : t(laptops ? '{a}–{b} of {n} laptops' : '{a}–{b} of {n} phones', { a: from, b: from + shown.length - 1, n: filtered.length });
 
   const chip = (active: boolean) => (active ? 'filter-chip active' : 'filter-chip');
 
@@ -135,11 +144,12 @@ export function Phones({ groups, loading }: { groups: ProductGroup[]; loading: b
     <div className="container page">
       <div className="page-head">
         <div>
-          <nav aria-label={t('Breadcrumb')}><small className="breadcrumb"><Link to="/">{t('Home')}</Link> / <span aria-current="page">{t('Phones')}</span></small></nav>
-          <h1>{t('All phones')}</h1>
+          <nav aria-label={t('Breadcrumb')}><small className="breadcrumb"><Link to="/">{t('Home')}</Link> / <span aria-current="page">{laptops ? t('Laptops') : t('Phones')}</span></small></nav>
+          <h1>{laptops ? t('All laptops') : t('All phones')}</h1>
           <p>{t(brands.length === 1 ? '{n} brand, both stores, cheapest first.' : '{n} brands, both stores, cheapest first.', { n: brands.length || 9 })}</p>
+          {laptops && <p className="muted">{t('Same model means the same processor, graphics card and memory; storage is compared separately.')}</p>}
         </div>
-        <SearchBar initial={q} />
+        <SearchBar initial={q} kind={kind} />
       </div>
 
       <div className="catalog-layout">
@@ -194,13 +204,13 @@ export function Phones({ groups, loading }: { groups: ProductGroup[]; loading: b
             ))}
           </fieldset>
           <button type="button" className="button primary sheet-done" onClick={() => setSheet(false)}>
-            {t(filtered.length === 1 ? 'Show {n} phone' : 'Show {n} phones', { n: filtered.length })}
+            {t(laptops ? (filtered.length === 1 ? 'Show {n} laptop' : 'Show {n} laptops') : filtered.length === 1 ? 'Show {n} phone' : 'Show {n} phones', { n: filtered.length })}
           </button>
         </aside>
 
         <section className="catalog" aria-label={t('Results')} ref={top}>
           <div className="catalog-toolbar">
-            <span aria-live="polite">{loading ? t('Loading phones…') : count}</span>
+            <span aria-live="polite">{loading ? (laptops ? t('Loading laptops…') : t('Loading phones…')) : count}</span>
             <button type="button" className="button secondary small filters-toggle" aria-expanded={sheet} aria-controls="phone-filters" onClick={() => setSheet(true)}>
               <FunnelSimpleIcon size={16} /> {t('Filters')}{active > 0 && <b className="filters-count">{active}</b>}
             </button>
@@ -220,12 +230,12 @@ export function Phones({ groups, loading }: { groups: ProductGroup[]; loading: b
             </div>
           ) : filtered.length ? (
             <>
-              <div className="product-grid">{shown.map((g) => <ProductCard key={g.id} group={g} />)}</div>
+              <div className="product-grid">{shown.map((g) => <ProductCard key={g.id} group={g} kind={kind} />)}</div>
               <Pagination page={page} total={pages} onPage={goTo} />
             </>
           ) : (
             <div className="empty-state">
-              <h3>{q ? t('No phones match “{q}”', { q }) : t('No phones match your filters')}</h3>
+              <h3>{q ? t(laptops ? 'No laptops match “{q}”' : 'No phones match “{q}”', { q }) : t(laptops ? 'No laptops match your filters' : 'No phones match your filters')}</h3>
               <p>{t('Try a shorter search, another storage size, or reset the filters.')}</p>
               <button className="button primary" type="button" onClick={reset}>{q ? t('Clear search and filters') : t('Reset filters')}</button>
             </div>
