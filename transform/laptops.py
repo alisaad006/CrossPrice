@@ -5,9 +5,9 @@ Laptop titles name the same machine in many ways ("Lenovo IdeaPad Slim 3 15IRH8 
 two stores write most differently. So the MODEL is built from the specs that decide the price and that both
 stores always write: the processor, a dedicated graphics card, and the memory, e.g.
 
-    "Core i5-13420H 8GB RAM"            "Ryzen 7 7445HS RTX 4050 16GB RAM"
-    "MacBook Air 13 M4 16GB RAM"        (Apple: the line and the screen size too: an Air and a Pro with
-                                         the same chip are different machines)
+    "IdeaPad Core i5-13420H 8GB RAM"    "Victus Ryzen 7 7445HS RTX 4050 16GB RAM"
+    "MacBook Air 13 M4 16GB RAM"        (the series family too: the same specs come in very different
+                                         machines; Apple: the line and the screen size)
 
 with the brand in its own column and the storage as storage / storage_gb, exactly like phones. Two listings with
 the same brand + model + storage + condition are the same laptop for the comparison. The series ("IdeaPad Slim 3")
@@ -53,6 +53,31 @@ SERIES = ["ideapad slim", "ideapad flex", "ideapad gaming", "ideapad", "thinkpad
           "pro 14", "pro 15", "aspire", "nitro", "predator helios", "predator", "swift", "travelmate", "extensa",
           "matebook", "magicbook", "galaxy book", "inbook", "surface laptop", "cyborg", "katana", "thin",
           "modern", "prestige", "stealth", "raider", "bravo", "creator"]
+
+# The series family both stores write the same way. Part of the model, because the same processor, memory and
+# storage come in very different machines: an HP ProBook 4 and an HP OmniBook 5 Flip with a Core 7 150U, 16GB RAM
+# and 512GB were matched as one laptop before (1 Dec), and the "saving" was really the price of a different laptop.
+FAMILIES = [("ideapad", "IdeaPad"), ("thinkpad", "ThinkPad"), ("thinkbook", "ThinkBook"), ("yoga", "Yoga"),
+            (r"legion\d*", "Legion"), ("loq", "LOQ"), ("vivobook", "Vivobook"), ("zenbook", "Zenbook"), ("rog", "ROG"),
+            ("tuf", "TUF"), ("expertbook", "ExpertBook"), ("victus", "Victus"), ("omen", "Omen"),
+            ("pavilion", "Pavilion"), ("envy", "Envy"), ("elitebook", "EliteBook"), ("probook", "ProBook"),
+            ("omnibook", "OmniBook"), ("spectre", "Spectre"), ("zbook", "ZBook"), ("inspiron", "Inspiron"),
+            ("latitude", "Latitude"), ("vostro", "Vostro"), ("xps", "XPS"), ("precision", "Precision"),
+            ("alienware", "Alienware"), ("aspire", "Aspire"), ("nitro", "Nitro"), ("predator", "Predator"),
+            ("swift", "Swift"), ("travelmate", "TravelMate"), ("extensa", "Extensa"), ("matebook", "MateBook"),
+            ("magicbook", "MagicBook"), ("galaxy book", "Galaxy Book"), ("inbook", "InBook"), ("surface", "Surface"),
+            ("cyborg", "Cyborg"), ("katana", "Katana"), ("modern", "Modern"), ("prestige", "Prestige"),
+            ("stealth", "Stealth"), ("raider", "Raider"), ("lifebook", "LifeBook"), ("freebook", "FreeBook")]
+
+
+def family(title: str, brand):
+    """'IdeaPad', 'Victus', 'ProBook' ... (Apple: 'MacBook Air 13'); None when the title names no series."""
+    if brand == "Apple":
+        return apple_line(title)
+    low = title.lower()
+    found = [(m.start(), name) for pat, name in FAMILIES for m in [re.search(r"\b" + pat + r"\b", low)] if m]
+    return min(found)[1] if found else None
+
 
 _GB_SIZES = (4, 6, 8, 12, 16, 18, 20, 24, 32, 36, 40, 48, 64, 96, 128)
 
@@ -232,8 +257,7 @@ def parse_laptop_title(title) -> dict:
     chip, card, ram = cpu(title), gpu(title), ram_gb(title)
     model = None
     if chip and ram:
-        prefix = apple_line(title) if brand == "Apple" else None
-        model = " ".join(x for x in (prefix, chip, card, f"{ram}GB RAM") if x)
+        model = " ".join(x for x in (family(title, brand), chip, card, f"{ram}GB RAM") if x)
     gb = storage_gb(title)
     label = (f"{gb // 1024}TB" if gb and gb >= 1024 and gb % 1024 == 0 else f"{gb}GB") if gb else None
     if re.search(r"\b(refurbished|renewed)\b", low):

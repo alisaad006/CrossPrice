@@ -56,6 +56,8 @@ def canonical_model(model) -> str | None:
             words.append(_WORD_CASE[low])
         elif re.fullmatch(r"\d+e", low):                         # 16e is its own model
             words.append(low)
+        elif re.fullmatch(r"i[3579]-\w+", low):                  # laptops: i7-13620H stays lower-case i
+            words.append("i" + word[1:].upper())
         elif re.fullmatch(r"[a-z]\d+", low):                     # s24, a55, m15
             words.append(low.upper())
         else:

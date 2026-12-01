@@ -23,15 +23,21 @@ specs that set the price and that both stores always write:
 
 | Title (shortened) | brand | model | storage |
 |---|---|---|---|
-| Lenovo IdeaPad Slim 3 ... Core i5-13420H / 8GB RAM / 512GB SSD | Lenovo | Core i5-13420H 8GB RAM | 512GB |
-| HP Victus 15 ... Intel Core i7 13620H RTX 4050 6GB 16GB RAM 512GB SSD | HP | Core i7-13620H RTX 4050 16GB RAM | 512GB |
+| Lenovo IdeaPad Slim 3 ... Core i5-13420H / 8GB RAM / 512GB SSD | Lenovo | IdeaPad Core i5-13420H 8GB RAM | 512GB |
+| HP Victus 15 ... Intel Core i7 13620H RTX 4050 6GB 16GB RAM 512GB SSD | HP | Victus Core i7-13620H RTX 4050 16GB RAM | 512GB |
 | Apple MacBook Air ... 13 Inch ... M4 Chip ... 16GB RAM ... 256GB SSD | Apple | MacBook Air 13 M4 16GB RAM | 256GB |
 
+- the series FAMILY (IdeaPad, Victus, ProBook, OmniBook, TUF ...), written the same way by both stores. The same
+  specs come in very different machines: without it an HP ProBook 4 and an HP OmniBook 5 Flip (Core 7 150U, 16GB,
+  512GB) were one "laptop" and the saving was really the price of another machine (first run, 1 Dec)
 - processor: Intel Core iN-XXXXX / Core Ultra / Core N, AMD Ryzen, Apple M / A chips, Snapdragon X, Celeron ...
 - a dedicated graphics card is part of the model (RTX / GTX / Quadro / RX); integrated graphics are not
-- Apple: the line and the screen size too (an Air and a Pro with the same chip are different machines)
+- Apple: the line and the screen size (an Air and a Pro with the same chip are different machines)
 - the series goes to `version`, for display. No processor or no memory -> no model -> quarantined (`missing_model`)
 
 Same brand + model + storage + condition = the same laptop, so the comparison works like phones.
 
 Query (Trino): `SELECT * FROM iceberg.gold_laptops.v_price_comparison ORDER BY saving DESC`
+
+Changing how the model is built changes product keys: `gold_laptops.dim_product` keeps the old keys as unused rows
+(nothing points at them; the fact and serving tables are rebuilt from Silver).
