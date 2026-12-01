@@ -21,6 +21,9 @@ amazon         : search_terms  -> list of searches; each is typed into the Amazo
 noon           : urls          -> Noon listing pages (one per brand); all are read with ONE browser
                                   and uploaded as ONE Bronze file. An entry can be ("url", pages).
                  max_pages     -> default number of listing pages per url
+daily          : False -> not part of the daily run (Airflow / the 07:00 Noon task); run it by hand:
+                     python scripts/run_amazon_ingestion.py --category laptops
+                     python scripts/run_noon_ingestion.py --category laptops
 """
 
 BRANDS = ["Apple", "Samsung", "Oppo", "Huawei", "Xiaomi", "Realme", "Honor", "Vivo", "Infinix"]
@@ -61,8 +64,26 @@ AMAZON_TARGETS = [
         # page 3 almost never had a new iPhone
         "max_pages": 2,
     },
-    # Example for later:
-    # {"category": "laptops", "search_term": "laptop", "max_pages": 5},
+    {
+        # Laptops (1 Dec 2026): collected into Bronze by hand for now (daily=False), so the daily phone run
+        # stays as fast and as unlikely to meet Amazon's bot check as before. The scraper keeps laptops only
+        # (memory + storage + a laptop word or CPU) and drops bags, chargers, RAM sticks and SSDs.
+        "category": "laptops",
+        "daily": False,
+        "search_terms": [
+            ("laptop 16GB RAM 512GB SSD", 3),
+            ("laptop 8GB RAM 512GB SSD", 2),
+            ("Lenovo IdeaPad laptop", 2),
+            ("HP laptop Intel Core", 2),
+            ("Dell laptop Intel Core", 2),
+            ("ASUS Vivobook laptop", 2),
+            ("Acer Aspire laptop", 2),
+            ("gaming laptop RTX", 2),
+            ("MacBook Air", 1),
+            ("MacBook Pro", 1),
+        ],
+        "max_pages": 2,
+    },
 ]
 
 _NOON_MOBILES = "https://www.noon.com/egypt-en/electronics-and-mobiles/mobiles-and-accessories/mobiles-20905/"
@@ -84,6 +105,20 @@ NOON_TARGETS = [
         ],
         "max_pages": 6,
     },
-    # Example for later:
-    # {"category": "laptops", "urls": ["https://www.noon.com/egypt-en/<laptops category url>/"], "max_pages": 5},
+    {
+        # Noon's "Laptops" category (laptops only; checked 1 Dec 2026: 19 pages of 50). By hand for now.
+        "category": "laptops",
+        "daily": False,
+        "urls": [
+            ("https://www.noon.com/egypt-en/electronics-and-mobiles/computers-and-accessories/computers-new/laptops/", 20),
+        ],
+        "max_pages": 20,
+    },
 ]
+
+
+def pick(targets: list, category: str | None = None) -> list:
+    """The targets to run: one category when asked for (--category laptops), otherwise the daily ones."""
+    if category:
+        return [t for t in targets if t["category"] == category]
+    return [t for t in targets if t.get("daily", True)]

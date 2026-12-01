@@ -406,13 +406,50 @@ def is_phone_title(title, brands=None):
 # Product parsing
 # ----------------------------
 
-def is_relevant_title(title, only_iphones=False, brands=None):
-    """Which search results to keep:
-    brands=[...]      phones of those brands (see is_phone_title)
-    only_iphones=True the strict iPhone filter (older targets)
-    neither           any titled product (other categories, e.g. laptops)"""
+# ----------------------------
+# Laptops
+# ----------------------------
+# A laptop title always gives its memory AND its storage ("16GB RAM, 512GB SSD"). A RAM stick gives only the
+# memory, an SSD only the storage, and bags, chargers and stands give neither. Plus a laptop word or a CPU.
+_LAPTOP_WORD_RE = re.compile(
+    r"\b(laptop|notebook|macbook|chromebook|ultrabook|ideapad|thinkpad|thinkbook|yoga|legion|loq|vivobook|zenbook|"
+    r"rog|tuf|expertbook|pavilion|victus|omen|envy|elitebook|probook|omnibook|spectre|inspiron|latitude|vostro|xps|"
+    r"alienware|aspire|nitro|predator|swift|travelmate|extensa|matebook|magicbook|galaxy book|inbook|surface laptop|"
+    r"modern \d+|katana|thin gf|bravo|cyborg|intel core|core i[3579]|core ultra|ryzen|apple m[1-6]|snapdragon x|"
+    r"celeron|pentium)\b", re.I)
+_LAPTOP_RAM_RE = re.compile(r"\b\d{1,2}\s?gb\b[^,|]{0,25}?\b(ram|ddr\d?x?|lpddr\d?x?|memory|unified)\b|"
+                            r"\b(ram|memory)\s*[:\-]?\s*\d{1,2}\s?gb\b", re.I)
+_LAPTOP_STORAGE_RE = re.compile(r"\b(\d{3,4}\s?gb|[1-8]\s?tb)\b[^,|]{0,20}?\b(ssd|hdd|emmc|nvme|storage|ufs)\b|"
+                                r"\b(ssd|storage)\s*[:\-]?\s*(\d{3,4}\s?gb|[1-8]\s?tb)\b", re.I)
+_LAPTOP_ACCESSORY_RE = re.compile(
+    r"\b(bag|backpack|sleeve|briefcase|stand|cooling pad|cooler|charger|power adapter|ac adapter|power supply|"
+    r"battery for|replacement|skin|sticker|protector|keyboard cover|docking|dock station|usb hub|sodimm|so-dimm|"
+    r"internal ssd|external|enclosure|extender|monitor|desk)\b", re.I)
+
+
+def is_laptop_title(title):
+    """A laptop, not a laptop accessory.
+    Accepted: "Lenovo IdeaPad Slim 3 Intel Core i5-13420H, 16GB RAM, 512GB SSD, 15.6 Inch FHD"
+              "Apple MacBook Air 13 M4 16GB unified memory 256GB SSD"
+    Rejected: "Laptop Backpack 15.6 inch", "65W Charger for HP ProBook", "Crucial 16GB DDR4 SODIMM",
+              "Samsung 990 PRO 1TB NVMe internal SSD", "Laptop Stand Aluminium"."""
     if not title:
         return False
+    t = normalize_digits(title)
+    return bool(_LAPTOP_WORD_RE.search(t) and _LAPTOP_RAM_RE.search(t) and _LAPTOP_STORAGE_RE.search(t)
+                and not _LAPTOP_ACCESSORY_RE.search(t))
+
+
+def is_relevant_title(title, only_iphones=False, brands=None, category="mobiles"):
+    """Which search results to keep:
+    category="laptops" laptops only, no accessories (see is_laptop_title)
+    brands=[...]       phones of those brands (see is_phone_title)
+    only_iphones=True  the strict iPhone filter (older targets)
+    none of these      any titled product"""
+    if not title:
+        return False
+    if category == "laptops":
+        return is_laptop_title(title)
     if brands:
         return is_phone_title(title, brands)
     return is_iphone_title(title) if only_iphones else True
@@ -446,7 +483,7 @@ def parse_product(card, scraped_at, category="mobiles", only_iphones=True, rejec
         if title and brand_line and not title_brand(title):
             title = f"{brand_line} {title}"
 
-        if not is_relevant_title(title, only_iphones, brands):
+        if not is_relevant_title(title, only_iphones, brands, category):
             if rejected is not None and title:
                 rejected.append(title)
             return None

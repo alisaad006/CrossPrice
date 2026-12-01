@@ -4,7 +4,7 @@ from pathlib import Path
 
 sys.path.append(str(Path(__file__).resolve().parent.parent))
 
-from config.scrape_targets import NOON_TARGETS
+from config.scrape_targets import NOON_TARGETS, pick
 from ingestion.minio_client import get_bucket_name, get_minio_client
 from ingestion.upload_to_minio import upload_to_bronze
 from scrapers.noon_scraper import run_noon_target
@@ -25,7 +25,12 @@ def main() -> None:
     client, bucket = (None, None) if dry_run else (get_minio_client(), get_bucket_name())
     failed = []
 
-    for target in NOON_TARGETS:
+    category_arg = sys.argv[sys.argv.index("--category") + 1] if "--category" in sys.argv else None
+    targets = pick(NOON_TARGETS, category_arg)
+    if not targets:
+        print(f"No target for category '{category_arg}' in config/scrape_targets.py")
+        sys.exit(2)
+    for target in targets:
         category = target["category"]
         products = run_noon_target(target)
         if dry_run:

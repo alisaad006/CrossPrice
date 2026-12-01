@@ -4,7 +4,8 @@ Scrape Amazon.eg for every target in config/scrape_targets.py and upload to Bron
 A target can have several search terms ("iPhone 17", "iPhone 16 Pro", ...):
 their results are merged, de-duplicated by ASIN and uploaded as ONE Bronze file.
 
-    python scripts/run_amazon_ingestion.py
+    python scripts/run_amazon_ingestion.py                       (the daily targets)
+    python scripts/run_amazon_ingestion.py --category laptops    (one category, also non-daily ones)
 
 Optional .env settings:
     AMAZON_TERM_PAUSE=25          seconds to wait between two searches (default 15-25, random)
@@ -21,7 +22,7 @@ from pathlib import Path
 
 sys.path.append(str(Path(__file__).resolve().parent.parent))
 
-from config.scrape_targets import AMAZON_TARGETS
+from config.scrape_targets import AMAZON_TARGETS, pick
 from ingestion.minio_client import get_bucket_name, get_minio_client
 from ingestion.upload_to_minio import upload_to_bronze
 from scrapers.amazon_scraper import AmazonBlocked, create_session, scrape_amazon
@@ -127,7 +128,12 @@ def main() -> None:
     client, bucket = (None, None) if dry_run else (get_minio_client(), get_bucket_name())
     failed = []
 
-    for target in AMAZON_TARGETS:
+    category_arg = sys.argv[sys.argv.index("--category") + 1] if "--category" in sys.argv else None
+    targets = pick(AMAZON_TARGETS, category_arg)
+    if not targets:
+        print(f"No target for category '{category_arg}' in config/scrape_targets.py")
+        sys.exit(2)
+    for target in targets:
         category = target["category"]
         products = scrape_target(target)
         if dry_run:
