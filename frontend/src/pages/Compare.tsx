@@ -5,9 +5,10 @@ import { ArrowRightIcon } from '@phosphor-icons/react';
 import { PhoneImage } from '../components/PhoneImage';
 import type { ProductGroup, Store } from '../types/product';
 import { STORES, conditionLabel, formatPrice, storeColor, storeLabel } from '../lib/utils';
+import { t } from '../lib/i18n';
 
 export function Compare({ groups, loading }: { groups: ProductGroup[]; loading: boolean }) {
-  usePageTitle('Compare prices');
+  usePageTitle(t('Compare prices'));
   const [filter, setFilter] = useState<'all' | Store>('all');
   const [sort, setSort] = useState<'saving' | 'price'>('saving');
 
@@ -24,33 +25,33 @@ export function Compare({ groups, loading }: { groups: ProductGroup[]; loading: 
     <div className="container page">
       <div className="page-head">
         <div>
-          <nav aria-label="Breadcrumb"><small className="breadcrumb"><Link to="/">Home</Link> / <span aria-current="page">Compare</span></small></nav>
-          <h1>Compare smarter<span>.</span></h1>
-          <p>Phones on both stores, side by side.</p>
+          <nav aria-label={t('Breadcrumb')}><small className="breadcrumb"><Link to="/">{t('Home')}</Link> / <span aria-current="page">{t('Compare')}</span></small></nav>
+          <h1>{t('Compare smarter')}<span>.</span></h1>
+          <p>{t('Phones on both stores, side by side.')}</p>
         </div>
       </div>
 
       <div className="compare-stats">
-        <div><strong>{matched.length}</strong><small>on both stores{wins('same') > 0 && <> ({wins('same')} same price)</>}</small></div>
-        <div><strong>{wins('amazon')}<i className="store-dot amazon" /></strong><small>cheaper at Amazon.eg</small></div>
-        <div><strong>{wins('noon')}<i className="store-dot noon" /></strong><small>cheaper at Noon</small></div>
-        <div><strong>{formatPrice(biggest)}</strong><small>biggest gap today</small></div>
+        <div><strong>{matched.length}</strong><small>{t('on both stores')}{wins('same') > 0 && <> ({t('{n} same price', { n: wins('same') })})</>}</small></div>
+        <div><strong>{wins('amazon')}<i className="store-dot amazon" /></strong><small>{t('cheaper at Amazon.eg')}</small></div>
+        <div><strong>{wins('noon')}<i className="store-dot noon" /></strong><small>{t('cheaper at Noon')}</small></div>
+        <div><strong>{formatPrice(biggest)}</strong><small>{t('biggest gap today')}</small></div>
       </div>
 
       <div className="compare-toolbar">
-        <div className="filter-tabs" role="group" aria-label="Cheaper at">
-          <span className="filter-tabs-label">Cheaper at</span>
+        <div className="filter-tabs" role="group" aria-label={t('Cheaper at')}>
+          <span className="filter-tabs-label">{t('Cheaper at')}</span>
           {([['all', 'All'], ['amazon', 'Amazon.eg'], ['noon', 'Noon']] as const).map(([v, label]) => (
             <button type="button" className={filter === v ? 'active' : ''} aria-pressed={filter === v} onClick={() => setFilter(v)} key={v}>
-              {label}
+              {v === 'all' ? t(label) : storeLabel(v)}
             </button>
           ))}
         </div>
         <label>
-          Sort
+          {t('Sort')}
           <select value={sort} onChange={(e) => setSort(e.target.value as 'saving' | 'price')}>
-            <option value="saving">Biggest saving</option>
-            <option value="price">Lowest price</option>
+            <option value="saving">{t('Biggest saving')}</option>
+            <option value="price">{t('Lowest price')}</option>
           </select>
         </label>
       </div>
@@ -84,11 +85,11 @@ export function Compare({ groups, loading }: { groups: ProductGroup[]; loading: 
               </div>
               {g.savings > 0 ? (
                 <div className="saving-pill">
-                  Save {formatPrice(g.savings)}
-                  <small>at {g.cheapest ? storeLabel(g.cheapest.store) : '—'}</small>
+                  {t('Save {price}', { price: formatPrice(g.savings) })}
+                  <small>{t('at {store}', { store: g.cheapest ? storeLabel(g.cheapest.store) : '—' })}</small>
                 </div>
               ) : (
-                <div className="saving-pill even">Same price<small>on both stores</small></div>
+                <div className="saving-pill even">{t('Same price')}<small>{t('on both stores')}</small></div>
               )}
               <span className="round-link" aria-hidden="true"><ArrowRightIcon size={16} /></span>
             </div>
@@ -98,11 +99,11 @@ export function Compare({ groups, loading }: { groups: ProductGroup[]; loading: 
 
       {!loading && !rows.length && (
         <div className="empty-state">
-          <h3>No phones to compare here today</h3>
-          <p>None of today’s phones match this filter. Try “All”.</p>
+          <h3>{t('No phones to compare here today')}</h3>
+          <p>{t('None of today’s phones match this filter. Try “All”.')}</p>
         </div>
       )}
-      {!loading && rows.length > 0 && <p className="muted note">Shorter bar means a lower price. The cheaper store’s bar is green.</p>}
+      {!loading && rows.length > 0 && <p className="muted note">{t('Shorter bar means a lower price. The cheaper store’s bar is green.')}</p>}
     </div>
   );
 }

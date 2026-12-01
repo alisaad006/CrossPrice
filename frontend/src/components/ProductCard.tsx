@@ -3,11 +3,12 @@ import { ArrowRightIcon } from '@phosphor-icons/react';
 import type { ProductGroup } from '../types/product';
 import { conditionLabel, formatPrice, storeColor, storeLabel } from '../lib/utils';
 import { PhoneImage } from './PhoneImage';
+import { t } from '../lib/i18n';
 
 export function ProductCard({ group }: { group: ProductGroup }) {
   const best = group.cheapest;
   const href = `/product/${encodeURIComponent(group.id)}`;
-  const spec = [group.storage, group.colors.length > 1 ? `${group.colors.length} colors` : group.colors[0]]
+  const spec = [group.storage, group.colors.length > 1 ? t('{n} colors', { n: group.colors.length }) : group.colors[0]]
     .filter(Boolean)
     .join(' · ');
 
@@ -18,17 +19,17 @@ export function ProductCard({ group }: { group: ProductGroup }) {
         <span className={group.condition === 'new' ? 'product-badge' : 'product-badge refurb'}>
           {conditionLabel(group.condition)}
         </span>
-        {group.savings > 0 && <span className="save-badge">Save {formatPrice(group.savings)}</span>}
+        {group.savings > 0 && <span className="save-badge">{t('Save {price}', { price: formatPrice(group.savings) })}</span>}
       </div>
       <div className="product-info">
         {/* One link for the whole card: its ::after covers the card, so any spot opens the phone */}
         <Link to={href} className="product-name card-link">{group.model}{group.storage ? <span className="sr-only"> {group.storage}</span> : null}</Link>
-        <span className="muted">{spec || 'Storage not listed'}</span>
+        <span className="muted">{spec || t('Storage not listed')}</span>
         <strong className="product-price">{formatPrice(best?.price, best?.currency)}</strong>
         {best && (
           <div className="product-store">
             <span className="store-dot" style={{ background: storeColor(best.store) }} />
-            {group.onBothStores ? 'Cheapest at ' : ''}
+            {group.onBothStores ? `${t('Cheapest at')} ` : ''}
             {storeLabel(best.store)}
             <span className="round-link" aria-hidden="true"><ArrowRightIcon size={15} /></span>
           </div>

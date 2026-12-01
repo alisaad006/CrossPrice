@@ -15,9 +15,11 @@ import { groupOffers } from './lib/adapter';
 import { isApiMode, productProvider } from './lib/api';
 import type { Offer } from './types/product';
 import { hideSplash, startSplashFallback } from './lib/splash';
+import { applyLang, t, useLang } from './lib/i18n';
 import './styles.css';
 
 function App() {
+  const lang = useLang();   // a new language re-draws every page (key below); the loaded prices are kept
   const [offers, setOffers] = useState<Offer[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
@@ -52,7 +54,7 @@ function App() {
 
   return (
     <BrowserRouter>
-      <Routes>
+      <Routes key={lang}>
         <Route element={<Layout />}>
           <Route index element={<Home groups={groups} loading={loading} />} />
           <Route path="phones" element={<Phones groups={groups} loading={loading} />} />
@@ -67,14 +69,15 @@ function App() {
       </Routes>
       {error && (
         <div className="api-error" role="alert">
-          <span>Prices did not load. Check your connection, then try again.</span>
-          <button className="button" type="button" onClick={() => setAttempt((n) => n + 1)}>Try again</button>
+          <span>{t('Prices did not load. Check your connection, then try again.')}</span>
+          <button className="button" type="button" onClick={() => setAttempt((n) => n + 1)}>{t('Try again')}</button>
         </div>
       )}
     </BrowserRouter>
   );
 }
 
+applyLang();
 startSplashFallback();
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>

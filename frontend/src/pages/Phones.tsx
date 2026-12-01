@@ -6,6 +6,8 @@ import { Pagination } from '../components/Pagination';
 import { ProductCard, ProductCardSkeleton } from '../components/ProductCard';
 import { SearchBar } from '../components/SearchBar';
 import type { ProductGroup, Store } from '../types/product';
+import { t } from '../lib/i18n';
+import { storeLabel } from '../lib/utils';
 
 type Sort = 'lowest' | 'highest' | 'saving' | 'name';
 /** Budget ranges (EGP, lowest price of the phone). */
@@ -22,7 +24,7 @@ const SORTS: Sort[] = ['lowest', 'highest', 'saving', 'name'];
 export const PER_PAGE = 12;
 
 export function Phones({ groups, loading }: { groups: ProductGroup[]; loading: boolean }) {
-  usePageTitle('All phones');
+  usePageTitle(t('All phones'));
   // Every filter lives in the URL, so a refresh, the back button or a shared link keeps it.
   const [params, setParams] = useSearchParams();
   const q = params.get('q') ?? '';
@@ -124,8 +126,8 @@ export function Phones({ groups, loading }: { groups: ProductGroup[]; loading: b
   };
   const from = (page - 1) * PER_PAGE + 1;
   const count = filtered.length <= PER_PAGE
-    ? `${filtered.length} ${filtered.length === 1 ? 'phone' : 'phones'}`
-    : `${from}–${from + shown.length - 1} of ${filtered.length} phones`;
+    ? t(filtered.length === 1 ? '{n} phone' : '{n} phones', { n: filtered.length })
+    : t('{a}–{b} of {n} phones', { a: from, b: from + shown.length - 1, n: filtered.length });
 
   const chip = (active: boolean) => (active ? 'filter-chip active' : 'filter-chip');
 
@@ -133,26 +135,26 @@ export function Phones({ groups, loading }: { groups: ProductGroup[]; loading: b
     <div className="container page">
       <div className="page-head">
         <div>
-          <nav aria-label="Breadcrumb"><small className="breadcrumb"><Link to="/">Home</Link> / <span aria-current="page">Phones</span></small></nav>
-          <h1>All phones</h1>
-          <p>{brands.length || 'Nine'} {brands.length === 1 ? 'brand' : 'brands'}, both stores, cheapest first.</p>
+          <nav aria-label={t('Breadcrumb')}><small className="breadcrumb"><Link to="/">{t('Home')}</Link> / <span aria-current="page">{t('Phones')}</span></small></nav>
+          <h1>{t('All phones')}</h1>
+          <p>{t(brands.length === 1 ? '{n} brand, both stores, cheapest first.' : '{n} brands, both stores, cheapest first.', { n: brands.length || 9 })}</p>
         </div>
         <SearchBar initial={q} />
       </div>
 
       <div className="catalog-layout">
-        {sheet && <button type="button" className="sheet-backdrop" aria-label="Close filters" onClick={() => setSheet(false)} />}
-        <aside id="phone-filters" className={sheet ? 'filters open' : 'filters'} aria-label="Filters">
+        {sheet && <button type="button" className="sheet-backdrop" aria-label={t('Close filters')} onClick={() => setSheet(false)} />}
+        <aside id="phone-filters" className={sheet ? 'filters open' : 'filters'} aria-label={t('Filters')}>
           <div className="filter-head">
-            <h2>Filters</h2>
+            <h2>{t('Filters')}</h2>
             <span className="filter-head-actions">
-              {active > 0 && <button type="button" onClick={reset}>Reset</button>}
-              <button type="button" className="sheet-close" aria-label="Close filters" onClick={() => setSheet(false)}><XIcon size={20} /></button>
+              {active > 0 && <button type="button" onClick={reset}>{t('Reset')}</button>}
+              <button type="button" className="sheet-close" aria-label={t('Close filters')} onClick={() => setSheet(false)}><XIcon size={20} /></button>
             </span>
           </div>
           <fieldset>
-            <legend>Brand</legend>
-            <button type="button" className={chip(brand === 'all')} aria-pressed={brand === 'all'} onClick={() => setBrand('all')}>All</button>
+            <legend>{t('Brand')}</legend>
+            <button type="button" className={chip(brand === 'all')} aria-pressed={brand === 'all'} onClick={() => setBrand('all')}>{t('All')}</button>
             {brands.map(([b, n]) => (
               <button type="button" key={b} className={chip(brand === b)} aria-pressed={brand === b} onClick={() => setBrand(b)}>
                 {b} <small className="chip-count">{n}</small>
@@ -160,55 +162,55 @@ export function Phones({ groups, loading }: { groups: ProductGroup[]; loading: b
             ))}
           </fieldset>
           <fieldset>
-            <legend>Budget</legend>
+            <legend>{t('Budget')}</legend>
             {budgets.map(([v, label, lo, hi]) => (
               <button type="button" key={v} className={chip(budget === v)} aria-pressed={budget === v} onClick={() => setBudget(v)}>
-                {label}{v !== 'all' && !loading && <small className="chip-count">{budgetCount(lo, hi)}</small>}
+                {t(label)}{v !== 'all' && !loading && <small className="chip-count">{budgetCount(lo, hi)}</small>}
               </button>
             ))}
           </fieldset>
           <fieldset>
-            <legend>Condition</legend>
+            <legend>{t('Condition')}</legend>
             {conditions.map(([v, label]) => (
               <button type="button" key={v} className={chip(condition === v)} aria-pressed={condition === v} onClick={() => setCondition(v)}>
-                {label}{v !== 'all' && !loading && <small className="chip-count">{conditionCount(v)}</small>}
+                {t(label)}{v !== 'all' && !loading && <small className="chip-count">{conditionCount(v)}</small>}
               </button>
             ))}
           </fieldset>
           <fieldset>
-            <legend>Storage</legend>
+            <legend>{t('Storage')}</legend>
             {storages.map((v) => (
               <button type="button" key={v} className={chip(storage === v)} aria-pressed={storage === v} onClick={() => setStorage(v)}>
-                {v === 'all' ? 'Any' : v}
+                {v === 'all' ? t('Any') : v}
               </button>
             ))}
           </fieldset>
           <fieldset>
-            <legend>Cheapest at</legend>
+            <legend>{t('Cheapest at')}</legend>
             {STORES_AT.map(([v, label]) => (
               <button type="button" key={v} className={chip(cheapestAt === v)} aria-pressed={cheapestAt === v} onClick={() => setCheapestAt(v)}>
-                {label}
+                {v === 'all' ? t(label) : storeLabel(v)}
               </button>
             ))}
           </fieldset>
           <button type="button" className="button primary sheet-done" onClick={() => setSheet(false)}>
-            Show {filtered.length} {filtered.length === 1 ? 'phone' : 'phones'}
+            {t(filtered.length === 1 ? 'Show {n} phone' : 'Show {n} phones', { n: filtered.length })}
           </button>
         </aside>
 
-        <section className="catalog" aria-label="Results" ref={top}>
+        <section className="catalog" aria-label={t('Results')} ref={top}>
           <div className="catalog-toolbar">
-            <span aria-live="polite">{loading ? 'Loading phones…' : count}</span>
+            <span aria-live="polite">{loading ? t('Loading phones…') : count}</span>
             <button type="button" className="button secondary small filters-toggle" aria-expanded={sheet} aria-controls="phone-filters" onClick={() => setSheet(true)}>
-              <FunnelSimpleIcon size={16} /> Filters{active > 0 && <b className="filters-count">{active}</b>}
+              <FunnelSimpleIcon size={16} /> {t('Filters')}{active > 0 && <b className="filters-count">{active}</b>}
             </button>
             <label>
-              Sort
+              {t('Sort')}
               <select value={sort} onChange={(e) => setSort(e.target.value as Sort)}>
-                <option value="lowest">Lowest price</option>
-                <option value="highest">Highest price</option>
-                <option value="saving">Biggest saving</option>
-                <option value="name">Name</option>
+                <option value="lowest">{t('Lowest price')}</option>
+                <option value="highest">{t('Highest price')}</option>
+                <option value="saving">{t('Biggest saving')}</option>
+                <option value="name">{t('Name')}</option>
               </select>
             </label>
           </div>
@@ -223,9 +225,9 @@ export function Phones({ groups, loading }: { groups: ProductGroup[]; loading: b
             </>
           ) : (
             <div className="empty-state">
-              <h3>{q ? `No phones match “${q}”` : 'No phones match your filters'}</h3>
-              <p>Try a shorter search, another storage size, or reset the filters.</p>
-              <button className="button primary" type="button" onClick={reset}>{q ? 'Clear search and filters' : 'Reset filters'}</button>
+              <h3>{q ? t('No phones match “{q}”', { q }) : t('No phones match your filters')}</h3>
+              <p>{t('Try a shorter search, another storage size, or reset the filters.')}</p>
+              <button className="button primary" type="button" onClick={reset}>{q ? t('Clear search and filters') : t('Reset filters')}</button>
             </div>
           )}
         </section>

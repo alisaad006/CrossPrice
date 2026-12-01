@@ -11,6 +11,7 @@ import { conditionLabel, formatPrice, storeLabel } from '../lib/utils';
 import { latestDataRun, runStatus } from '../lib/runs';
 import type { Condition, Store } from '../types/product';
 import type { Insights as InsightsData, Pipeline, PriceMove } from '../types/insights';
+import { dateLocale, t } from '../lib/i18n';
 
 /* Chart colors are CSS variables (styles.css, .app / .app.dark), so light and dark each get their own validated steps. */
 const C = {
@@ -19,7 +20,7 @@ const C = {
 };
 const STORE_COLOR: Record<Store, string> = { amazon: C.amazon, noon: C.noon };
 const STOCK = [
-  { key: 'in_stock', label: 'In stock', color: 'var(--status-good)' },
+  { key: 'in_stock', label: 'In stock' as string, color: 'var(--status-good)' },
   { key: 'low_stock', label: 'Few left', color: 'var(--status-warning)' },
   { key: 'out_of_stock', label: 'Out of stock', color: 'var(--status-critical)' },
   { key: 'unknown', label: 'Not stated', color: 'var(--viz-same)' },
@@ -33,13 +34,13 @@ const TABS = [
 type Tab = (typeof TABS)[number]['id'];
 
 /* ------------------------------------------------------------------ helpers */
-const k = (v: number) => (Math.abs(v) >= 1000 ? `${Math.round(v / 1000)}k` : `${Math.round(v)}`);
+const k = (v: number) => (Math.abs(v) >= 1000 ? `${Math.round(v / 1000)}${t('k')}` : `${Math.round(v)}`);
 const egp = (v: number | null | undefined) => formatPrice(v);
 const pct = (v: number | null | undefined, sign = false) =>
   v == null ? '—' : `${sign && v > 0 ? '+' : ''}${v.toFixed(1).replace(/\.0$/, '')}%`;
 export const day = (iso: string) => {
   const d = new Date(`${iso.slice(0, 10)}T12:00:00Z`);
-  return Number.isNaN(d.getTime()) ? iso : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+  return Number.isNaN(d.getTime()) ? iso : d.toLocaleDateString(dateLocale(), { day: 'numeric', month: 'short', timeZone: 'UTC' });
 };
 const phone = (r: { model: string; storage?: string | null; storage_gb?: number; condition?: Condition }) =>
   [r.model, r.storage ?? (r.storage_gb ? `${r.storage_gb}GB` : null), r.condition && r.condition !== 'new' ? conditionLabel(r.condition) : null]
@@ -59,7 +60,7 @@ const genNumber = (g: string) => {
 function GroupedOptions({ items }: { items: { brand?: string; name: string }[] }) {
   const byBrand = new Map<string, string[]>();
   for (const it of items) {
-    const b = it.brand ?? 'Other';
+    const b = it.brand ?? t('Other');
     if (!byBrand.has(b)) byBrand.set(b, []);
     if (!byBrand.get(b)!.includes(it.name)) byBrand.get(b)!.push(it.name);
   }
@@ -99,8 +100,8 @@ function Card({ title, sub, children, wide, id }: { title: string; sub?: ReactNo
   );
 }
 
-function Empty({ children = 'Not enough data yet. This fills in as more days are collected.' }: { children?: ReactNode }) {
-  return <p className="viz-empty">{children}</p>;
+function Empty({ children }: { children?: ReactNode }) {
+  return <p className="viz-empty">{children ?? t('Not enough data yet. This fills in as more days are collected.')}</p>;
 }
 
 function Kpi({ label, value, note }: { label: string; value: ReactNode; note?: ReactNode }) {
@@ -133,22 +134,22 @@ function BrandsCard({ data }: { data: InsightsData }) {
   if (rows.length < 2) return null;
   const chart = rows.map((b) => ({ brand: b.brand, amazon: b.amazon_phones, noon: b.noon_phones }));
   return (
-    <Card id="brands" wide title="Brands at a glance" sub="Phones each store sells per brand today, the price range, and which store wins on the phones both sell">
+    <Card id="brands" wide title={t('Brands at a glance')} sub={t('Phones each store sells per brand today, the price range, and which store wins on the phones both sell')}>
       <div className="brands-viz">
         <ResponsiveContainer width="100%" height={Math.max(220, rows.length * 34 + 40)}>
           <BarChart data={chart} layout="vertical" margin={{ top: 4, right: 30, left: 4, bottom: 0 }} barGap={2} barCategoryGap="24%">
             <CartesianGrid horizontal={false} stroke={C.grid} />
             <XAxis type="number" allowDecimals={false} {...axisProps} />
             <YAxis type="category" dataKey="brand" width={70} {...axisProps} />
-            <Tooltip {...tooltipProps} formatter={(v, n) => [`${v} phones`, n]} />
+            <Tooltip {...tooltipProps} formatter={(v, n) => [t('{n} phones', { n: String(v) }), n]} />
             <Legend verticalAlign="top" align="left" height={28} iconType="circle" iconSize={8} wrapperStyle={{ fontSize: 12 }} />
-            <Bar dataKey="amazon" name="Amazon.eg" fill={C.amazon} radius={[0, 4, 4, 0]} maxBarSize={12} />
-            <Bar dataKey="noon" name="Noon" fill={C.noon} radius={[0, 4, 4, 0]} maxBarSize={12} />
+            <Bar dataKey="amazon" name={t('Amazon.eg')} fill={C.amazon} radius={[0, 4, 4, 0]} maxBarSize={12} />
+            <Bar dataKey="noon" name={t('Noon')} fill={C.noon} radius={[0, 4, 4, 0]} maxBarSize={12} />
           </BarChart>
         </ResponsiveContainer>
         <div className="table-wrap">
           <table className="viz-table brand-table">
-            <thead><tr><th>Brand</th><th>Phones</th><th>From</th><th className="hide-sm">Typical</th><th>Cheaper on</th></tr></thead>
+            <thead><tr><th>{t('Brand')}</th><th>{t('Phones')}</th><th>{t('From')}</th><th className="hide-sm">{t('Typical')}</th><th>{t('Cheaper on')}</th></tr></thead>
             <tbody>
               {rows.map((b) => {
                 const winner = b.on_both === 0 ? null : b.noon_cheaper > b.amazon_cheaper ? 'noon' : b.amazon_cheaper > b.noon_cheaper ? 'amazon' : 'even';
@@ -158,8 +159,8 @@ function BrandsCard({ data }: { data: InsightsData }) {
                     <td>{b.phones}</td>
                     <td>{egp(b.min_price)}</td>
                     <td className="hide-sm">{egp(b.median_price)}</td>
-                    <td>{winner == null ? <small>not on both</small> : winner === 'even'
-                      ? <small>even ({b.on_both})</small>
+                    <td>{winner == null ? <small>{t('not on both')}</small> : winner === 'even'
+                      ? <small>{t('even')} ({b.on_both})</small>
                       : <span className="cheaper-on"><StoreTag store={winner} /> <small>{winner === 'noon' ? b.noon_cheaper : b.amazon_cheaper}/{b.on_both}</small></span>}</td>
                   </tr>
                 );
@@ -221,20 +222,20 @@ function Market({ data, brandPicked }: { data: InsightsData; brandPicked: boolea
   return (
     <>
       <div className="kpi-row">
-        <Kpi label="Offers today" value={(offers('amazon') ?? 0) + (offers('noon') ?? 0)}
+        <Kpi label={t('Offers today')} value={(offers('amazon') ?? 0) + (offers('noon') ?? 0)}
           note={<><StoreTag store="amazon" /> {offers('amazon') ?? 0} · <StoreTag store="noon" /> {offers('noon') ?? 0}</>} />
-        <Kpi label="Phones on both stores" value={today?.compared ?? '—'} note={today ? `on ${day(today.dt)}` : undefined} />
+        <Kpi label={t('Phones on both stores')} value={today?.compared ?? '—'} note={today ? t('on {day}', { day: day(today.dt) }) : undefined} />
         <Kpi
-          label="Cheaper store today"
-          value={today && today.compared ? (today.noon_cheaper > today.amazon_cheaper ? 'Noon' : today.amazon_cheaper > today.noon_cheaper ? 'Amazon.eg' : 'Even') : '—'}
-          note={today && today.compared ? `Noon ${today.noon_cheaper} · Amazon.eg ${today.amazon_cheaper} · same ${today.same_price}` : undefined}
+          label={t('Cheaper store today')}
+          value={today && today.compared ? (today.noon_cheaper > today.amazon_cheaper ? storeLabel('noon') : today.amazon_cheaper > today.noon_cheaper ? storeLabel('amazon') : t('Even')) : '—'}
+          note={today && today.compared ? `${storeLabel('noon')} ${today.noon_cheaper} · ${storeLabel('amazon')} ${today.amazon_cheaper} · ${t('same')} ${today.same_price}` : undefined}
         />
-        <Kpi label="Average gap" value={egp(today?.avg_saving)} note={today?.avg_saving_pct != null ? `${pct(today.avg_saving_pct)} of the price` : undefined} />
+        <Kpi label={t('Average gap')} value={egp(today?.avg_saving)} note={today?.avg_saving_pct != null ? t('{pct} of the price', { pct: pct(today.avg_saving_pct) }) : undefined} />
       </div>
 
       <div className="viz-grid">
         {!brandPicked && <BrandsCard data={data} />}
-        <Card id="duel" title="Which store is cheaper, day by day" sub="Phones sold by both stores, counted by the store with the lower price">
+        <Card id="duel" title={t('Which store is cheaper, day by day')} sub={t('Phones sold by both stores, counted by the store with the lower price')}>
           {duel.length ? (
             <ResponsiveContainer width="100%" height={260}>
               <BarChart data={duel} margin={{ top: 8, right: 8, left: -14, bottom: 0 }} barCategoryGap="28%">
@@ -243,50 +244,50 @@ function Market({ data, brandPicked }: { data: InsightsData; brandPicked: boolea
                 <YAxis allowDecimals={false} {...axisProps} />
                 <Tooltip {...tooltipProps} />
                 <Legend verticalAlign="top" align="left" height={30} iconType="circle" iconSize={8} wrapperStyle={{ fontSize: 12 }} />
-                <Bar dataKey="noon_cheaper" name="Noon cheaper" stackId="d" fill={C.noon} stroke="var(--viz-surface)" strokeWidth={1} />
-                <Bar dataKey="amazon_cheaper" name="Amazon.eg cheaper" stackId="d" fill={C.amazon} stroke="var(--viz-surface)" strokeWidth={1} />
-                <Bar dataKey="same_price" name="Same price" stackId="d" fill={C.same} stroke="var(--viz-surface)" strokeWidth={1} radius={[4, 4, 0, 0]} />
+                <Bar dataKey="noon_cheaper" name={t('Noon cheaper')} stackId="d" fill={C.noon} stroke="var(--viz-surface)" strokeWidth={1} />
+                <Bar dataKey="amazon_cheaper" name={t('Amazon.eg cheaper')} stackId="d" fill={C.amazon} stroke="var(--viz-surface)" strokeWidth={1} />
+                <Bar dataKey="same_price" name={t('Same price')} stackId="d" fill={C.same} stroke="var(--viz-surface)" strokeWidth={1} radius={[4, 4, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           ) : <Empty />}
         </Card>
 
-        <Card id="gap" title="Average gap between the stores" sub="How much you save, on average, by picking the cheaper store">
+        <Card id="gap" title={t('Average gap between the stores')} sub={t('How much you save, on average, by picking the cheaper store')}>
           {duel.length ? (
             <ResponsiveContainer width="100%" height={260}>
               <LineChart data={duel} margin={{ top: 16, right: 16, left: -6, bottom: 0 }}>
                 <CartesianGrid vertical={false} stroke={C.grid} />
                 <XAxis dataKey="label" {...axisProps} />
                 <YAxis tickFormatter={k} {...axisProps} width={44} />
-                <Tooltip {...tooltipProps} formatter={(v, _n, p) => [`${egp(Number(v))} (${pct((p?.payload as { avg_saving_pct?: number })?.avg_saving_pct)})`, 'Average gap']} />
-                <Line dataKey="avg_saving" name="Average gap" stroke={C.accent} strokeWidth={2} dot={{ r: 4, strokeWidth: 2, fill: 'var(--viz-surface)' }} activeDot={{ r: 6 }} />
+                <Tooltip {...tooltipProps} formatter={(v, _n, p) => [`${egp(Number(v))} (${pct((p?.payload as { avg_saving_pct?: number })?.avg_saving_pct)})`, t('Average gap')]} />
+                <Line dataKey="avg_saving" name={t('Average gap')} stroke={C.accent} strokeWidth={2} dot={{ r: 4, strokeWidth: 2, fill: 'var(--viz-surface)' }} activeDot={{ r: 6 }} />
               </LineChart>
             </ResponsiveContainer>
           ) : <Empty />}
         </Card>
 
-        <Card id="moves" wide title="Biggest price moves this week" sub="Lowest price on each store today vs. about a week ago">
+        <Card id="moves" wide title={t('Biggest price moves this week')} sub={t('Lowest price on each store today vs. about a week ago')}>
           {drops.length || rises.length ? (
             <div className="moves">
-              <MoveList title="Dropped" icon={<ArrowDownRightIcon size={16} />} rows={drops} kind="down" />
-              <MoveList title="Went up" icon={<ArrowUpRightIcon size={16} />} rows={rises} kind="up" />
+              <MoveList title={t('Dropped')} icon={<ArrowDownRightIcon size={16} />} rows={drops} kind="down" />
+              <MoveList title={t('Went up')} icon={<ArrowUpRightIcon size={16} />} rows={rises} kind="up" />
             </div>
-          ) : <Empty>No price changes in the last week yet.</Empty>}
+          ) : <Empty>{t('No price changes in the last week yet.')}</Empty>}
         </Card>
 
-        <Card id="gen" wide title="How a generation's price changed"
-          sub={<>Average price of all {chosen || 'model'} models, day by day{' '}
+        <Card id="gen" wide title={t('How a generation\'s price changed')}
+          sub={<>{t('Average price of all {name} models, day by day', { name: chosen || t('model') })}{' '}
             {gens.length > 1 && (
-              <select aria-label="Generation" value={chosen} onChange={(e) => setGen(e.target.value)} className="viz-select">
+              <select aria-label={t('Generation')} value={chosen} onChange={(e) => setGen(e.target.value)} className="viz-select">
                 <GroupedOptions items={genItems} />
               </select>
             )}</>}>
           {genSummary && (
             <p className="gen-summary">
-              A new {chosen} costs <strong>{egp(genSummary.now)}</strong> on average today,{' '}
+              {t('A new {name} costs', { name: chosen })} <strong>{egp(genSummary.now)}</strong> {t('on average today,')}{' '}
               {Math.abs(genSummary.change) < 0.5
-                ? <>about the same as on {genSummary.since}.</>
-                : <><strong className={genSummary.change < 0 ? 'down' : 'up'}>{genSummary.change < 0 ? 'down' : 'up'} {Math.abs(genSummary.change).toFixed(1)}%</strong> since {genSummary.since}.</>}
+                ? <>{t('about the same as on {day}.', { day: genSummary.since })}</>
+                : <><strong className={genSummary.change < 0 ? 'down' : 'up'}>{t(genSummary.change < 0 ? 'down' : 'up')} {Math.abs(genSummary.change).toFixed(1)}%</strong> {t('since {day}.', { day: genSummary.since })}</>}
             </p>
           )}
           {genSeries.length > 1 ? (
@@ -297,22 +298,22 @@ function Market({ data, brandPicked }: { data: InsightsData; brandPicked: boolea
                 <YAxis tickFormatter={k} domain={niceDomain} {...axisProps} width={44} />
                 <Tooltip {...tooltipProps} formatter={(v) => egp(Number(v))} />
                 {(hasRefurb || hasUsed) && <Legend verticalAlign="top" align="left" height={30} iconType="plainline" wrapperStyle={{ fontSize: 12 }} />}
-                <Line dataKey="new" name="New" stroke={C.new} strokeWidth={2} dot={{ r: 3, strokeWidth: 0, fill: C.new }} activeDot={{ r: 5 }} connectNulls />
-                {hasRefurb && <Line dataKey="refurbished" name="Refurbished" stroke={C.refurbished} strokeWidth={2} strokeDasharray="6 4" dot={false} connectNulls />}
-                {hasUsed && <Line dataKey="used" name="Used" stroke={C.used} strokeWidth={2} strokeDasharray="2 4" dot={false} connectNulls />}
+                <Line dataKey="new" name={t('New')} stroke={C.new} strokeWidth={2} dot={{ r: 3, strokeWidth: 0, fill: C.new }} activeDot={{ r: 5 }} connectNulls />
+                {hasRefurb && <Line dataKey="refurbished" name={t('Refurbished')} stroke={C.refurbished} strokeWidth={2} strokeDasharray="6 4" dot={false} connectNulls />}
+                {hasUsed && <Line dataKey="used" name={t('Used')} stroke={C.used} strokeWidth={2} strokeDasharray="2 4" dot={false} connectNulls />}
               </LineChart>
             </ResponsiveContainer>
           ) : <Empty />}
         </Card>
 
-        <Card id="volatile" title="Prices that move the most" sub="Gap between the highest and lowest price in the last 30 days">
+        <Card id="volatile" title={t('Prices that move the most')} sub={t('Gap between the highest and lowest price in the last 30 days')}>
           {volatile.length ? (
             <ul className="range-list">
               {volatile.map((m) => (
                 <li key={`${m.product_key}-${m.platform_key}`}>
                   <div>
                     <Link to={`/product/${m.product_key}`}>{phone(m)}</Link>
-                    <small><StoreTag store={m.platform_key} /> {egp(m.min_price)} to {egp(m.max_price)}</small>
+                    <small><StoreTag store={m.platform_key} /> {t('{a} to {b}', { a: egp(m.min_price), b: egp(m.max_price) })}</small>
                   </div>
                   <span className="range-bar" aria-hidden="true"><i style={{ width: `${Math.min(100, (m.range_pct ?? 0) * 4)}%` }} /></span>
                   <b>{pct(m.range_pct)}</b>
@@ -322,21 +323,21 @@ function Market({ data, brandPicked }: { data: InsightsData; brandPicked: boolea
           ) : <Empty />}
         </Card>
 
-        <Card id="stock" title="Stock on each store" sub="Listings today by availability">
+        <Card id="stock" title={t('Stock on each store')} sub={t('Listings today by availability')}>
           {stock.length ? (
             <div className="stock-bars">
               {stock.map((s) => (
                 <div key={s.store} className="stock-row">
                   <StoreTag store={s.store} />
-                  <div className="stack" role="img" aria-label={s.parts.filter((p) => p.n).map((p) => `${p.label} ${p.n}`).join(', ')}>
+                  <div className="stack" role="img" aria-label={s.parts.filter((p) => p.n).map((p) => `${t(p.label)} ${p.n}`).join('، ')}>
                     {s.parts.filter((p) => p.n).map((p) => (
-                      <span key={p.key} style={{ flexGrow: p.n, background: p.color }} title={`${p.label}: ${p.n}`} />
+                      <span key={p.key} style={{ flexGrow: p.n, background: p.color }} title={`${t(p.label)}: ${p.n}`} />
                     ))}
                   </div>
-                  <small>{s.parts.filter((p) => p.n).map((p) => `${p.label} ${p.n}`).join(' · ')}</small>
+                  <small>{s.parts.filter((p) => p.n).map((p) => `${t(p.label)} ${p.n}`).join(' · ')}</small>
                 </div>
               ))}
-              <div className="viz-legend">{STOCK.map((s) => <span key={s.key}><i style={{ background: s.color }} />{s.label}</span>)}</div>
+              <div className="viz-legend">{STOCK.map((s) => <span key={s.key}><i style={{ background: s.color }} />{t(s.label)}</span>)}</div>
             </div>
           ) : <Empty />}
         </Card>
@@ -361,7 +362,7 @@ function MoveList({ title, icon, rows, kind }: { title: string; icon: ReactNode;
             </li>
           ))}
         </ul>
-      ) : <Empty>Nothing this week.</Empty>}
+      ) : <Empty>{t('Nothing this week.')}</Empty>}
     </div>
   );
 }
@@ -419,10 +420,10 @@ function Guide({ data }: { data: InsightsData }) {
 
   return (
     <div className="viz-grid">
-      <Card id="ladder" title="Is more storage worth it?"
-        sub={<>Lowest new price for each storage size{' '}
+      <Card id="ladder" title={t('Is more storage worth it?')}
+        sub={<>{t('Lowest new price for each storage size')}{' '}
           {ladderModels.length > 1 && (
-            <select aria-label="Phone" value={ladderModel} onChange={(e) => setModel(e.target.value)} className="viz-select">
+            <select aria-label={t('Phone')} value={ladderModel} onChange={(e) => setModel(e.target.value)} className="viz-select">
               <GroupedOptions items={ladderItems} />
             </select>
           )}</>}>
@@ -433,7 +434,7 @@ function Guide({ data }: { data: InsightsData }) {
                 <CartesianGrid vertical={false} stroke={C.grid} />
                 <XAxis dataKey="label" {...axisProps} />
                 <YAxis tickFormatter={k} {...axisProps} width={44} />
-                <Tooltip {...tooltipProps} formatter={(v) => [egp(Number(v)), 'Lowest price']} />
+                <Tooltip {...tooltipProps} formatter={(v) => [egp(Number(v)), t('Lowest price')]} />
                 <Bar dataKey="price" fill={C.accent} radius={[4, 4, 0, 0]} maxBarSize={56}>
                   <LabelList dataKey="price" position="top" formatter={(v) => k(Number(v))} style={{ fontSize: 12, fill: 'var(--sub)', fontWeight: 700 }} />
                 </Bar>
@@ -442,17 +443,17 @@ function Guide({ data }: { data: InsightsData }) {
             <ul className="steps-list">
               {ladder.filter((s) => s.extra_price != null).map((s) => (
                 <li key={s.storage_gb}>
-                  <span>{gb(s.prev_gb ?? 0)} to {s.label}</span>
+                  <span>{t('{a} to {b}', { a: gb(s.prev_gb ?? 0), b: s.label })}</span>
                   <b className={(s.extra_price ?? 0) < 0 ? 'down' : ''}>{(s.extra_price ?? 0) >= 0 ? '+' : ''}{egp(s.extra_price)}</b>
-                  <small>{s.price_per_extra_gb != null ? `${egp(s.price_per_extra_gb)} per extra GB` : ''}</small>
+                  <small>{s.price_per_extra_gb != null ? t('{price} per extra GB', { price: egp(s.price_per_extra_gb) }) : ''}</small>
                 </li>
               ))}
             </ul>
           </>
-        ) : <Empty>No phone has more than one storage size in today’s prices.</Empty>}
+        ) : <Empty>{t('No phone has more than one storage size in today’s prices.')}</Empty>}
       </Card>
 
-      <Card id="refurb" title="New vs refurbished" sub="How much less a refurbished or used phone costs than the same one new">
+      <Card id="refurb" title={t('New vs refurbished')} sub={t('How much less a refurbished or used phone costs than the same one new')}>
         {gaps.length ? (
           <ResponsiveContainer width="100%" height={Math.max(180, gaps.length * 34 + 50)}>
             <BarChart data={gaps} layout="vertical" margin={{ top: 4, right: 40, left: 8, bottom: 0 }} barGap={2} barCategoryGap="22%">
@@ -462,21 +463,21 @@ function Guide({ data }: { data: InsightsData }) {
               <Tooltip {...tooltipProps} formatter={(v, n) => [`${pct(Number(v))} cheaper`, n]} />
               {(gapsHaveUsed && gapsHaveRefurb) && <Legend verticalAlign="top" align="left" height={28} iconType="circle" iconSize={8} wrapperStyle={{ fontSize: 12 }} />}
               {gapsHaveRefurb && (
-                <Bar dataKey="refurbished_discount_pct" name="Refurbished" fill={C.refurbished} radius={[0, 4, 4, 0]} maxBarSize={14}>
+                <Bar dataKey="refurbished_discount_pct" name={t('Refurbished')} fill={C.refurbished} radius={[0, 4, 4, 0]} maxBarSize={14}>
                   <LabelList dataKey="refurbished_discount_pct" position="right" formatter={(v) => (v == null ? '' : `${Math.round(Number(v))}%`)} style={{ fontSize: 12, fill: 'var(--sub)' }} />
                 </Bar>
               )}
               {gapsHaveUsed && (
-                <Bar dataKey="used_discount_pct" name="Used" fill={C.used} radius={[0, 4, 4, 0]} maxBarSize={14}>
+                <Bar dataKey="used_discount_pct" name={t('Used')} fill={C.used} radius={[0, 4, 4, 0]} maxBarSize={14}>
                   <LabelList dataKey="used_discount_pct" position="right" formatter={(v) => (v == null ? '' : `${Math.round(Number(v))}%`)} style={{ fontSize: 12, fill: 'var(--sub)' }} />
                 </Bar>
               )}
             </BarChart>
           </ResponsiveContainer>
-        ) : <Empty>No phone is sold both new and refurbished today.</Empty>}
+        ) : <Empty>{t('No phone is sold both new and refurbished today.')}</Empty>}
       </Card>
 
-      <Card id="generations" title="What each generation costs today" sub="The cheapest way into each generation today: lowest price of any model and storage (pick a brand above to see all of its generations)">
+      <Card id="generations" title={t('What each generation costs today')} sub={t('The cheapest way into each generation today: lowest price of any model and storage (pick a brand above to see all of its generations)')}>
         {genValue.length ? (
           <ResponsiveContainer width="100%" height={260}>
             <BarChart data={genValue} margin={{ top: 8, right: 8, left: -6, bottom: 0 }} barGap={2} barCategoryGap="24%">
@@ -486,15 +487,15 @@ function Guide({ data }: { data: InsightsData }) {
               <YAxis tickFormatter={k} {...axisProps} width={44} />
               <Tooltip {...tooltipProps} formatter={(v, n) => [egp(Number(v)), n]} labelFormatter={(g) => String(g)} />
               <Legend verticalAlign="top" align="left" height={30} iconType="circle" iconSize={8} wrapperStyle={{ fontSize: 12 }} />
-              <Bar dataKey="new" name="New" fill={C.new} radius={[4, 4, 0, 0]} maxBarSize={26} />
-              {genValue.some((g) => g.refurbished != null) && <Bar dataKey="refurbished" name="Refurbished" fill={C.refurbished} radius={[4, 4, 0, 0]} maxBarSize={26} />}
-              {genValue.some((g) => g.used != null) && <Bar dataKey="used" name="Used" fill={C.used} radius={[4, 4, 0, 0]} maxBarSize={26} />}
+              <Bar dataKey="new" name={t('New')} fill={C.new} radius={[4, 4, 0, 0]} maxBarSize={26} />
+              {genValue.some((g) => g.refurbished != null) && <Bar dataKey="refurbished" name={t('Refurbished')} fill={C.refurbished} radius={[4, 4, 0, 0]} maxBarSize={26} />}
+              {genValue.some((g) => g.used != null) && <Bar dataKey="used" name={t('Used')} fill={C.used} radius={[4, 4, 0, 0]} maxBarSize={26} />}
             </BarChart>
           </ResponsiveContainer>
         ) : <Empty />}
       </Card>
 
-      <Card id="bands" title="Phones by budget" sub="How many phones each store has in each price range (lowest price per phone)">
+      <Card id="bands" title={t('Phones by budget')} sub={t('How many phones each store has in each price range (lowest price per phone)')}>
         {bands.length ? (
           <ResponsiveContainer width="100%" height={260}>
             <BarChart data={bands} margin={{ top: 8, right: 8, left: -14, bottom: 0 }} barGap={2} barCategoryGap="26%">
@@ -503,10 +504,10 @@ function Guide({ data }: { data: InsightsData }) {
               <YAxis allowDecimals={false} {...axisProps} />
               <Tooltip {...tooltipProps} labelFormatter={(b) => `EGP ${String(b).replace('-', ' to ')}`} />
               <Legend verticalAlign="top" align="left" height={30} iconType="circle" iconSize={8} wrapperStyle={{ fontSize: 12 }} />
-              <Bar dataKey="amazon" name="Amazon.eg" fill={C.amazon} radius={[4, 4, 0, 0]} maxBarSize={34}>
+              <Bar dataKey="amazon" name={t('Amazon.eg')} fill={C.amazon} radius={[4, 4, 0, 0]} maxBarSize={34}>
                 <LabelList dataKey="amazon" position="top" style={{ fontSize: 12, fill: 'var(--sub)' }} />
               </Bar>
-              <Bar dataKey="noon" name="Noon" fill={C.noon} radius={[4, 4, 0, 0]} maxBarSize={34}>
+              <Bar dataKey="noon" name={t('Noon')} fill={C.noon} radius={[4, 4, 0, 0]} maxBarSize={34}>
                 <LabelList dataKey="noon" position="top" style={{ fontSize: 12, fill: 'var(--sub)' }} />
               </Bar>
             </BarChart>
@@ -514,7 +515,7 @@ function Guide({ data }: { data: InsightsData }) {
         ) : <Empty />}
       </Card>
 
-      <Card id="colors" wide title="Does the color change the price?" sub="Colors that cost more than the cheapest color of the same phone">
+      <Card id="colors" wide title={t('Does the color change the price?')} sub={t('Colors that cost more than the cheapest color of the same phone')}>
         {colors.length ? (
           <ul className="color-list-viz">
             {colors.map((c) => (
@@ -528,41 +529,41 @@ function Guide({ data }: { data: InsightsData }) {
               </li>
             ))}
           </ul>
-        ) : <Empty>Every color of the same phone costs the same today.</Empty>}
+        ) : <Empty>{t('Every color of the same phone costs the same today.')}</Empty>}
       </Card>
 
-      <Card id="sellers" wide title="More sellers, bigger price gaps?"
-        sub="Each dot is one phone on one store: how many listings it has, and how far apart their prices are">
+      <Card id="sellers" wide title={t('More sellers, bigger price gaps?')}
+        sub={t('Each dot is one phone on one store: how many listings it has, and how far apart their prices are')}>
         {comp.length ? (
           <div className="sellers">
             <ResponsiveContainer width="100%" height={280}>
               <ScatterChart margin={{ top: 8, right: 16, left: -6, bottom: 12 }}>
                 <CartesianGrid stroke={C.grid} />
-                <XAxis type="number" dataKey="x" name="Listings" allowDecimals={false} {...axisProps}
-                  label={{ value: 'Listings (sellers)', position: 'insideBottom', offset: -8, fontSize: 12, fill: 'var(--muted)' }} />
-                <YAxis type="number" dataKey="y" name="Price gap" tickFormatter={(v) => `${v}%`} {...axisProps} width={44} />
+                <XAxis type="number" dataKey="x" name={t('Listings')} allowDecimals={false} {...axisProps}
+                  label={{ value: t('Listings (sellers)'), position: 'insideBottom', offset: -8, fontSize: 12, fill: 'var(--muted)' }} />
+                <YAxis type="number" dataKey="y" name={t('Price gap')} tickFormatter={(v) => `${v}%`} {...axisProps} width={44} />
                 <ZAxis range={[70, 70]} />
                 <Tooltip {...tooltipProps} cursor={{ strokeDasharray: '3 3' }}
-                  formatter={(v, n) => (n === 'Price gap' ? `${pct(Number(v))}` : String(v))}
+                  formatter={(v, n) => (n === t('Price gap') ? `${pct(Number(v))}` : String(v))}
                   labelFormatter={() => ''}
                   content={({ active, payload }) => {
                     const p = active && payload?.[0]?.payload as { x: number; y: number; name: string } | undefined;
                     return p ? (
-                      <div className="viz-tip"><b>{p.name}</b><span>{p.x} listings · {pct(p.y)} between cheapest and dearest</span></div>
+                      <div className="viz-tip"><b>{p.name}</b><span>{t('{n} listings', { n: p.x })} · {t('{pct} between cheapest and dearest', { pct: pct(p.y) })}</span></div>
                     ) : null;
                   }} />
                 <Legend verticalAlign="top" align="left" height={30} iconType="circle" iconSize={8} wrapperStyle={{ fontSize: 12 }} />
-                <Scatter name="Amazon.eg" data={scatter('amazon')} fill={C.amazon} stroke="var(--viz-surface)" strokeWidth={2} />
-                <Scatter name="Noon" data={scatter('noon')} fill={C.noon} stroke="var(--viz-surface)" strokeWidth={2} shape="diamond" />
+                <Scatter name={t('Amazon.eg')} data={scatter('amazon')} fill={C.amazon} stroke="var(--viz-surface)" strokeWidth={2} />
+                <Scatter name={t('Noon')} data={scatter('noon')} fill={C.noon} stroke="var(--viz-surface)" strokeWidth={2} shape="diamond" />
               </ScatterChart>
             </ResponsiveContainer>
             <div className="crowded">
-              <h3>Most listed today</h3>
+              <h3>{t('Most listed today')}</h3>
               <ol>
                 {crowded.map((c) => (
                   <li key={`${c.product_key}-${c.platform_key}`}>
                     <Link to={`/product/${c.product_key}`}>{phone(c)}</Link>
-                    <small><StoreTag store={c.platform_key} /> {c.listings} listings · {egp(c.min_price)} to {egp(c.max_price)}</small>
+                    <small><StoreTag store={c.platform_key} /> {t('{n} listings', { n: c.listings })} · {t('{a} to {b}', { a: egp(c.min_price), b: egp(c.max_price) })}</small>
                   </li>
                 ))}
               </ol>
@@ -590,8 +591,8 @@ function Monitor() {
     productProvider.getPipeline().then((d) => { if (alive) setData(d); }).catch(() => { if (alive) setFailed(true); });
     return () => { alive = false; };
   }, []);
-  if (failed) return <Empty>The data monitor could not be loaded.</Empty>;
-  if (!data) return <div className="viz-loading" aria-busy="true">Loading…</div>;
+  if (failed) return <Empty>{t('The data monitor could not be loaded.')}</Empty>;
+  if (!data) return <div className="viz-loading" aria-busy="true">{t('Loading…')}</div>;
 
   const rows = rowsPerDay(data);
   const runs = data.runs ?? [];
@@ -599,22 +600,22 @@ function Monitor() {
   const reasons = Object.entries((data.quality_daily ?? []).reduce<Record<string, number>>((acc, q) => {
     acc[q.reason] = (acc[q.reason] ?? 0) + q.rows;
     return acc;
-  }, {})).map(([reason, n]) => ({ reason: REASONS[reason] ?? reason, n })).sort((a, b) => b.n - a.n).slice(0, 8);
+  }, {})).map(([reason, n]) => ({ reason: REASONS[reason] ? t(REASONS[reason]) : reason, n })).sort((a, b) => b.n - a.n).slice(0, 8);
   const lastDay = rows[rows.length - 1];
 
   return (
     <>
       <div className="kpi-row">
-        <Kpi label="Last price update" value={last ? runStatus(last.status).label : '—'}
-          note={last ? `${day(last.last_day ?? last.run_at)} · ${last.valid_rows} listings kept` : undefined} />
-        <Kpi label="Listings set aside" value={last ? pct(last.quarantine_rate * 100) : '—'}
-          note={last ? `${last.quarantine_rows} of ${last.cleaned_rows} were not a phone, or had no price or storage` : undefined} />
-        <Kpi label="Prices published, latest day" value={lastDay ? lastDay.amazon + lastDay.noon : '—'}
-          note={lastDay ? `${lastDay.label} · Amazon.eg ${lastDay.amazon} · Noon ${lastDay.noon}` : undefined} />
-        <Kpi label="Days collected" value={rows.length} note={rows.length ? `${rows[0].label} to ${lastDay?.label}` : undefined} />
+        <Kpi label={t('Last price update')} value={last ? t(runStatus(last.status).label) : '—'}
+          note={last ? `${day(last.last_day ?? last.run_at)} · ${t('{n} listings kept', { n: last.valid_rows })}` : undefined} />
+        <Kpi label={t('Listings set aside')} value={last ? pct(last.quarantine_rate * 100) : '—'}
+          note={last ? t('{a} of {b} were not a phone, or had no price or storage', { a: last.quarantine_rows, b: last.cleaned_rows }) : undefined} />
+        <Kpi label={t('Prices published, latest day')} value={lastDay ? lastDay.amazon + lastDay.noon : '—'}
+          note={lastDay ? `${lastDay.label} · ${storeLabel('amazon')} ${lastDay.amazon} · ${storeLabel('noon')} ${lastDay.noon}` : undefined} />
+        <Kpi label={t('Days collected')} value={rows.length} note={rows.length ? t('{a} to {b}', { a: rows[0].label, b: lastDay?.label ?? '' }) : undefined} />
       </div>
       <div className="viz-grid">
-        <Card id="rows" wide title="Prices published per day and store" sub="A missing bar means that store was not read that day">
+        <Card id="rows" wide title={t('Prices published per day and store')} sub={t('A missing bar means that store was not read that day')}>
           {rows.length ? (
             <ResponsiveContainer width="100%" height={260}>
               <BarChart data={rows} margin={{ top: 8, right: 8, left: -10, bottom: 0 }} barGap={2} barCategoryGap="24%">
@@ -623,45 +624,45 @@ function Monitor() {
                 <YAxis allowDecimals={false} {...axisProps} />
                 <Tooltip {...tooltipProps} />
                 <Legend verticalAlign="top" align="left" height={30} iconType="circle" iconSize={8} wrapperStyle={{ fontSize: 12 }} />
-                <Bar dataKey="amazon" name="Amazon.eg" fill={C.amazon} radius={[4, 4, 0, 0]} maxBarSize={22} />
-                <Bar dataKey="noon" name="Noon" fill={C.noon} radius={[4, 4, 0, 0]} maxBarSize={22} />
+                <Bar dataKey="amazon" name={t('Amazon.eg')} fill={C.amazon} radius={[4, 4, 0, 0]} maxBarSize={22} />
+                <Bar dataKey="noon" name={t('Noon')} fill={C.noon} radius={[4, 4, 0, 0]} maxBarSize={22} />
               </BarChart>
             </ResponsiveContainer>
           ) : <Empty />}
         </Card>
-        <Card id="reasons" title="Why listings were set aside" sub="All days, by the check that stopped them (a listing can fail more than one)">
-          {data.quality_daily == null ? <Empty>This chart appears after the next price update.</Empty> : reasons.length ? (
+        <Card id="reasons" title={t('Why listings were set aside')} sub={t('All days, by the check that stopped them (a listing can fail more than one)')}>
+          {data.quality_daily == null ? <Empty>{t('This chart appears after the next price update.')}</Empty> : reasons.length ? (
             <ResponsiveContainer width="100%" height={Math.max(160, reasons.length * 32 + 30)}>
               <BarChart data={reasons} layout="vertical" margin={{ top: 0, right: 36, left: 8, bottom: 0 }}>
                 <XAxis type="number" hide />
                 <YAxis type="category" dataKey="reason" width={150} {...axisProps} />
-                <Tooltip {...tooltipProps} formatter={(v) => [v, 'Listings']} />
+                <Tooltip {...tooltipProps} formatter={(v) => [v, t('Listings')]} />
                 <Bar dataKey="n" fill={C.accent} radius={[0, 4, 4, 0]} maxBarSize={16}>
                   <LabelList dataKey="n" position="right" style={{ fontSize: 12, fill: 'var(--sub)' }} />
                 </Bar>
               </BarChart>
             </ResponsiveContainer>
-          ) : <Empty>No listings were set aside.</Empty>}
+          ) : <Empty>{t('No listings were set aside.')}</Empty>}
         </Card>
-        <Card id="runs" title="Recent price updates" sub="Newest first. Kept and set aside count both stores together">
+        <Card id="runs" title={t('Recent price updates')} sub={t('Newest first. Kept and set aside count both stores together')}>
           {runs.length ? (
             <div className="table-wrap">
               <table className="viz-table">
-                <thead><tr><th>Update</th><th>Days</th><th>Kept</th><th>Set aside</th><th>Status</th></tr></thead>
+                <thead><tr><th>{t('Update')}</th><th>{t('Days')}</th><th>{t('Kept')}</th><th>{t('Set aside')}</th><th>{t('Status')}</th></tr></thead>
                 <tbody>
                   {runs.slice(0, 8).map((r) => (
                     <tr key={r.run_id}>
                       <td>{day(r.run_at)} <small>{r.run_at.slice(11, 16)} UTC</small></td>
-                      <td>{r.first_day === r.last_day ? day(r.first_day ?? '') : `${r.days} days`}</td>
+                      <td>{r.first_day === r.last_day ? day(r.first_day ?? '') : t('{n} days', { n: r.days })}</td>
                       <td>{r.valid_rows}</td>
                       <td>{r.quarantine_rows} <small>({pct(r.quarantine_rate * 100)})</small></td>
-                      <td><span className={`status ${runStatus(r.status).tone}`}>{runStatus(r.status).label}</span></td>
+                      <td><span className={`status ${runStatus(r.status).tone}`}>{t(runStatus(r.status).label)}</span></td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
-          ) : <Empty>This table appears after the next price update.</Empty>}
+          ) : <Empty>{t('This table appears after the next price update.')}</Empty>}
         </Card>
       </div>
     </>
@@ -680,7 +681,7 @@ function rowsPerDay(data: Pipeline) {
 
 /* ------------------------------------------------------------------ page */
 export function Insights() {
-  usePageTitle('Market insights');
+  usePageTitle(t('Market insights'));
   const [params, setParams] = useSearchParams();
   const tab = (TABS.find((t) => t.id === params.get('tab'))?.id ?? 'market') as Tab;
   const [data, setData] = useState<InsightsData | null>(null);
@@ -719,21 +720,21 @@ export function Insights() {
     <div className="container page insights">
       <div className="page-head">
         <div>
-          <span className="breadcrumb"><Link to="/">Home</Link> / Insights</span>
-          <h1>Market insights</h1>
-          <p>What the daily prices say{latest ? `, up to ${day(latest)}` : ''}.</p>
+          <span className="breadcrumb"><Link to="/">{t('Home')}</Link> / {t('Insights')}</span>
+          <h1>{t('Market insights')}</h1>
+          <p>{latest ? t('What the daily prices say, up to {day}.', { day: day(latest) }) : t('What the daily prices say.')}</p>
         </div>
         <div className="insights-controls">
         {brandList.length > 1 && tab !== 'monitor' && (
           <label className="brand-pick">
-            <span>Brand</span>
+            <span>{t('Brand')}</span>
             <select value={brand} onChange={(e) => setBrand(e.target.value)} className="viz-select">
-              <option value="all">All brands</option>
+              <option value="all">{t('All brands')}</option>
               {brandList.map((b) => <option key={b}>{b}</option>)}
             </select>
           </label>
         )}
-        <div className="tab-switch" role="tablist" aria-label="Insights sections">
+        <div className="tab-switch" role="tablist" aria-label={t('Insights sections')}>
           {TABS.map(({ id, label, icon: Icon }) => (
             <button key={id} role="tab" type="button" aria-selected={tab === id} className={tab === id ? 'active' : ''}
               onClick={() => {
@@ -741,25 +742,25 @@ export function Insights() {
                 if (id === 'market') next.delete('tab'); else next.set('tab', id);
                 setParams(next, { replace: true });
               }}>
-              <Icon size={15} />{label}
+              <Icon size={15} />{t(label)}
             </button>
           ))}
         </div>
         </div>
       </div>
       {brand !== 'all' && tab !== 'monitor' && (
-        <div className="demo-notice"><InfoIcon size={15} /> Showing {brand}. The store duel, average gap, stock and budget charts are for all brands.</div>
+        <div className="demo-notice"><InfoIcon size={15} /> {t('Showing {brand}. The store duel, average gap, stock and budget charts are for all brands.', { brand })}</div>
       )}
 
       {!isApiMode && (
-        <div className="demo-notice"><InfoIcon size={15} /> Live prices are not available right now, so these charts show sample numbers.</div>
+        <div className="demo-notice"><InfoIcon size={15} /> {t('Live prices are not available right now, so these charts show sample numbers.')}</div>
       )}
       {data && data.missing.length > 0 && (
-        <div className="demo-notice"><PulseIcon size={15} /> A few charts are still being prepared. They appear after the next daily price update.</div>
+        <div className="demo-notice"><PulseIcon size={15} /> {t('A few charts are still being prepared. They appear after the next daily price update.')}</div>
       )}
 
       {tab === 'monitor' ? <Monitor /> : failed ? (
-        <div className="empty-state"><h3>Insights are not available right now</h3><p>The warehouse could not be reached. Try again in a minute.</p></div>
+        <div className="empty-state"><h3>{t('Insights are not available right now')}</h3><p>{t('The warehouse could not be reached. Try again in a minute.')}</p></div>
       ) : !data || !shown ? (
         <div className="viz-grid" aria-busy="true">{[0, 1, 2, 3].map((i) => <div className="viz-card skeleton" key={i} />)}</div>
       ) : tab === 'guide' ? <Guide key={brand} data={shown} /> : <Market key={brand} data={shown} brandPicked={brand !== 'all'} />}

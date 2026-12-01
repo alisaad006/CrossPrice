@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import { ArrowRightIcon, MagnifyingGlassIcon } from '@phosphor-icons/react';
 import { useNavigate } from 'react-router-dom';
+import { t } from '../lib/i18n';
 
-export function SearchBar({ initial = '', cta = 'Search', id }: { initial?: string; cta?: string; id?: string }) {
+export function SearchBar({ initial = '', cta = t('Search'), id }: { initial?: string; cta?: string; id?: string }) {
   const [value, setValue] = useState(initial);
   const navigate = useNavigate();
 
@@ -22,8 +23,8 @@ export function SearchBar({ initial = '', cta = 'Search', id }: { initial?: stri
         type="search"
         value={value}
         onChange={(e) => setValue(e.target.value)}
-        placeholder="Try Galaxy A56 or iPhone 16"
-        aria-label="Search phones"
+        placeholder={t('Try Galaxy A56 or iPhone 16')}
+        aria-label={t('Search phones')}
       />
       <button className="search-submit" type="submit" aria-label={cta}>
         <span className="label">{cta}</span>

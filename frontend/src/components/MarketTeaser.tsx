@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import { ArrowDownRightIcon, ArrowRightIcon, ChartBarIcon, ScalesIcon } from '@phosphor-icons/react';
 import { useInsights } from '../lib/useInsights';
 import { conditionLabel, formatPrice, storeLabel } from '../lib/utils';
+import { t } from '../lib/i18n';
 
 /** Three headline numbers from the Insights page, on the home page. Hidden until the insights load. */
 export function MarketTeaser() {
@@ -16,26 +17,26 @@ export function MarketTeaser() {
   const wins = winner === 'noon' ? today.noon_cheaper : today.amazon_cheaper;
 
   return (
-    <section className="market-teaser" aria-label="The market today">
+    <section className="market-teaser" aria-label={t('The market today')}>
       <div className="teaser-head">
         <span className="teaser-icon"><ChartBarIcon size={20} /></span>
-        <div><strong>The market today</strong><small>From today&rsquo;s prices</small></div>
+        <div><strong>{t('The market today')}</strong><small>{t('From today’s prices')}</small></div>
       </div>
       <div className="teaser-fact">
         <ScalesIcon size={16} />
-        <p>{winner ? <><b>{storeLabel(winner)}</b> was cheaper on <b>{wins} of {today.compared}</b> phones sold by both stores</> : <>Both stores were cheaper on the same number of phones</>}</p>
+        <p>{winner ? <><b>{storeLabel(winner)}</b> {t('was cheaper on')} <b>{t('{a} of {b}', { a: wins, b: today.compared })}</b> {t('phones sold by both stores')}</> : <>{t('Both stores were cheaper on the same number of phones')}</>}</p>
       </div>
       <div className="teaser-fact">
         <span className="teaser-num">{formatPrice(today.avg_saving)}</span>
-        <p>average gap between the two stores for the same phone</p>
+        <p>{t('average gap between the two stores for the same phone')}</p>
       </div>
       {drop && (
         <div className="teaser-fact">
           <ArrowDownRightIcon size={16} className="down" />
-          <p><b>{drop.model} {drop.storage}{drop.condition !== 'new' ? ` ${conditionLabel(drop.condition)}` : ''}</b> dropped <b>{Math.abs(drop.change_pct ?? 0).toFixed(1)}%</b> on {storeLabel(drop.platform_key)} this week</p>
+          <p><b>{drop.model} {drop.storage}{drop.condition !== 'new' ? ` ${conditionLabel(drop.condition)}` : ''}</b> {t('dropped')} <b>{Math.abs(drop.change_pct ?? 0).toFixed(1)}%</b> {t('on {store} this week', { store: storeLabel(drop.platform_key) })}</p>
         </div>
       )}
-      <Link className="button secondary small" to="/insights">See all insights <ArrowRightIcon size={15} /></Link>
+      <Link className="button secondary small" to="/insights">{t('See all insights')} <ArrowRightIcon size={15} /></Link>
     </section>
   );
 }

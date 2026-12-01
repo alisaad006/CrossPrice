@@ -2,8 +2,9 @@ import { Component, FormEvent, ReactNode, useEffect, useRef, useState } from 're
 import { Link } from 'react-router-dom';
 import { ArrowUpRightIcon, RobotIcon, PaperPlaneRightIcon, XIcon } from '@phosphor-icons/react';
 import { productProvider } from '../lib/api';
-import { formatPrice, storeLabel } from '../lib/utils';
+import { conditionLabel, formatPrice, storeLabel } from '../lib/utils';
 import type { AskReply } from '../types/product';
+import { t } from '../lib/i18n';
 
 type Message = { from: 'user'; text: string } | { from: 'bot'; reply: AskReply };
 
@@ -71,14 +72,14 @@ function Chat() {
   return (
     <>
       {open && (
-        <section className="chat-panel" role="dialog" aria-label="CrossPrice assistant">
+        <section className="chat-panel" role="dialog" aria-label={t('CrossPrice assistant')}>
           <header className="chat-head">
             <span className="chat-avatar"><RobotIcon size={20} /></span>
             <div>
-              <strong>CrossPrice Assistant</strong>
-              <small>Answers from today’s Amazon.eg & Noon prices</small>
+              <strong>{t('CrossPrice Assistant')}</strong>
+              <small>{t('Answers from today’s Amazon.eg & Noon prices')}</small>
             </div>
-            <button type="button" className="icon-button" aria-label="Close chat" onClick={() => setOpen(false)}>
+            <button type="button" className="icon-button" aria-label={t('Close chat')} onClick={() => setOpen(false)}>
               <XIcon size={17} />
             </button>
           </header>
@@ -107,14 +108,14 @@ function Chat() {
                         <div className="ask-offer" key={`${o.product_key}-${o.source}-${k}`}>
                           <div>
                             <Link to={`/product/${o.product_key}`} onClick={() => setOpen(false)}><strong>{o.model}</strong></Link>
-                            <small>{[o.storage, o.condition ? COND[o.condition] ?? o.condition : null].filter(Boolean).join(' · ')}</small>
+                            <small>{[o.storage, o.condition ? (o.condition in COND ? conditionLabel(o.condition as 'new') : o.condition) : null].filter(Boolean).join(' · ')}</small>
                           </div>
                           <div className="ask-offer-price">
                             <span><i className={`store-dot ${o.source}`} />{storeLabel(o.source)}</span>
                             <strong>{formatPrice(o.price)}</strong>
                           </div>
                           {o.url ? (
-                            <a className="round-link" href={o.url} target="_blank" rel="noopener noreferrer" aria-label={`Open on ${storeLabel(o.source)}`}>
+                            <a className="round-link" href={o.url} target="_blank" rel="noopener noreferrer" aria-label={t('Open on {store}', { store: storeLabel(o.source) })}>
                               <ArrowUpRightIcon size={14} />
                             </a>
                           ) : <span />}
@@ -132,8 +133,8 @@ function Chat() {
                 </div>
               ),
             )}
-            {busy && <div className="bubble bot typing" aria-label="Thinking"><span /><span /><span /></div>}
-            {failed && <div className="bubble bot error">The prices did not load. Send your question again in a moment.</div>}
+            {busy && <div className="bubble bot typing" aria-label={t('Thinking')}><span /><span /><span /></div>}
+            {failed && <div className="bubble bot error">{t('The prices did not load. Send your question again in a moment.')}</div>}
             <div ref={end} />
           </div>
 
@@ -143,11 +144,11 @@ function Chat() {
               dir="auto"
               value={text}
               onChange={(e) => setText(e.target.value)}
-              placeholder="اسأل عن أي موبايل… / Ask about any phone…"
-              aria-label="Your question"
+              placeholder={t('اسأل عن أي موبايل… / Ask about any phone…')}
+              aria-label={t('Your question')}
               maxLength={200}
             />
-            <button className="search-submit" type="submit" aria-label="Send" disabled={busy || !text.trim()}>
+            <button className="search-submit" type="submit" aria-label={t('Send')} disabled={busy || !text.trim()}>
               <PaperPlaneRightIcon size={16} />
             </button>
           </form>
@@ -157,12 +158,12 @@ function Chat() {
       <button
         type="button"
         className={open ? 'chat-fab open' : 'chat-fab'}
-        aria-label={open ? 'Close the assistant' : 'Ask the CrossPrice assistant'}
+        aria-label={open ? t('Close the assistant') : t('Ask the CrossPrice assistant')}
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
       >
         {open ? <XIcon size={24} /> : <RobotIcon size={26} />}
-        {!open && <span className="chat-fab-label">Ask AI</span>}
+        {!open && <span className="chat-fab-label">{t('Ask AI')}</span>}
       </button>
     </>
   );
