@@ -22,9 +22,10 @@ def _table_exists(spark: SparkSession, name: str) -> bool:
 
 
 def _replace_days_iceberg(spark: SparkSession, df: DataFrame, table: str, days: list, partition_cols: list,
-                          sources: list = None):
-    """Create the table on first use; afterwards atomically replace the given days
-    (only the given stores' rows of those days, when `sources` is set)."""
+                          sources: list = None, category: str = None):
+    """Create the table on first use; afterwards atomically replace the given days: only this category's rows
+    (a laptops run must not delete the phones of the same day), and only the given stores' rows when `sources`
+    is set."""
     if not _table_exists(spark, table):
         writer = df.writeTo(table).tableProperty("format-version", "2")
         if partition_cols:
@@ -33,6 +34,8 @@ def _replace_days_iceberg(spark: SparkSession, df: DataFrame, table: str, days: 
         return
     # one atomic commit: delete rows of these days, insert the new ones
     condition = F.col("dt").isin(*[F.lit(d).cast("date") for d in days])
+    if category:
+        condition = condition & (F.col("category") == category)
     if sources:
         condition = condition & F.col("source").isin(*sources)
     df.writeTo(table).overwrite(condition)
@@ -55,7 +58,7 @@ def build_run_log(run_id: str, category: str, days: list, counts: dict, status: 
 
 def write_silver(spark: SparkSession, valid: DataFrame, quarantine: DataFrame, run_log: DataFrame,
                  days: list, write_products: bool, catalog: str = None, local_output: str = None,
-                 sources: list = None):
+                 sources: list = None, category: str = None):
     """Write quarantine and run log always; products only when write_products is True
     (and then only the rows of `sources`, replacing just those stores' rows of these days).
     Returns {name: location} of what was actually written."""
@@ -72,8 +75,8 @@ def write_silver(spark: SparkSession, valid: DataFrame, quarantine: DataFrame, r
     names = {name: f"{catalog}.{NAMESPACE}.{name}" for name in (PRODUCTS, QUARANTINE, RUN_LOG)}
 
     if write_products:
-        _replace_days_iceberg(spark, valid, names[PRODUCTS], days, PARTITIONS[PRODUCTS], sources)
-    _replace_days_iceberg(spark, quarantine, names[QUARANTINE], days, PARTITIONS[QUARANTINE])
+        _replace_days_iceberg(spark, valid, names[PRODUCTS], days, PARTITIONS[PRODUCTS], sources, category)
+    _replace_days_iceberg(spark, quarantine, names[QUARANTINE], days, PARTITIONS[QUARANTINE], category=category)
 
     if _table_exists(spark, names[RUN_LOG]):
         run_log.writeTo(names[RUN_LOG]).append()

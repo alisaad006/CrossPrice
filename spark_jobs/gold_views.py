@@ -109,26 +109,37 @@ def _optional(spark: SparkSession, catalog, name: str, local_output):
         return None
 
 
-def refresh_serving_tables(spark: SparkSession, catalog: str = None, local_output: str = None) -> dict:
-    """Rebuild the serving and insight tables from the whole Gold layer. Returns {name: location}."""
+def _of_category(df, category: str):
+    """silver.quarantine / silver.run_log hold every category: keep this one (None stays None)."""
+    return None if df is None else df.filter(F.col("category") == category)
+
+
+def refresh_serving_tables(spark: SparkSession, catalog: str = None, local_output: str = None,
+                           namespace: str = "gold", category: str = "mobiles") -> dict:
+    """Rebuild the serving and insight tables from the whole Gold layer of one category. Returns {name: location}.
+    Phones get every insight (the site's Insights page). Other categories get the four serving tables and the
+    insights that do not assume phones (no generations, storage ladder, phone price bands or colours)."""
     if local_output:
         base = local_output.rstrip("/")
         read = lambda n: spark.read.parquet(f"{base}/{n}")  # noqa: E731
     else:
-        read = lambda n: spark.table(f"{catalog}.gold.{n}")  # noqa: E731
+        read = lambda n: spark.table(f"{catalog}.{namespace}.{n}")  # noqa: E731
     fact, dim_product, dim_listing = read("fact_price"), read("dim_product"), read("dim_listing")
     tables = build_serving(fact, dim_product, dim_listing, read("dim_platform"))
-    from spark_jobs.gold_insights import build_insights   # here, so gold_insights can import _latest_day
-    tables.update(build_insights(fact, dim_product, dim_listing,
-                                 quarantine=_optional(spark, catalog, "silver.quarantine", local_output),
-                                 run_log=_optional(spark, catalog, "silver.run_log", local_output)))
+    from spark_jobs.gold_insights import GENERIC_INSIGHTS, build_insights   # here: gold_insights imports _latest_day
+    insights = build_insights(fact, dim_product, dim_listing,
+                              quarantine=_of_category(_optional(spark, catalog, "silver.quarantine", local_output), category),
+                              run_log=_of_category(_optional(spark, catalog, "silver.run_log", local_output), category))
+    if category != "mobiles":
+        insights = {k: v for k, v in insights.items() if k in GENERIC_INSIGHTS}
+    tables.update(insights)
     out = {}
     for name, df in tables.items():
         if local_output:
             df.write.mode("overwrite").parquet(f"{base}/{name}")
             out[name] = f"{base}/{name}"
         else:
-            target = f"{catalog}.gold.{name}"
+            target = f"{catalog}.{namespace}.{name}"
             df = spark.createDataFrame(df.collect(), df.schema)   # small; same planning issue as gold_dims._materialise
             df.writeTo(target).tableProperty("format-version", "2").createOrReplace()
             out[name] = target

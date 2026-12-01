@@ -1,0 +1,210 @@
+"""Laptop titles -> brand, model, storage, condition (the same Silver columns phones use).
+
+Laptop titles name the same machine in many ways ("Lenovo IdeaPad Slim 3 15IRH8 (Upgraded Version) ...",
+"HP Victus 15 fa2392TX Gaming Laptop Intel Core i7 13620H RTX 4050 ..."), and the series name is the part the
+two stores write most differently. So the MODEL is built from the specs that decide the price and that both
+stores always write: the processor, a dedicated graphics card, and the memory, e.g.
+
+    "Core i5-13420H 8GB RAM"            "Ryzen 7 7445HS RTX 4050 16GB RAM"
+    "MacBook Air 13 M4 16GB RAM"        (Apple: the line and the screen size too: an Air and a Pro with
+                                         the same chip are different machines)
+
+with the brand in its own column and the storage as storage / storage_gb, exactly like phones. Two listings with
+the same brand + model + storage + condition are the same laptop for the comparison. The series ("IdeaPad Slim 3")
+goes in the version column, for display.
+"""
+import re
+
+BRANDS = [  # (pattern, brand); the first one named in the title wins
+    (r"\bmacbook\b|\bapple\b", "Apple"),
+    (r"\balienware\b", "Dell"),
+    (r"\bdell\b", "Dell"),
+    (r"\bhp\b|\bhewlett", "HP"),
+    (r"\blenovo\b|\bthinkpad\b|\bideapad\b", "Lenovo"),
+    (r"\basus\b|\bvivobook\b|\bzenbook\b|\brog\b", "ASUS"),
+    (r"\bacer\b|\bpredator\b", "Acer"),
+    (r"\bmsi\b", "MSI"),
+    (r"\bhuawei\b|\bmatebook\b", "Huawei"),
+    (r"\bhonor\b|\bmagicbook\b", "Honor"),
+    (r"\bmicrosoft\b|\bsurface\b", "Microsoft"),
+    (r"\bsamsung\b|\bgalaxy book\b", "Samsung"),
+    (r"\btoshiba\b|\bdynabook\b", "Dynabook"),
+    (r"\bgigabyte\b|\baorus\b", "Gigabyte"),
+    (r"\binfinix\b|\binbook\b", "Infinix"),
+    (r"\bxiaomi\b|\bredmibook\b", "Xiaomi"),
+    (r"\brazer\b", "Razer"),
+    (r"\blg gram\b|\blg\b", "LG"),
+]
+
+SERIES = ["ideapad slim", "ideapad flex", "ideapad gaming", "ideapad", "thinkpad", "thinkbook", "yoga", "legion",
+          "loq", "vivobook pro", "vivobook s", "vivobook go", "vivobook", "zenbook", "rog strix", "rog zephyrus",
+          "rog flow", "tuf gaming", "tuf", "expertbook", "victus", "omen", "pavilion", "envy", "elitebook",
+          "probook", "omnibook", "spectre", "zbook", "inspiron", "latitude", "vostro", "xps", "alienware",
+          "pro 14", "pro 15", "aspire", "nitro", "predator helios", "predator", "swift", "travelmate", "extensa",
+          "matebook", "magicbook", "galaxy book", "inbook", "surface laptop", "cyborg", "katana", "thin",
+          "modern", "prestige", "stealth", "raider", "bravo", "creator"]
+
+_GB_SIZES = (4, 8, 12, 16, 18, 24, 32, 36, 48, 64, 96, 128)
+
+
+def _norm(title: str) -> str:
+    t = re.sub(r"[‐-―−]", "-", title)          # unicode dashes
+    t = re.sub(r"(?i)\bgiga\s*bytes?\b", "GB", t)              # "48 Gigabyte"
+    t = re.sub(r"(?i)\btera\s*bytes?\b", "TB", t)
+    return re.sub(r"\s+", " ", t)
+
+
+def laptop_brand(title: str):
+    low = title.lower()
+    found = [(m.start(), name) for pattern, name in BRANDS for m in [re.search(pattern, low)] if m]
+    return min(found)[1] if found else None
+
+
+def cpu(title: str):
+    """'Core i5-13420H', 'Core Ultra 5 226V', 'Core 5 120U', 'Ryzen 7 7445HS', 'M4 Pro', 'Snapdragon X Elite' ..."""
+    t = title
+    m = re.search(r"(?i)\bcore\s*ultra\s*([3579])\b(?:\s*(?:processor\s*)?[- ]?\s*(\d{3}[a-z]{0,2})\b)?", t)
+    if m:
+        return f"Core Ultra {m.group(1)}" + (f" {m.group(2).upper()}" if m.group(2) else "")
+    m = re.search(r"(?i)\b(?:core\s*)?i\s*([3579])\s*[- ]?\s*(\d{4,5}(?:[a-z]\d|[a-z]{0,2}))\b", t)
+    if m:
+        return f"Core i{m.group(1)}-{m.group(2).upper()}"
+    m = re.search(r"(?i)\bcore\s*([357])\s*[- ]?\s*(\d{3}[a-z]{1,2})\b", t)     # Intel Core 5 120U (2024+ names)
+    if m:
+        return f"Core {m.group(1)} {m.group(2).upper()}"
+    m = re.search(r"(?i)\bcore\s*i\s*([3579])\b", t)                          # "Core i5" without a number
+    if m:
+        return f"Core i{m.group(1)}"
+    m = re.search(r"(?i)\bryzen\s*(?:ai\s*)?([3579])\s*(?:pro\s*)?[- ]?\s*(\d{3,4}[a-z]{0,3})?\b", t)
+    if m:
+        return f"Ryzen {m.group(1)}" + (f" {m.group(2).upper()}" if m.group(2) and len(m.group(2)) >= 3 else "")
+    m = re.search(r"(?i)\bryzen\s*ai\s*(max\+?|\d)\s*(\d{3})?", t)
+    if m:
+        return ("Ryzen AI " + m.group(1).upper() + (f" {m.group(2)}" if m.group(2) else "")).strip()
+    m = re.search(r"(?i)\bapple\s*(m[1-6])(\s*(?:pro|max))?\b|\b(m[1-6])(\s*(?:pro|max))?\s*(?:air\s*)?chip\b", t)
+    if m:
+        chip = (m.group(1) or m.group(3)).upper()
+        extra = (m.group(2) or m.group(4) or "").strip().title()
+        return f"{chip} {extra}".strip()
+    m = re.search(r"(?i)\b(m[1-6])\s*(pro|max)?\b(?=[^|,]{0,40}\b(?:cpu|gpu|core)\b)", t)
+    if m and re.search(r"(?i)macbook", t):
+        return f"{m.group(1).upper()} {(m.group(2) or '').title()}".strip()
+    m = re.search(r"(?i)\b(a1[5-9])\s*(pro)?\b", t)
+    if m and re.search(r"(?i)macbook", t):
+        return f"{m.group(1).upper()}" + (" Pro" if m.group(2) else "")
+    m = re.search(r"(?i)\bsnapdragon\s*(x2?)\s*(elite|plus)?", t)
+    if m:
+        return f"Snapdragon {m.group(1).upper()}" + (f" {m.group(2).title()}" if m.group(2) else "")
+    m = re.search(r"(?i)\b(celeron|pentium(?:\s*silver|\s*gold)?|athlon(?:\s*silver|\s*gold)?)\s*([a-z]?\d{4}[a-z]?)?", t)
+    if m:
+        return m.group(1).title() + (f" {m.group(2).upper()}" if m.group(2) else "")
+    m = re.search(r"(?i)\bintel\s*(n\d{3,4})\b", t)
+    if m:
+        return f"Intel {m.group(1).upper()}"
+    return None
+
+
+def gpu(title: str):
+    """A dedicated graphics card ('RTX 4050', 'RTX A1000', 'Quadro T2000', 'RX 7600S'); None = integrated."""
+    m = re.search(r"(?i)\brtx\s*(a?\d{3,4})\b", title)
+    if m:
+        return f"RTX {m.group(1).upper()}"
+    m = re.search(r"(?i)\bgtx\s*(\d{3,4})\b", title)
+    if m:
+        return f"GTX {m.group(1)}"
+    m = re.search(r"(?i)\bquadro\s*([a-z]?\d{3,4})\b", title)
+    if m:
+        return f"Quadro {m.group(1).upper()}"
+    m = re.search(r"(?i)\bradeon\s*rx\s*(\d{4}[a-z]{0,2})\b|\brx\s*(\d{4}[ms])\b", title)
+    if m:
+        return f"RX {(m.group(1) or m.group(2)).upper()}"
+    return None
+
+
+def ram_gb(title: str):
+    t = title
+    pats = [
+        r"(?i)\b(?:ram|memory)\s*[:\-]?\s*(\d{1,3})\s?gb\b",                                 # "RAM 32 GB"
+        r"(?i)\b(\d{1,3})\s?gb\b[^,|/]{0,12}?\b(?:ram|memory|unified)\b",                    # "16GB RAM", "16GB LPDDR5x RAM"
+        r"(?i)\b(\d{1,3})\s?gb\s*(?:lp)?ddr\d?x?\b",                                          # "16GB DDR5" (not "8GB GDDR7")
+    ]
+    for p in pats:
+        for m in re.finditer(p, t):
+            v = int(m.group(1))
+            if v in _GB_SIZES:
+                return v
+    # no label: "16GB, 256GB" (Apple) or "512GB M.2 NVMe - 16GB": a memory size that is not the storage
+    # and not a graphics card's memory ("6GB NVIDIA", "8GB GDDR7")
+    for m in re.finditer(r"(?i)\b(\d{1,3})\s?gb\b(?!\s*(?:g?ddr\d|gddr|nvidia|geforce|graphics|vram|rtx|ssd|hdd|emmc))", t):
+        v = int(m.group(1))
+        if v in _GB_SIZES and v <= 64:
+            return v
+    return None
+
+
+def storage_gb(title: str):
+    t = title
+    pats = [
+        r"(?i)\b(\d{3,4})\s?gb\b[^,|/]{0,20}?\b(?:ssd|hdd|nvme|emmc|storage|ufs|m\.2)\b",
+        r"(?i)\b([1-8])\s?tb\b[^,|/]{0,20}?\b(?:ssd|hdd|nvme|storage|m\.2)\b",
+        r"(?i)\b(?:ssd|storage|hard|hdd)\s*[:\-]?\s*(\d{3,4})\s?gb\b",
+        r"(?i)\b(?:ssd|storage|hard|hdd)\s*[:\-]?\s*([1-8])\s?tb\b",
+    ]
+    for i, p in enumerate(pats):
+        m = re.search(p, t)
+        if m:
+            v = int(m.group(1))
+            return v * 1024 if i in (1, 3) else v
+    m = re.search(r"(?i)\b([1-8])\s?tb\b", t)
+    if m:
+        return int(m.group(1)) * 1024
+    sizes = [int(x) for x in re.findall(r"(?i)\b(128|256|512|1024|2048)\s?gb\b", t)]
+    return max(sizes) if sizes else None
+
+
+def screen_inches(title: str):
+    m = re.search(r"(?i)\b(1[0-8](?:\.\d)?)\s*(?:-|\s)?(?:inch(?:es)?|in\b|\"|”|''|”)", title)
+    return float(m.group(1)) if m else None
+
+
+def apple_line(title: str):
+    m = re.search(r"(?i)\bmacbook\s*(air|pro|neo)?\b", title)
+    if not m:
+        return None
+    line = "MacBook" + (f" {m.group(1).title()}" if m.group(1) else "")
+    size = screen_inches(title)
+    return f"{line} {int(round(size - 0.3))}" if size else line   # 13.6 -> 13, 15.3 -> 15, 16.2 -> 16, 14.2 -> 14
+
+
+def series(title: str, brand):
+    if brand == "Apple":
+        return apple_line(title)
+    low = title.lower()
+    for s in SERIES:
+        m = re.search(r"\b" + re.escape(s) + r"\b(\s+[a-z]?\d{1,2}[a-z]?\b)?", low)
+        if m:
+            return re.sub(r"\s+", " ", m.group(0)).title().replace("Hp", "HP").replace("Xps", "XPS").replace("Rog", "ROG") \
+                .replace("Tuf", "TUF").replace("Loq", "LOQ")
+    return None
+
+
+def parse_laptop_title(title) -> dict:
+    """Same keys as cleaning.parse_title (color is filled by the caller)."""
+    title = _norm(title) if isinstance(title, str) else ""
+    low = title.lower()
+    brand = laptop_brand(title)
+    chip, card, ram = cpu(title), gpu(title), ram_gb(title)
+    model = None
+    if chip and ram:
+        prefix = apple_line(title) if brand == "Apple" else None
+        model = " ".join(x for x in (prefix, chip, card, f"{ram}GB RAM") if x)
+    gb = storage_gb(title)
+    label = (f"{gb // 1024}TB" if gb and gb >= 1024 and gb % 1024 == 0 else f"{gb}GB") if gb else None
+    if re.search(r"\b(refurbished|renewed)\b", low):
+        condition = "Refurbished"
+    elif re.search(r"\b(used|pre-?owned)\b", low):
+        condition = "Used"
+    else:
+        condition = "New"
+    return {"brand": brand, "model": model, "storage": label, "storage_gb": gb, "color": None, "sim_type": None,
+            "version": series(title, brand), "condition": condition}

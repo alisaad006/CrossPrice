@@ -134,12 +134,12 @@ def _merge_iceberg(spark: SparkSession, updates: DataFrame, table: str, key: str
     """)
 
 
-def merge_dim_product(spark: SparkSession, keyed: DataFrame, catalog: str):
-    _merge_iceberg(spark, build_dim_product(keyed), f"{catalog}.{NAMESPACE}.{DIM_PRODUCT}", "product_key", PRODUCT_ATTRS)
+def merge_dim_product(spark: SparkSession, keyed: DataFrame, catalog: str, namespace: str = NAMESPACE):
+    _merge_iceberg(spark, build_dim_product(keyed), f"{catalog}.{namespace}.{DIM_PRODUCT}", "product_key", PRODUCT_ATTRS)
 
 
-def merge_dim_listing(spark: SparkSession, keyed: DataFrame, catalog: str):
-    _merge_iceberg(spark, build_dim_listing(keyed), f"{catalog}.{NAMESPACE}.{DIM_LISTING}", "listing_key", LISTING_ATTRS)
+def merge_dim_listing(spark: SparkSession, keyed: DataFrame, catalog: str, namespace: str = NAMESPACE):
+    _merge_iceberg(spark, build_dim_listing(keyed), f"{catalog}.{namespace}.{DIM_LISTING}", "listing_key", LISTING_ATTRS)
 
 
 # ---------------------------------------------------------------- Parquet (local runs, tests)

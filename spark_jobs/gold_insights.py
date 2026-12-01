@@ -286,6 +286,11 @@ def build_runs(run_log: DataFrame, last: int = 60) -> DataFrame:
                    .orderBy(F.desc("run_at")).limit(last))
 
 
+# insights that make sense for any category (the others assume phones: generations, storage steps, colours)
+GENERIC_INSIGHTS = {"v_market_daily", "v_price_moves", "v_condition_gap", "v_competition", "v_stock",
+                    "v_pipeline_daily", "v_brand_summary", "v_quality_daily", "v_runs"}
+
+
 def build_insights(fact, dim_product, dim_listing, quarantine=None, run_log=None) -> dict:
     out = {
         "v_market_daily": build_market_daily(fact),

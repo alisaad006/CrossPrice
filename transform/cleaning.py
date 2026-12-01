@@ -451,12 +451,20 @@ def clean_product(product: dict, category: str = "mobiles") -> dict:
     if rating_raw in (None, ""):
         rating_raw = product.get("rate")
 
+    category = product.get("category") or category
+    if category == "laptops":                       # laptops: processor + memory + storage (transform/laptops.py)
+        from transform.laptops import parse_laptop_title
+        attrs = parse_laptop_title(title_clean)
+        attrs["color"] = parse_title(title_clean)["color"]
+    else:
+        attrs = parse_title(title_clean)
+
     return {
         "source": source,
-        "category": product.get("category") or category,
+        "category": category,
         "source_product_id": product.get("source_product_id") or product_id_from_url(url, source),
         "title": title_clean,
-        **parse_title(title_clean),
+        **attrs,
         "price": clean_price(product.get("price")),
         "currency": normalize_currency(product.get("currency"), product.get("price")),
         "rating": clean_rating(rating_raw),

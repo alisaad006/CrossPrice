@@ -13,7 +13,13 @@ from pyspark.sql.utils import AnalysisException
 
 from spark_jobs.spark_session import ICEBERG_CATALOG
 
-NAMESPACE = "gold"
+NAMESPACE = "gold"          # phones; other categories get their own namespace (gold_namespace)
+
+
+def gold_namespace(category: str = "mobiles") -> str:
+    """Where a category's Gold lives: phones in "gold" (what the site and the API read), every other
+    category in "gold_<category>" (laptops -> gold_laptops), so a new category can never reach the phone site."""
+    return NAMESPACE if category in (None, "", "mobiles") else f"gold_{category}"
 FACT_PRICE = "fact_price"
 DIM_DATE = "dim_date"
 DIM_PLATFORM = "dim_platform"
@@ -71,7 +77,8 @@ def _replace_days_parquet(spark: SparkSession, df: DataFrame, path: str, days: l
 
 
 def write_gold(spark: SparkSession, fact: DataFrame, dim_date: DataFrame, dim_platform: DataFrame,
-               days: list, catalog: str = ICEBERG_CATALOG, local_output: str = None) -> dict:
+               days: list, catalog: str = ICEBERG_CATALOG, local_output: str = None,
+               namespace: str = NAMESPACE) -> dict:
     """Write fact_price (days replaced) and the two small dimensions. Returns {name: location}."""
     if local_output:
         base = local_output.rstrip("/")
@@ -80,8 +87,8 @@ def write_gold(spark: SparkSession, fact: DataFrame, dim_date: DataFrame, dim_pl
         dim_platform.write.mode("overwrite").parquet(f"{base}/{DIM_PLATFORM}")
         return {n: f"{base}/{n}" for n in (FACT_PRICE, DIM_DATE, DIM_PLATFORM)}
 
-    spark.sql(f"CREATE NAMESPACE IF NOT EXISTS {catalog}.{NAMESPACE}")
-    names = {n: f"{catalog}.{NAMESPACE}.{n}" for n in (FACT_PRICE, DIM_DATE, DIM_PLATFORM)}
+    spark.sql(f"CREATE NAMESPACE IF NOT EXISTS {catalog}.{namespace}")
+    names = {n: f"{catalog}.{namespace}.{n}" for n in (FACT_PRICE, DIM_DATE, DIM_PLATFORM)}
     _create_or_replace(dim_date, names[DIM_DATE])
     _create_or_replace(dim_platform, names[DIM_PLATFORM])
     _replace_days_iceberg(spark, fact, names[FACT_PRICE], days, ["dt"])

@@ -1,0 +1,37 @@
+# Laptops
+
+Laptops go through the same Bronze -> Silver -> Gold pipeline as phones, as category `laptops`.
+They are collected by hand for now (not in the daily Airflow run), and the website still shows phones only.
+
+```powershell
+python scripts/run_amazon_ingestion.py --category laptops      # Bronze: bronze/amazon/laptops/dt=.../
+python scripts/run_noon_ingestion.py --category laptops        # Bronze: bronze/noon/laptops/dt=.../ (real Chrome)
+.\scripts\run_spark_job.ps1 spark_jobs/bronze_to_silver.py --category laptops --all
+.\scripts\run_spark_job.ps1 spark_jobs/silver_to_gold.py --category laptops --all
+```
+
+| Layer | Where | Phones are |
+|---|---|---|
+| Bronze | `bronze/<source>/laptops/` | in `bronze/<source>/mobiles/` |
+| Silver | `silver.products`, `silver.quarantine`, `silver.run_log` with `category = 'laptops'` | the same tables, `category = 'mobiles'`. A run replaces only its own category's rows of its days. |
+| Gold | namespace **`gold_laptops`**: `fact_price`, `dim_product`, `dim_listing`, `dim_date`, `dim_platform`, `v_latest_prices`, `v_price_comparison`, `v_price_history`, `v_matched_products` + generic insights | namespace `gold` (what the API and the site read): untouched by a laptops run |
+
+## What a laptop is in Silver (transform/laptops.py)
+
+The series name ("IdeaPad Slim 3") is what the two stores write most differently, so the **model** is built from the
+specs that set the price and that both stores always write:
+
+| Title (shortened) | brand | model | storage |
+|---|---|---|---|
+| Lenovo IdeaPad Slim 3 ... Core i5-13420H / 8GB RAM / 512GB SSD | Lenovo | Core i5-13420H 8GB RAM | 512GB |
+| HP Victus 15 ... Intel Core i7 13620H RTX 4050 6GB 16GB RAM 512GB SSD | HP | Core i7-13620H RTX 4050 16GB RAM | 512GB |
+| Apple MacBook Air ... 13 Inch ... M4 Chip ... 16GB RAM ... 256GB SSD | Apple | MacBook Air 13 M4 16GB RAM | 256GB |
+
+- processor: Intel Core iN-XXXXX / Core Ultra / Core N, AMD Ryzen, Apple M / A chips, Snapdragon X, Celeron ...
+- a dedicated graphics card is part of the model (RTX / GTX / Quadro / RX); integrated graphics are not
+- Apple: the line and the screen size too (an Air and a Pro with the same chip are different machines)
+- the series goes to `version`, for display. No processor or no memory -> no model -> quarantined (`missing_model`)
+
+Same brand + model + storage + condition = the same laptop, so the comparison works like phones.
+
+Query (Trino): `SELECT * FROM iceberg.gold_laptops.v_price_comparison ORDER BY saving DESC`

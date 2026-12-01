@@ -164,7 +164,7 @@ def main():
         written = write_silver(spark, valid.filter(F.col("source").isin(*gate.passed)) if gate.passed else valid,
                                quarantine, run_log, days,
                                write_products=bool(gate.passed), sources=gate.passed if gate.failed else None,
-                               catalog=ICEBERG_CATALOG, local_output=args.local_output)
+                               category=args.category, catalog=ICEBERG_CATALOG, local_output=args.local_output)
         if gate.failed:
             print(f"[SILVER] too many bad listings from {', '.join(gate.failed)} - their products are NOT written. "
                   f"Check {written['quarantine']}")

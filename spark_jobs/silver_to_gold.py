@@ -28,7 +28,7 @@ from spark_jobs.gold_dims import (build_dim_listing, build_dim_product, merge_di
 from spark_jobs.gold_views import refresh_serving_tables
 from spark_jobs.gold_tables import (DATE_END, DATE_START, add_keys, build_dim_date, build_dim_platform,
                                     build_fact_price)
-from spark_jobs.gold_writer import write_gold
+from spark_jobs.gold_writer import gold_namespace, write_gold
 from spark_jobs.silver_writer import new_run_id
 from spark_jobs.spark_session import ICEBERG_CATALOG, get_spark
 
@@ -103,8 +103,10 @@ def calendar_range(days: list) -> tuple:
 
 
 def process(spark, silver, *, run_id: str, dry_run: bool = False, catalog: str = ICEBERG_CATALOG,
-            local_output: str = None, with_dims: bool = True) -> int:
-    """Everything after reading Silver. Returns the exit code (0 ok, 1 a check failed)."""
+            local_output: str = None, with_dims: bool = True, category: str = "mobiles") -> int:
+    """Everything after reading Silver. Returns the exit code (0 ok, 1 a check failed).
+    Phones go to the "gold" namespace; any other category to its own (laptops -> gold_laptops)."""
+    namespace = gold_namespace(category)
     keyed = add_keys(silver).cache()
     days = silver_days(keyed)
     if not days:
@@ -140,14 +142,16 @@ def process(spark, silver, *, run_id: str, dry_run: bool = False, catalog: str =
         if local_output:
             written.update(write_dims_local(spark, keyed, local_output))
         else:
-            spark.sql(f"CREATE NAMESPACE IF NOT EXISTS {catalog}.gold")
-            merge_dim_product(spark, keyed, catalog)
-            merge_dim_listing(spark, keyed, catalog)
-            written.update({n: f"{catalog}.gold.{n}" for n in ("dim_product", "dim_listing")})
-    written.update(write_gold(spark, fact, dim_date, dim_platform, days, catalog=catalog, local_output=local_output))
+            spark.sql(f"CREATE NAMESPACE IF NOT EXISTS {catalog}.{namespace}")
+            merge_dim_product(spark, keyed, catalog, namespace)
+            merge_dim_listing(spark, keyed, catalog, namespace)
+            written.update({n: f"{catalog}.{namespace}.{n}" for n in ("dim_product", "dim_listing")})
+    written.update(write_gold(spark, fact, dim_date, dim_platform, days, catalog=catalog, local_output=local_output,
+                              namespace=namespace))
     if with_dims:
         # the tables the API reads (v_latest_prices, ..., and the insight tables), rebuilt from ALL of Gold, not just this batch
-        written.update(refresh_serving_tables(spark, catalog=catalog, local_output=local_output))
+        written.update(refresh_serving_tables(spark, catalog=catalog, local_output=local_output,
+                                              namespace=namespace, category=category))
     print("[GOLD] written:")
     for name, target in written.items():
         print(f"[GOLD]   {name:<18} -> {target}")
@@ -159,7 +163,8 @@ def main():
     spark = get_spark("crossprice-silver-to-gold")
     run_id = new_run_id()
     if args.serving_only:
-        written = refresh_serving_tables(spark, catalog=ICEBERG_CATALOG, local_output=args.local_output)
+        written = refresh_serving_tables(spark, catalog=ICEBERG_CATALOG, local_output=args.local_output,
+                                         namespace=gold_namespace(args.category), category=args.category)
         for name, target in written.items():
             print(f"[GOLD]   {name:<18} -> {target}")
         spark.stop()
@@ -174,7 +179,7 @@ def main():
         sys.exit(1)
 
     code = process(spark, silver, run_id=run_id, dry_run=args.dry_run, local_output=args.local_output,
-                   with_dims=not args.no_dims)
+                   with_dims=not args.no_dims, category=args.category)
     spark.stop()
     sys.exit(code)
 
