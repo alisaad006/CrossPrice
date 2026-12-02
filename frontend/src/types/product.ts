@@ -91,6 +91,8 @@ export interface AskOffer {
   url: string | null;
   image_url: string | null;
   dt: string | null;
+  brand?: string | null;
+  category?: 'mobiles' | 'laptops';
 }
 
 /** Reply of GET /api/ask. */
@@ -104,5 +106,7 @@ export interface AskReply {
   history: PricePoint[];
   suggestions?: string[];
   /** The phone this answer was about; sent back with the next question so follow-ups work. */
-  context?: { model: string; exact_model?: boolean; storage_gb: number | null; condition: string | null };
+  context?: { model: string; exact_model?: boolean; storage_gb: number | null; condition: string | null; category?: 'mobiles' | 'laptops' };
+  /** phones or laptops: what the question was about (laptop answers link to /laptop/...) */
+  category?: 'mobiles' | 'laptops';
 }

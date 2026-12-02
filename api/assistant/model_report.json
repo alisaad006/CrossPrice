@@ -1,9 +1,9 @@
 {
   "ensemble_members": 5,
-  "trained_on": 57600,
-  "held_out": 6400,
-  "held_out_intent_accuracy": 0.9991,
-  "held_out_slot_f1": 0.9988,
+  "trained_on": 90000,
+  "held_out": 10000,
+  "held_out_intent_accuracy": 0.9996,
+  "held_out_slot_f1": 0.9987,
   "hand_written_questions": 60,
   "hand_written_intent_accuracy": 1.0,
   "hand_written_entities_correct": 1.0,
@@ -16,7 +16,11 @@
   "v2_questions": 177,
   "v2_dev_correct": 1.0,
   "v2_test_correct": 0.9773,
-  "seconds": 488.3,
+  "held_out_domain_accuracy": 0.9995,
+  "laptop_questions": 73,
+  "laptops_dev_correct": 1.0,
+  "laptops_test_correct": 1.0,
+  "seconds": 865.3,
   "misses": [
     {
       "q": "ارخص جالاكسي s25 ف اي ٢٥٦ جيجا",
@@ -50,8 +54,7 @@
         "price",
         {
           "brand": "Infinix",
-          "condition": "new",
-          "max_price": 40000
+          "condition": "new"
         }
       ]
     }

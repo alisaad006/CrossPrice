@@ -4,6 +4,7 @@ import { ArrowUpRightIcon, RobotIcon, PaperPlaneRightIcon, XIcon } from '@phosph
 import { productProvider } from '../lib/api';
 import { conditionLabel, formatPrice, storeLabel } from '../lib/utils';
 import type { AskReply } from '../types/product';
+import { itemPath } from '../lib/kind';
 import { t } from '../lib/i18n';
 
 type Message = { from: 'user'; text: string } | { from: 'bot'; reply: AskReply };
@@ -86,7 +87,7 @@ function Chat() {
 
           <div className="chat-body" aria-live="polite">
             <div className="bubble bot" dir="auto">
-              <p>أهلًا! اسألني عن أي موبايل بالعربي أو الإنجليزي.{'\n'}Hi! Ask me about any phone.</p>
+              <p>أهلًا! اسألني عن أي موبايل أو لابتوب بالعربي أو الإنجليزي.{'\n'}Hi! Ask me about any phone or laptop.</p>
               {messages.length === 0 && (
                 <div className="chips">
                   {STARTERS.map((s) => (
@@ -107,7 +108,7 @@ function Chat() {
                       {m.reply.offers.slice(0, 3).map((o, k) => (
                         <div className="ask-offer" key={`${o.product_key}-${o.source}-${k}`}>
                           <div>
-                            <Link to={`/product/${o.product_key}`} onClick={() => setOpen(false)}><strong>{o.model}</strong></Link>
+                            <Link to={itemPath(o.category === 'laptops' ? 'laptops' : 'phones', o.product_key)} onClick={() => setOpen(false)}><strong>{o.category === 'laptops' && o.brand && !o.model.startsWith(o.brand) ? `${o.brand} ${o.model}` : o.model}</strong></Link>
                             <small>{[o.storage, o.condition ? (o.condition in COND ? conditionLabel(o.condition as 'new') : o.condition) : null].filter(Boolean).join(' · ')}</small>
                           </div>
                           <div className="ask-offer-price">
@@ -144,7 +145,7 @@ function Chat() {
               dir="auto"
               value={text}
               onChange={(e) => setText(e.target.value)}
-              placeholder={t('اسأل عن أي موبايل… / Ask about any phone…')}
+              placeholder={t('اسأل عن أي موبايل أو لابتوب… / Ask about any phone or laptop…')}
               aria-label={t('Your question')}
               maxLength={200}
             />

@@ -11,7 +11,8 @@ from .text import tokenize
 from . import vocab as V
 
 INTENTS = ["cheapest", "compare", "price", "history", "deals", "browse", "other"]
-SLOTS = ["MODEL", "STORAGE", "COND", "STORE", "PRICE"]
+SLOTS = ["MODEL", "STORAGE", "COND", "STORE", "PRICE", "CPU", "GPU", "RAM"]   # CPU/GPU/RAM: laptops (2 Dec 2026)
+DOMAINS = ["mobiles", "laptops"]
 TAGS = ["O"] + [f"{p}-{s}" for s in SLOTS for p in ("B", "I")]
 LANGS = ["ar", "en", "fr"]
 
@@ -354,7 +355,7 @@ OTHER_PARTS = {
                  "صباح الفل", "مساء الفل", "صباح الخير", "مساء النور", "ايه الاخبار", "عامل ايه", "تمام", "اوك", "ههههه", "حلو", "طيب",
                  "تسلم", "تسلم يا معلم", "شكرا يا باشا", "متشكر", "باي", "سلام", "اهلا", "هاي", "ازيك", "انا زهقان", "عايز افسح فين",
                  "اقرب مطعم فين", "النت بطيء", "الكهربا قطعت", "فيلم حلو اتفرج عليه", "اغنيه حلوه", "عندي امتحان بكره",
-                 "انتو بتوصلوا لحد البيت", "بتبيعوا لابتوبات", "عندكم سماعات", "عندكم شواحن", "ازاي اشحن الموبايل بسرعه", "الموقع ده بتاع مين",
+                 "انتو بتوصلوا لحد البيت", "عندكم سماعات", "عندكم شواحن", "ازاي اشحن الموبايل بسرعه", "الموقع ده بتاع مين",
                  "بتجيبوا الاسعار منين", "انتو تبع امازون", "ممكن ادفع كاش", "فيه ضمان", "ايه رايك في الماتش امبارح", "شكرا جدا", "شكرا يا معلم",
                  "ازاي استخدم الموقع", "ممكن اكلم خدمه العملاء", "الموقع مش شغال", "عندكم ايربودز", "عندكم ساعات ذكيه"]},
  "en": {"open": ["", "", "hey", "so", "yo", "please"],
@@ -363,7 +364,7 @@ OTHER_PARTS = {
                  "tell me something funny", "tell me a joke", "can you help me with my homework", "write me a poem", "translate this to english",
                  "who won the game", "what's the dollar rate", "gold price today", "how do i make pasta", "recommend a movie",
                  "i'm bored", "how old are you", "where are you from", "what's your favorite color", "good morning", "hello there",
-                 "what is crossprice", "how do you get the prices", "do you deliver", "do you sell laptops", "do you have airpods",
+                 "what is crossprice", "how do you get the prices", "do you deliver", "do you have airpods",
                  "is this site legit", "how does this work", "can i pay cash", "is there a warranty", "who owns this site", "thanks a lot"]},
  "fr": {"open": ["", "ya basha", "bos"],
         "body": ["ezayak", "3amel eh", "shokran", "tamam", "enta meen", "el sa3a kam", "el gaw 3amel eh", "eh el akhbar", "hahaha", "salam",
@@ -427,7 +428,11 @@ def to_example(r, segs, intent, typo_rate=0.06):
     return {"tokens": toks, "tags": tags, "intent": intent}
 
 
+LAPTOP_SHARE = 0.35       # of the questions (2 Dec 2026); the phones keep the same number as before at n=96,000
+
+
 def generate(n=24000, seed=7):
+    from .data_laptops import laptop_example
     r = random.Random(seed)
     weights = {"cheapest": 1.3, "compare": 1.0, "price": 1.0, "history": 0.9, "deals": 0.7, "browse": 1.0, "other": 0.9}
     names = list(weights); cum = [weights[k] for k in names]
@@ -435,6 +440,9 @@ def generate(n=24000, seed=7):
     while len(out) < n:
         intent = r.choices(names, cum)[0]
         lang = r.choices(LANGS, [0.5, 0.35, 0.15])[0]
+        if intent != "other" and r.random() < LAPTOP_SHARE:
+            out.append(laptop_example(r, intent, lang, to_example, price_surface, BUDGET))
+            continue
         if intent == "other" and r.random() < 0.6:
             parts = OTHER_PARTS[lang]
             text = f"{pick(r, parts['open'])} {pick(r, parts['body'])}".strip()
@@ -443,5 +451,6 @@ def generate(n=24000, seed=7):
             tpls = T[intent][lang]
             ex = to_example(r, _render(r, lang, pick(r, tpls), intent), intent)
         if ex["tokens"]:
+            ex["domain"] = "mobiles"      # "other" too: the domain only matters for real questions
             out.append(ex)
     return out

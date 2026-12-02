@@ -5,11 +5,12 @@ Writes api/assistant/model.npz and api/assistant/model_report.json
 """
 import json, os, random, time
 import numpy as np
-from .data import generate, INTENTS, TAGS
+from .data import generate, INTENTS, TAGS, DOMAINS
 from .model import Net, Assistant, sentence_features, token_features
 from .eval_set import EVAL
 from .eval_hard import DEV as HARD_DEV, TEST as HARD_TEST, DEV_BRANDS, TEST_BRANDS
 from .eval_v2 import DEV_V2, TEST_V2
+from .eval_laptops import DEV_LAPTOPS, TEST_LAPTOPS, check as check_laptop
 from . import nlu
 
 HERE = os.path.dirname(__file__)
@@ -34,8 +35,10 @@ def _spans(tags):
 
 
 def main(n=None, seed=7, members=None):
-    # 26 Nov 2026: 64,000 questions (was 24,000) and 5 networks per ensemble (was 3); 96,000 scored the same, slower (env vars let a quick run use less)
-    n = n or int(os.environ.get("ASSISTANT_TRAIN_N", 64000))
+    # 26 Nov 2026: 64,000 questions (was 24,000) and 5 networks per ensemble (was 3)
+    # 2 Dec 2026: 100,000 questions, 35% of them about laptops (so the phones keep about as many as before);
+    # env vars let a quick run use less
+    n = n or int(os.environ.get("ASSISTANT_TRAIN_N", 100000))
     members = members or int(os.environ.get("ASSISTANT_MEMBERS", 5))
     log = print
     t0 = time.time()
@@ -56,11 +59,17 @@ def main(n=None, seed=7, members=None):
         intents.append(Net(INTENTS, seed=seed + 10 * k).fit(sf, sy, epochs=6, batch=64, seed=seed + 10 * k, log=log))
         log(f"slot model {k + 1}/{members}:")
         slots.append(Net(TAGS, emb=48, hidden=64, seed=seed + 10 * k + 1).fit(tf, ty, epochs=4, batch=256, seed=seed + 10 * k + 1, log=log))
-    model = Assistant(intents, slots)
+    dy = [DOMAINS.index(d["domain"]) for d in train]
+    domains = []
+    for k in range(max(2, members - 2)):                  # an easy task: 3 networks are plenty
+        log(f"domain model {k + 1}:")
+        domains.append(Net(DOMAINS, emb=32, hidden=32, seed=seed + 10 * k + 2).fit(sf, dy, epochs=3, batch=64, seed=seed + 10 * k + 2, log=log))
+    model = Assistant(intents, slots, domains)
 
     # held-out (generated, but never seen)
     pi = [model.predict(d["tokens"]) for d in test]
     acc = np.mean([p[0] == d["intent"] for p, d in zip(pi, test)])
+    dom = np.mean([model.predict_domain(d["tokens"])[0] == d["domain"] for d in test if d["intent"] != "other"])
     f1 = slot_f1([d["tags"] for d in test], [p[2] for p in pi])
     # hand-written questions
     ok_int = ok_ent = 0; misses = []
@@ -85,6 +94,16 @@ def main(n=None, seed=7, members=None):
                 misses.append({"q": q, "set": name, "want": [want_intent, want],
                                "got": [r["intent"], {k: v for k, v in r["entities"].items() if v}]})
         hard[name] = round(good / len(items), 4)
+    for name, items in (("laptops_dev", DEV_LAPTOPS), ("laptops_test", TEST_LAPTOPS)):
+        good = 0
+        for q, want_intent, want in items:
+            r = nlu.parse(q, model)
+            ok = check_laptop(r, want_intent, want)
+            good += ok
+            if not ok and name == "laptops_test":
+                misses.append({"q": q, "set": name, "want": [want_intent, want],
+                               "got": [r["intent"], r["category"], {k: v for k, v in r["entities"].items() if v}]})
+        hard[name] = round(good / len(items), 4)
     report = {"ensemble_members": members, "trained_on": len(train), "held_out": len(test), "held_out_intent_accuracy": round(float(acc), 4),
               "held_out_slot_f1": round(float(f1), 4), "hand_written_questions": len(EVAL),
               "hand_written_intent_accuracy": round(ok_int / len(EVAL), 4),
@@ -93,6 +112,9 @@ def main(n=None, seed=7, members=None):
               "brand_questions": len(DEV_BRANDS) + len(TEST_BRANDS), "brands_dev_correct": hard["brands_dev"],
               "brands_test_correct": hard["brands_test"],
               "v2_questions": len(DEV_V2) + len(TEST_V2), "v2_dev_correct": hard["v2_dev"], "v2_test_correct": hard["v2_test"],
+              "held_out_domain_accuracy": round(float(dom), 4),
+              "laptop_questions": len(DEV_LAPTOPS) + len(TEST_LAPTOPS), "laptops_dev_correct": hard["laptops_dev"],
+              "laptops_test_correct": hard["laptops_test"],
               "seconds": round(time.time() - t0, 1),
               "misses": misses}
     model.save(os.path.join(HERE, "model.npz"), {k: v for k, v in report.items() if k != "misses"})

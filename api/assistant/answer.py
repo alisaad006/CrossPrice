@@ -103,6 +103,11 @@ def relaxed_note(relaxed, lang):
 
 
 def answer(parsed, repo, context=None):
+    """`repo`: the GoldRepository of the question's category (parsed["category"]: the API passes the laptops one
+    for a laptop question)."""
+    if parsed.get("category") == "laptops":
+        from .answer_laptops import answer_laptops
+        return answer_laptops(parsed, repo, context)
     lang, intent, e = parsed["lang"], parsed["intent"], dict(parsed["entities"])
     q = parsed["question"]
     # follow-up questions ("and its price history?") reuse the phone from the previous answer
@@ -119,8 +124,8 @@ def answer(parsed, repo, context=None):
                                                 f"We don't cover that brand yet. CrossPrice compares Amazon.eg and Noon for {BRANDS_SOLD}."))
         return out
     if intent == "other":
-        out["answer"] = say(lang, "أهلًا! أنا مساعد CrossPrice. اسألني مثلًا: «أرخص آيفون 15 برو»، «سامسونج A56 بكام؟»، «أمازون ولا نون لريدمي نوت 14؟» أو «إيه أحسن العروض النهارده؟»",
-                            "Hi! I'm the CrossPrice assistant. Try: “cheapest iPhone 15 Pro”, “how much is the Galaxy A56?”, “Amazon or Noon for Redmi Note 14?” or “best deals today”.")
+        out["answer"] = say(lang, "أهلًا! أنا مساعد CrossPrice، بقارن أسعار الموبايلات واللابتوبات. اسألني مثلًا: «أرخص آيفون 15 برو»، «سامسونج A56 بكام؟»، «أرخص لابتوب جيمنج RTX 4060» أو «ماك بوك اير M4 أمازون ولا نون؟»",
+                            "Hi! I'm the CrossPrice assistant: I compare phone and laptop prices. Try: “cheapest iPhone 15 Pro”, “how much is the Galaxy A56?”, “cheapest gaming laptop with an RTX 4060” or “MacBook Air M4 Amazon or Noon?”.")
         out["suggestions"] = suggestions(lang)
         return out
     if intent in NEEDS_MODEL and not e.get("model"):
@@ -247,6 +252,6 @@ def _ctx(o):
 
 
 def suggestions(lang):
-    return (["أرخص آيفون 15 برو", "سامسونج A56 بكام؟", "أمازون ولا نون لريدمي نوت 14؟", "إيه أحسن العروض النهارده؟", "معايا 15 ألف أجيب إيه؟"]
+    return (["أرخص آيفون 15 برو", "سامسونج A56 بكام؟", "أرخص لابتوب جيمنج", "ماك بوك اير M4 بكام؟", "معايا 15 ألف أجيب إيه؟"]
             if lang == "ar" else
-            ["cheapest iPhone 15 Pro", "how much is the Galaxy A56?", "Amazon or Noon for Redmi Note 14?", "best deals today", "what can I get under 15k?"])
+            ["cheapest iPhone 15 Pro", "how much is the Galaxy A56?", "cheapest gaming laptop", "MacBook Air M4 price", "what can I get under 15k?"])

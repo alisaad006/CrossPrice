@@ -120,3 +120,37 @@ measured). It found two real gaps:
 (`ASSISTANT_TRAIN_N` and `ASSISTANT_MEMBERS` change it for a quick run).
 The two test misses were left as they are, so the test half stays honest: "ف اي" for FE, and "زيرو" in
 "انفينكس زيرو 40" read as the condition "new".
+
+## Laptops (v3.18.0, 2 Dec 2026)
+
+The assistant answers about laptops too, from Gold namespace `gold_laptops` (`/api/ask` picks the repository by the
+question's category; the WhatsApp bot reads `snapshot.json["laptops"]`).
+
+- **Three new slot tags** the slot networks learn: `CPU` ("i7 13620h", "كور الترا 7", "رايزن 7", "m4 pro"), `GPU`
+  ("rtx 4060", "كارت شاشه 3050") and `RAM` ("16gb ram", "رامات 16"). `MODEL` is the brand + family here
+  ("لينوفو ليجن", "ماك بوك اير", "hp victus").
+- **A new network, the domain classifier** (3 networks in the ensemble): phones or laptops? A laptop word decides
+  at once (`laptops.is_laptop_question`: لابتوب, macbook, rtx, ryzen, core i7, a laptop family ...); a phone word
+  (موبايل, ايفون, galaxy ...) too; otherwise the domain networks. A follow-up without product words of its own stays
+  in the category of the previous answer (`?category=laptops`).
+- **Training data**: `data_laptops.py` builds laptop questions in Arabic, English and Franco from the patterns of the
+  real catalog (577 laptops on 1-2 Dec 2026): 42 families, 15 brands, Intel / Core Ultra / Ryzen / Apple M chips,
+  RTX / GTX cards, memory, SSD, uses (gaming, design, study). 35% of the 100,000 training questions are laptops,
+  so the phones keep about as many questions as before.
+- **Answers** (`answer_laptops.py`): cheapest (new first, a cheaper refurbished one mentioned), price (up to 5
+  configurations), Amazon vs Noon (laptops on both stores first), price history, deals, browse by budget / use.
+  A gaming question keeps laptops with an RTX/GTX card or a gaming family. If nothing matches exactly, storage,
+  memory, the graphics number, the processor number, condition and store are relaxed in that order, and the answer
+  says what was relaxed. `laptops.offer_specs()` reads family / processor / graphics / memory out of the Gold name.
+- **Hand-written test** `eval_laptops.py`: 35 dev + 38 test questions (with phone questions that must stay phones).
+
+| | before (phones only) | v3.18.0 |
+|---|---|---|
+| held-out intent accuracy | 0.9991 | 0.9996 |
+| held-out slot F1 | 0.9988 | 0.9987 |
+| domain accuracy (held-out) | – | 0.9995 |
+| laptop questions dev / test | – | 1.00 / 1.00 |
+| phone hard / brand sets | 1.00 / 1.00 | 1.00 / 1.00 |
+| phone v2 dev / test | 1.00 / 0.977 | 1.00 / 0.977 |
+
+Training takes about 15 minutes on a laptop CPU (`docker compose up -d --build api` trains it in the image).

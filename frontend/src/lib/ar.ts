@@ -434,5 +434,5 @@ export const AR: Record<string, string> = {
   'A few charts are still being prepared. They appear after the next daily price update.': 'كام رسم لسه بيتجهّز. هيظهروا بعد تحديث الأسعار اليومي الجاي.',
   'Insights are not available right now': 'التحليلات مش متاحة دلوقتي',
   'The warehouse could not be reached. Try again in a minute.': 'مقدرناش نوصل لمخزن البيانات. جرّب تاني بعد دقيقة.',
-  'اسأل عن أي موبايل… / Ask about any phone…': 'اسأل عن أي موبايل…',
+  'اسأل عن أي موبايل أو لابتوب… / Ask about any phone or laptop…': 'اسأل عن أي موبايل أو لابتوب…',
 };

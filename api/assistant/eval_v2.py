@@ -105,7 +105,7 @@ DEV_V2 = [
     ("انت مين", "other", {}),
     ("thanks a lot", "other", {}),
     ("ازاي اشحن الموبايل بسرعه", "other", {}),
-    ("هل بتبيعوا لابتوبات", "other", {}),
+    ("هل بتبيعوا لابتوبات", ("other", "browse"), {}),     # 2 Dec 2026: yes, we do: a laptop browse
     ("what is crossprice", "other", {}),
     ("شكرا يا معلم", "other", {}),
     ("tell me a joke", "other", {}),

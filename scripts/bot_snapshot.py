@@ -48,6 +48,13 @@ def main(path: str) -> None:
     s = Settings()
     query = trino_query(s)
     data = build(GoldRepository(query, s.data_from), query, s.data_from)
+    # laptops (2 Dec 2026): the same three things from Gold namespace gold_laptops; a missing namespace leaves them out
+    try:
+        lq = trino_query(s, s.laptops_schema)
+        data["laptops"] = build(GoldRepository(lq, s.data_from), lq, s.data_from)
+        print(f"laptops {data['laptops']['dt']}: {len(data['laptops']['offers'])} offers")
+    except Exception as exc:  # noqa: BLE001
+        print(f"laptops skipped: {exc}")
     with open(path, "w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False, separators=(",", ":"), default=str)
     print(f"snapshot {data['dt']}: {len(data['offers'])} offers, {len(data['comparison'])} compared, "

@@ -45,7 +45,7 @@ docker cp crossprice-api:/tmp/snapshot.json (Join-Path $Build "snapshot.json") |
 # ---- 2. the bot folder -------------------------------------------------------------------
 Write-Host "[bot] 2/3 building the bot folder" -ForegroundColor Cyan
 docker cp crossprice-api:/app/api/assistant/model.npz (Join-Path $Build "assistant\model.npz") | Out-Null
-foreach ($f in @("__init__", "answer", "catalog", "model", "nlu", "text", "vocab")) {
+foreach ($f in @("__init__", "answer", "answer_laptops", "catalog", "laptops", "model", "nlu", "text", "vocab")) {
     Copy-Item "api\assistant\$f.py" (Join-Path $Build "assistant\$f.py")
 }
 Copy-Item "transform\cleaning.py" (Join-Path $Build "transform\cleaning.py")

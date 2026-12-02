@@ -3,6 +3,7 @@ storage, condition, store and budget; small normalisers turn those words into cl
 import os, re
 from .text import tokenize, is_arabic
 from . import vocab as V
+from . import laptops as L
 from .model import Assistant
 
 MODEL_PATH = os.path.join(os.path.dirname(__file__), "model.npz")
@@ -120,16 +121,106 @@ def stores_named(tokens) -> set:
     return found
 
 
-def parse(question: str, model: Assistant = None):
+PHONE_WORDS = {"موبايل", "موبايلات", "تليفون", "تليفونات", "فون", "phone", "phones", "mobile", "mobiles", "iphone", "ايفون", "ايفونات",
+               "mobilat", "galaxy", "جالاكسي", "redmi", "ريدمي"}
+
+
+def category_of(tokens, model, context_category=None, tags=()):
+    """phones or laptops? A laptop word decides at once; otherwise the trained domain networks; a follow-up with
+    no product words of its own ("وبكام في نون؟") stays in the category of the previous answer."""
+    if L.is_laptop_question(tokens):
+        return "laptops", 1.0
+    if set(tokens) & PHONE_WORDS:
+        return "mobiles", 1.0
+    label, p = model.predict_domain(tokens)
+    if label == "laptops" and p >= 0.6:
+        return "laptops", p
+    names_a_product = any(t.endswith("MODEL") for t in tags) or brand_of(tokens)
+    if context_category == "laptops" and not names_a_product:
+        return "laptops", p
+    return "mobiles", (p if label == "mobiles" else 1 - p)
+
+
+def _parse_laptop(tokens, tags, ent):
+    """MODEL words are a brand and/or family here; CPU, GPU and RAM words are read too."""
+    ent.update(family=None, cpu=None, gpu=None, ram_gb=None, use=L.use_of(tokens))
+    prices = []
+    for kind, words in spans(tokens, tags):
+        text = " ".join(words)
+        if kind == "MODEL" and ent["family"] is None:
+            ent["family"] = L.family_of(text)
+            ent["brand"] = L.brand_of_text(text) or ent["brand"]
+        elif kind == "CPU" and ent["cpu"] is None:
+            ent["cpu"] = L.read_cpu(words)
+        elif kind == "GPU" and ent["gpu"] is None:
+            ent["gpu"] = L.read_gpu(words)
+        elif kind == "RAM" and ent["ram_gb"] is None:
+            ent["ram_gb"] = L.read_ram(words)
+        elif kind == "STORAGE" and ent["storage_gb"] is None:
+            gb = read_storage(words)
+            if gb is None:
+                small = L.read_ram(words)               # "16 جيجا" read as storage: on a laptop that is the memory
+                if small and ent["ram_gb"] is None: ent["ram_gb"] = small
+            ent["storage_gb"] = gb
+        elif kind == "COND" and ent["condition"] is None:
+            ent["condition"] = next((V.COND_READ[w] for w in words if w in V.COND_READ), None)
+        elif kind == "STORE" and ent["store"] is None:
+            ent["store"] = next((V.STORE_READ[w] for w in words if V.STORE_READ.get(w)), None)
+        elif kind == "PRICE":
+            v = read_price(words)
+            if v:
+                prices.append(v)
+                i = tokens.index(words[0])
+                before = set(tokens[max(0, i - 3):i])
+                low = before & V.MIN_WORDS or (before & V.BETWEEN_WORDS and ent["min_price"] is None)
+                ent["min_price" if low else "max_price"] = v
+    # words the tagger missed: the rule readers look at the whole question (no numbers taken from a price)
+    text = " ".join(tokens)
+    if ent["family"] is None:
+        ent["family"] = L.family_of(text)
+    if ent["brand"] is None:
+        ent["brand"] = L.brand_of_text(text)
+    if ent["cpu"] is None:
+        c = L.read_cpu([t for t in tokens if not (t.isdigit() and len(t) >= 4)])
+        if c and c.get("tier"): ent["cpu"] = {"tier": c["tier"], "num": None, "gen": c.get("gen")}
+    if ent["gpu"] is None:
+        import re as _re
+        m = _re.search(r"\b(rtx|gtx)\s*(\d{3,4})?\b", text)
+        if m: ent["gpu"] = {"kind": m.group(1).upper(), "num": m.group(2)}
+    if len(stores_named(tokens)) >= 2:
+        ent["store"] = None
+    if len(prices) >= 2 and ent["min_price"] is None:
+        lo, hi = min(prices[:2]), max(prices[:2])
+        if lo < hi:
+            ent["min_price"], ent["max_price"] = lo, hi
+    ent["model"] = ent["family"]          # what the answer and the follow-up context call "the product"
+    return ent
+
+
+def parse(question: str, model: Assistant = None, context_category: str = None):
     tokens = tokenize(question)[:40]
     model = model or get_model()
     intent, conf, tags = model.predict(tokens)
     ent = {"model": None, "exact_model": False, "brand": None, "storage_gb": None, "condition": None, "store": None,
            "max_price": None, "min_price": None}
+    category, cat_conf = category_of(tokens, model, context_category, tags)
+    if category == "laptops":
+        _parse_laptop(tokens, tags, ent)
+        ent["unsupported_brand"] = False
+        lang = "ar" if is_arabic(question) or (set(tokens) & FRANCO) else "en"
+        return {"question": question, "tokens": tokens, "tags": tags, "intent": intent, "confidence": round(conf, 3),
+                "entities": ent, "lang": lang, "category": "laptops", "category_confidence": round(cat_conf, 3)}
     prices = []
     for kind, words in spans(tokens, tags):
+        if kind in ("CPU", "GPU", "RAM") and ent["model"] is None and any(any(c.isdigit() for c in w) for w in words):
+            kind = "MODEL"                 # a laptop-part tag inside a phone question ("سامسونج m55"): read it as the phone
         if kind == "MODEL" and ent["model"] is None:
             android, brand = read_android(words)
+            if not android:                # the brand word sat outside the tagged words: "جالكسي | اس 26 بلس"
+                named = brand_of(tokens)
+                lead = next((t for t in tokens if V.BRAND_WORDS.get(t) == named), None) if named and named != "Apple" else None
+                if lead and lead not in words:
+                    android, brand = read_android([lead] + list(words))
             if android:
                 ent["model"], ent["exact_model"], ent["brand"] = android, False, brand
             else:
@@ -159,4 +250,4 @@ def parse(question: str, model: Assistant = None):
     ent["unsupported_brand"] = bool(set(tokens) & V.NOT_SOLD_BRANDS)
     lang = "ar" if is_arabic(question) or (set(tokens) & FRANCO) else "en"
     return {"question": question, "tokens": tokens, "tags": tags, "intent": intent, "confidence": round(conf, 3),
-            "entities": ent, "lang": lang}
+            "entities": ent, "lang": lang, "category": "mobiles", "category_confidence": round(cat_conf, 3)}

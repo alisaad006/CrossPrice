@@ -153,10 +153,20 @@ class Assistant:
     """Intent model(s) + slot model(s). With several of each (an ensemble trained from different random starts),
     their probabilities are averaged: the answer no longer depends on the luck of one training run."""
 
-    def __init__(self, intent, slot):
+    def __init__(self, intent, slot, domain=None):
         self.intents = intent if isinstance(intent, list) else [intent]
         self.slots = slot if isinstance(slot, list) else [slot]
         self.intent, self.slot = self.intents[0], self.slots[0]        # labels live here
+        # domain networks (2 Dec 2026): is the question about phones or laptops? (None in older model files)
+        self.domains = domain if isinstance(domain, list) else ([domain] if domain is not None else [])
+
+    def predict_domain(self, tokens):
+        """-> ("mobiles" | "laptops", probability), or (None, 0.0) for a model file without domain networks."""
+        if not self.domains or not tokens:
+            return None, 0.0
+        p = np.mean([m.predict([sentence_features(tokens)])[0] for m in self.domains], axis=0)
+        k = int(p.argmax())
+        return self.domains[0].labels[k], float(p[k])
 
     def predict(self, tokens):
         if not tokens:
@@ -176,8 +186,10 @@ class Assistant:
         arrays = {}
         for i, m in enumerate(self.intents): arrays.update(m.state(f"intent{i}"))
         for i, m in enumerate(self.slots): arrays.update(m.state(f"slot{i}"))
+        for i, m in enumerate(self.domains): arrays.update(m.state(f"domain{i}"))
         meta = dict(meta, intent_labels=self.intent.labels, slot_labels=self.slot.labels, dim=DIM,
-                    members=[len(self.intents), len(self.slots)])
+                    members=[len(self.intents), len(self.slots)], domain_members=len(self.domains),
+                    domain_labels=self.domains[0].labels if self.domains else [])
         np.savez_compressed(path, meta=np.frombuffer(json.dumps(meta).encode(), np.uint8), **arrays)
 
     @classmethod
@@ -188,5 +200,7 @@ class Assistant:
         if "members" not in meta:                         # a model file from before the ensemble
             return cls(Net.from_state(a, "intent", meta["intent_labels"]), Net.from_state(a, "slot", meta["slot_labels"])), meta
         ni, ns = meta["members"]
+        nd = meta.get("domain_members", 0)
         return cls([Net.from_state(a, f"intent{i}", meta["intent_labels"]) for i in range(ni)],
-                   [Net.from_state(a, f"slot{i}", meta["slot_labels"]) for i in range(ns)]), meta
+                   [Net.from_state(a, f"slot{i}", meta["slot_labels"]) for i in range(ns)],
+                   [Net.from_state(a, f"domain{i}", meta["domain_labels"]) for i in range(nd)]), meta

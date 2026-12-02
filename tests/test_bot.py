@@ -94,3 +94,12 @@ def test_signature_when_app_secret_is_set(client, monkeypatch):
 
 def test_health_shows_the_prices_day(client):
     assert client.get("/").json() == {"ok": True, "prices_date": "2026-11-28", "offers": 2}
+
+
+def test_laptop_question_uses_the_laptop_snapshot(client, monkeypatch):
+    lap = dict(offer("b" * 16, "LOQ Core i7-13650HX RTX 4060 16GB RAM", 512, "noon", 60500.0, "https://www.noon.com/egypt-en/L1/p/"),
+               brand="Lenovo")
+    monkeypatch.setattr(bot, "_snapshot", {**SNAP, "laptops": {"dt": "2026-12-02", "offers": [lap], "comparison": [], "history": {}}})
+    client.post("/webhook", json=payload("ارخص لابتوب جيمنج", msg_id="wamid.L"))
+    (_, body), = client.sent
+    assert "LOQ" in body and "60,500" in body and "https://www.noon.com/egypt-en/L1/p/" in body

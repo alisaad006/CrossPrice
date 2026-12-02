@@ -56,9 +56,6 @@ def create_app(repo: GoldRepository | None = None, settings: Settings | None = N
                                          description="mobiles (default) or laptops")) -> GoldRepository:
         return repos[category]
 
-    def phones_repo() -> GoldRepository:
-        return repo   # the assistant knows phones only
-
     def safe(call, *args):
         try:
             return call(*args)
@@ -119,21 +116,25 @@ def create_app(repo: GoldRepository | None = None, settings: Settings | None = N
 
     @r.get("/ask")
     def ask(q: str = Query(..., min_length=1, max_length=200, description="question in Arabic, English or Franco"),
-            model: str | None = Query(None, max_length=40, description="phone from the previous answer (follow-up questions)"),
+            model: str | None = Query(None, max_length=80, description="phone or laptop from the previous answer (follow-ups)"),
             storage_gb: int | None = Query(None, ge=16, le=4096),
             condition: str | None = Query(None, pattern="^(new|used|refurbished)$"),
-            rp: GoldRepository = Depends(phones_repo)):
-        """Ask in your own words: the CrossPrice assistant (a model trained from scratch) answers from today's prices."""
+            category: str | None = Query(None, pattern="^(mobiles|laptops)$",
+                                         description="category of the previous answer (follow-up questions)")):
+        """Ask in your own words: the CrossPrice assistant (a model trained from scratch) answers from today's prices,
+        about phones or laptops (it decides which; a laptop question is answered from gold_laptops)."""
         from api.assistant import nlu
         from api.assistant.answer import answer
         try:
-            parsed = nlu.parse(q)
+            parsed = nlu.parse(q, context_category=category)
         except FileNotFoundError:
             raise HTTPException(status_code=503, detail="The assistant is not trained yet.")
         ctx = None
-        if model in assistant_vocab.MODELS:
+        if category == "laptops" and model:
+            ctx = {"model": model, "exact_model": True, "storage_gb": storage_gb, "condition": condition, "category": "laptops"}
+        elif model in assistant_vocab.MODELS:
             ctx = {"model": model, "exact_model": True, "storage_gb": storage_gb, "condition": condition}
-        return safe(answer, parsed, rp, ctx)
+        return safe(answer, parsed, repos[parsed.get("category", "mobiles")], ctx)
 
     app.include_router(r)
     return app

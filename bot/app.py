@@ -75,7 +75,8 @@ def reply_for(text: str, data: dict) -> str:
     if not text:
         return HELP_AR
     parsed = nlu.parse(text)
-    out = answer(parsed, SnapshotRepo(data))
+    laptops = parsed.get("category") == "laptops" and data.get("laptops")
+    out = answer(parsed, SnapshotRepo(data["laptops"] if laptops else data))     # laptops: since 2 Dec 2026
     lang = out.get("lang", "ar")
     msg = out.get("answer") or (HELP_AR if lang == "ar" else HELP_EN)
     links, seen = [], set()
@@ -94,10 +95,10 @@ def reply_for(text: str, data: dict) -> str:
     return msg[:MAX_LEN]
 
 
-HELP_AR = ("أهلًا! أنا بوت CrossPrice: بقارن أسعار الموبايلات بين أمازون ونون.\n"
-           "اسألني مثلًا:\n• أرخص آيفون 16 برو 256\n• سامسونج A56 بكام؟\n• أمازون ولا نون لريدمي نوت 15؟\n• إيه أحسن العروض النهارده؟")
-HELP_EN = ("Hi! I'm the CrossPrice bot: I compare phone prices on Amazon.eg and Noon.\n"
-           "Try: cheapest iPhone 16 Pro 256 · how much is the Galaxy A56? · best deals today")
+HELP_AR = ("أهلًا! أنا بوت CrossPrice: بقارن أسعار الموبايلات واللابتوبات بين أمازون ونون.\n"
+           "اسألني مثلًا:\n• أرخص آيفون 16 برو 256\n• سامسونج A56 بكام؟\n• أرخص لابتوب جيمنج RTX 4060\n• ماك بوك اير M4 أمازون ولا نون؟")
+HELP_EN = ("Hi! I'm the CrossPrice bot: I compare phone and laptop prices on Amazon.eg and Noon.\n"
+           "Try: cheapest iPhone 16 Pro 256 · how much is the Galaxy A56? · cheapest gaming laptop · MacBook Air M4 price")
 
 
 def incoming(payload: dict) -> list[tuple[str, str, str]]:

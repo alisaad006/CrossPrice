@@ -51,6 +51,7 @@ export const productProvider = {
     if (context?.model) params.set('model', context.model);
     if (context?.storage_gb) params.set('storage_gb', String(context.storage_gb));
     if (context?.condition) params.set('condition', context.condition);
+    if (context?.category === 'laptops') params.set('category', 'laptops');
     return request<AskReply>(`/ask?${params.toString()}`);
   },
 
