@@ -43,9 +43,10 @@ def test_phones_keep_their_own_filter():
     assert not is_relevant_title("Lenovo IdeaPad 3 16GB RAM 512GB SSD", brands=["Samsung"], category="mobiles")
 
 
-def test_daily_run_is_still_phones_only():
-    assert [t["category"] for t in pick(AMAZON_TARGETS)] == ["mobiles"]
-    assert [t["category"] for t in pick(NOON_TARGETS)] == ["mobiles"]
+def test_daily_run_has_phones_first_then_laptops():
+    # 2 Dec 2026: laptops are daily; phones stay first so a slow laptop scrape never delays them
+    assert [t["category"] for t in pick(AMAZON_TARGETS)] == ["mobiles", "laptops"]
+    assert [t["category"] for t in pick(NOON_TARGETS)] == ["mobiles", "laptops"]
     assert [t["category"] for t in pick(AMAZON_TARGETS, "laptops")] == ["laptops"]
     assert [t["category"] for t in pick(NOON_TARGETS, "laptops")] == ["laptops"]
     assert pick(NOON_TARGETS, "tablets") == []

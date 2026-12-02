@@ -65,11 +65,11 @@ AMAZON_TARGETS = [
         "max_pages": 2,
     },
     {
-        # Laptops (1 Dec 2026): collected into Bronze by hand for now (daily=False), so the daily phone run
-        # stays as fast and as unlikely to meet Amazon's bot check as before. The scraper keeps laptops only
+        # Laptops: daily since 2 Dec 2026 (the DAG scrapes them in their own task after the phones, so a bot
+        # check on laptops never costs the phones). The scraper keeps laptops only
         # (memory + storage + a laptop word or CPU) and drops bags, chargers, RAM sticks and SSDs.
         "category": "laptops",
-        "daily": False,
+        "daily": True,
         "search_terms": [
             ("laptop 16GB RAM 512GB SSD", 3),
             ("laptop 8GB RAM 512GB SSD", 2),
@@ -108,7 +108,7 @@ NOON_TARGETS = [
     {
         # Noon's "Laptops" category (laptops only; checked 1 Dec 2026: 19 pages of 50). By hand for now.
         "category": "laptops",
-        "daily": False,
+        "daily": True,
         "urls": [
             ("https://www.noon.com/egypt-en/electronics-and-mobiles/computers-and-accessories/computers-new/laptops/", 20),
         ],

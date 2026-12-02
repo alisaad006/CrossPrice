@@ -20,7 +20,8 @@ def dag():
 
 def test_tasks_and_order(dag):
     assert set(dag.task_ids) == {"scrape_amazon", "wait_noon_bronze", "bronze_to_silver", "silver_to_gold",
-                                 "check_api", "all_stores_ok"}
+                                 "check_api", "all_stores_ok", "scrape_amazon_laptops", "wait_noon_laptops",
+                                 "laptops_bronze_to_silver", "laptops_silver_to_gold", "laptops_ok"}
     assert dag.get_task("bronze_to_silver").upstream_task_ids == {"scrape_amazon", "wait_noon_bronze"}
     assert dag.get_task("silver_to_gold").upstream_task_ids == {"bronze_to_silver"}
     assert dag.get_task("check_api").upstream_task_ids == {"silver_to_gold"}
@@ -96,3 +97,43 @@ def test_scrape_false_skips_scrapers(dag):
     assert _render(dag, "scrape_amazon", scrape=False).startswith("echo 'scrape=false: skipped'; exit 99")
     assert "exit 99" not in _render(dag, "scrape_amazon")
     assert dag.get_task("scrape_amazon").skip_on_exit_code == [99]
+
+
+def test_laptops_branch_runs_after_the_phones_and_never_blocks_them(dag):
+    b2s = dag.get_task("laptops_bronze_to_silver")
+    assert b2s.upstream_task_ids == {"scrape_amazon_laptops", "wait_noon_laptops", "check_api"}
+    assert b2s.trigger_rule == "all_done"
+    assert "--category laptops" in b2s.bash_command
+    assert "--category laptops" in dag.get_task("laptops_silver_to_gold").bash_command
+    assert dag.get_task("scrape_amazon_laptops").upstream_task_ids == {"scrape_amazon"}
+    assert dag.get_task("scrape_amazon_laptops").trigger_rule == "all_done"
+    # nothing of the phones waits for a laptop task
+    phones = {"scrape_amazon", "wait_noon_bronze", "bronze_to_silver", "silver_to_gold", "check_api", "all_stores_ok"}
+    for tid in phones:
+        assert not (dag.get_task(tid).upstream_task_ids - phones)
+    assert not dag.get_task("laptops_ok").downstream_task_ids
+
+
+def test_amazon_phone_scrape_is_phones_only(dag):
+    assert _render(dag, "scrape_amazon").endswith("run_amazon_ingestion.py --category mobiles")
+    assert _render(dag, "scrape_amazon_laptops").endswith("run_amazon_ingestion.py --category laptops")
+
+
+def test_noon_laptops_sensor(monkeypatch, dag):
+    import sys
+    import types
+    seen = {}
+
+    class FakeClient:
+        def list_objects(self, bucket, prefix):
+            seen["prefix"] = prefix
+            return iter(["f.json"])
+
+    fake = types.ModuleType("ingestion.minio_client")
+    fake.get_bucket_name = lambda: "lake"
+    fake.get_minio_client = lambda: FakeClient()
+    monkeypatch.setitem(sys.modules, "ingestion.minio_client", fake)
+    s = dag.get_task("wait_noon_laptops")
+    assert s.python_callable(date="2026-12-02", scrape="True", category="laptops") is True
+    assert seen["prefix"] == "bronze/noon/laptops/dt=2026-12-02/"
+    assert s.op_kwargs["category"] == "laptops"

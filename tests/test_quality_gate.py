@@ -59,3 +59,12 @@ def test_store_counts_from_the_silver_frames():
     assert store_counts(cleaned, quarantine) == {
         "amazon": {"cleaned": 4, "quarantine": 3, "no_price": 2},
         "noon": {"cleaned": 3, "quarantine": 0, "no_price": 0}}
+
+
+def test_a_missing_store_makes_the_run_partial():
+    good = {"cleaned": 1000, "quarantine": 10, "no_price": 0}
+    gate = run_gate({"noon": good}, MAX, MAX_NO_PRICE)
+    assert gate.status == "partial"
+    assert gate.failed == ["amazon"] and gate.passed == ["noon"]
+    assert run_gate({}, MAX, MAX_NO_PRICE).status == "failed_quality"
+    assert run_gate({"noon": good}, MAX, MAX_NO_PRICE, expected=("noon",)).status == "ok"
