@@ -9,6 +9,7 @@ import type { ProductGroup, Store } from '../types/product';
 import { t } from '../lib/i18n';
 import type { Kind } from '../lib/kind';
 import { storeLabel } from '../lib/utils';
+import { matchesSearch, searchWords } from '../lib/search';
 
 type Sort = 'lowest' | 'highest' | 'saving' | 'name';
 /** Budget ranges (EGP, lowest price of the phone). */
@@ -93,15 +94,15 @@ export function Phones({ groups, loading, kind = 'phones' }: { groups: ProductGr
   const budgets = BUDGETS.filter(([v, , lo, hi]) => v === 'all' || v === budget || loading || budgetCount(lo, hi) > 0);
 
   const filtered = useMemo(() => {
-    const words = q.toLowerCase().split(/\s+/).filter(Boolean);
+    const words = searchWords(q);          // Arabic words, Arabic digits and "iphone16" too
     const price = (g: ProductGroup) => g.cheapest?.price ?? Infinity;
     const [, , lo, hi] = BUDGETS.find((b) => b[0] === budget) ?? BUDGETS[0];
     return groups
       .filter((g) => {
-        const haystack = `${g.brand} ${g.model} ${g.storage ?? ''} ${g.colors.join(' ')}`.toLowerCase();
+        const haystack = `${g.brand} ${g.model} ${g.storage ?? ''} ${g.colors.join(' ')}`;
         const p = g.cheapest?.price;
         return (
-          words.every((w) => haystack.includes(w)) &&
+          matchesSearch(haystack, words) &&
           (brand === 'all' || g.brand === brand) &&
           (budget === 'all' || (p != null && p >= lo && p < hi)) &&
           (storage === 'all' || g.storage === storage) &&
@@ -238,6 +239,13 @@ export function Phones({ groups, loading, kind = 'phones' }: { groups: ProductGr
               <h3>{q ? t(laptops ? 'No laptops match “{q}”' : 'No phones match “{q}”', { q }) : t(laptops ? 'No laptops match your filters' : 'No phones match your filters')}</h3>
               <p>{t('Try a shorter search, another storage size, or reset the filters.')}</p>
               <button className="button primary" type="button" onClick={reset}>{q ? t('Clear search and filters') : t('Reset filters')}</button>
+              {q && (
+                <p className="muted">
+                  <Link to={`${laptops ? '/phones' : '/laptops'}?q=${encodeURIComponent(q)}`}>
+                    {t(laptops ? 'Search phones for “{q}”' : 'Search laptops for “{q}”', { q })}
+                  </Link>
+                </p>
+              )}
             </div>
           )}
         </section>

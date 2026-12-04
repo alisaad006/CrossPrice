@@ -7,11 +7,13 @@ Publish the WhatsApp bot to Vercel with today's prices, so it answers while this
   3. vercel deploy --prod, with the WhatsApp settings from .env as the bot's environment
 
 Usage (project root, PowerShell):   .\scripts\deploy_bot.ps1
+Only if Gold has a newer day:       .\scripts\deploy_bot.ps1 -IfChanged   (what the scheduled task runs)
 Every morning by itself:            .\scripts\schedule_bot_update.ps1
 Needs in .env: WHATSAPP_TOKEN, WHATSAPP_PHONE_ID, WHATSAPP_VERIFY_TOKEN, VERCEL_TOKEN
 (optional WHATSAPP_APP_SECRET). Needs: Docker running (crossprice-api) and `npm install -g vercel`.
 Never touches Bronze/Silver/Gold, MinIO or git. Docs: docs/whatsapp_bot.md
 #>
+param([switch]$IfChanged)
 $ErrorActionPreference = "Stop"
 $Root = Split-Path $PSScriptRoot -Parent
 Set-Location $Root
@@ -41,6 +43,14 @@ docker cp scripts/bot_snapshot.py crossprice-api:/tmp/bot_snapshot.py | Out-Null
 docker exec -w /app -e PYTHONPATH=/app crossprice-api python /tmp/bot_snapshot.py /tmp/snapshot.json
 if ($LASTEXITCODE -ne 0) { throw "export failed (is Trino up? try http://localhost:8000/api/health)" }
 docker cp crossprice-api:/tmp/snapshot.json (Join-Path $Build "snapshot.json") | Out-Null
+# 4 Dec 2026: the task runs every 2 hours; deploy only when phones or laptops have a newer day than the last deploy
+$Version = (docker exec crossprice-api cat /tmp/snapshot.json.version) -join ""
+$Stamp = Join-Path $Root "debug\bot_deployed_version.txt"
+$Last = if (Test-Path $Stamp) { (Get-Content $Stamp -Raw).Trim() } else { "" }
+if ($IfChanged -and $Version -eq $Last) {
+    Write-Host "[bot] $(Get-Date -Format 'yyyy-MM-dd HH:mm') prices unchanged ($Version): nothing to deploy"
+    exit 0
+}
 
 # ---- 2. the bot folder -------------------------------------------------------------------
 Write-Host "[bot] 2/3 building the bot folder" -ForegroundColor Cyan
@@ -68,6 +78,7 @@ try {
 } finally { Pop-Location; $ErrorActionPreference = "Stop" }
 $out | ForEach-Object { "$_" } | Where-Object { $_ -notmatch [regex]::Escape($Vars["VERCEL_TOKEN"]) } | Write-Host
 if ($code -ne 0) { throw "vercel deploy failed (exit $code)" }
+Set-Content -Encoding ascii $Stamp $Version
 
 $url = ($out | ForEach-Object { "$_" } | Select-String -Pattern 'https://\S+\.vercel\.app' -AllMatches |
         ForEach-Object { $_.Matches.Value } | Select-Object -Last 1)

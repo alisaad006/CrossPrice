@@ -7,8 +7,8 @@
       /* Arabic or English before the first paint, so an Arabic page never flashes left to right (src/lib/i18n.ts). */
       try { if (localStorage.getItem('crossprice-lang') === 'ar') { document.documentElement.lang = 'ar'; document.documentElement.dir = 'rtl'; } } catch (e) {}
     </script>
-    <title>CrossPrice: compare phone prices on Amazon.eg and Noon</title>
-    <meta name="description" content="See which store sells the same phone for less today. CrossPrice compares Amazon.eg and Noon every morning for iPhone, Samsung, Xiaomi, Oppo, Huawei, Honor, Realme, Vivo and Infinix." />
+    <title>CrossPrice: compare phone and laptop prices on Amazon.eg and Noon</title>
+    <meta name="description" content="See which store sells the same phone or laptop for less today. CrossPrice compares Amazon.eg and Noon every morning: iPhone, Samsung, Xiaomi and more phones, and Lenovo, HP, Dell, ASUS, Acer and Apple laptops." />
     <meta name="theme-color" content="#f5efe6" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#0a0f14" media="(prefers-color-scheme: dark)" />
     <link rel="icon" type="image/png" sizes="64x64" href="/favicon.png" />
@@ -17,14 +17,14 @@
     <link rel="preload" as="image" href="/logo.png" />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="CrossPrice" />
-    <meta property="og:title" content="CrossPrice: buy your next phone at the lower price" />
-    <meta property="og:description" content="Amazon.eg and Noon compared every morning, same model, storage and condition." />
+    <meta property="og:title" content="CrossPrice: buy your next phone or laptop at the lower price" />
+    <meta property="og:description" content="Phones and laptops on Amazon.eg and Noon, compared every morning: same model, same specs, same condition." />
     <meta property="og:image" content="/og.jpg" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="CrossPrice: buy your next phone at the lower price" />
-    <meta name="twitter:description" content="Amazon.eg and Noon compared every morning, same model, storage and condition." />
+    <meta name="twitter:title" content="CrossPrice: buy your next phone or laptop at the lower price" />
+    <meta name="twitter:description" content="Phones and laptops on Amazon.eg and Noon, compared every morning: same model, same specs, same condition." />
     <meta name="twitter:image" content="/og.jpg" />
     <!-- Splash screen (motion graphic, ~4.3 s): product outlines pop in and float, fly together into the centre,
          the mark draws itself (handle, then the two ribbons), turns into the real logo and the name rises.
@@ -127,8 +127,8 @@
           </g></g>
         </svg>
         <img class="logo" src="/logo.png" alt="" width="168" height="168" />
-        <div class="word">Cross<span>Price</span><small class="tag" id="splash-tag">Same phone. Lower price.</small></div>
-        <script>if (document.documentElement.lang === 'ar') { document.getElementById('splash-tag').textContent = 'نفس الموبايل. بسعر أقل.'; }</script>
+        <div class="word">Cross<span>Price</span><small class="tag" id="splash-tag">Same product. Lower price.</small></div>
+        <script>if (document.documentElement.lang === 'ar') { document.getElementById('splash-tag').textContent = 'نفس المنتج. بسعر أقل.'; }</script>
       </div>
       <span class="hint" id="splash-hint">Tap to skip</span>
       <script>if (document.documentElement.lang === 'ar') { var sp = document.getElementById('splash'); document.getElementById('splash-hint').textContent = 'اضغط للتخطي'; sp.title = 'اضغط للتخطي'; sp.setAttribute('aria-label', 'جاري تحميل CrossPrice'); }</script>

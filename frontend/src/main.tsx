@@ -1,17 +1,21 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useMemo, useState } from 'react';
 import ReactDOM from 'react-dom/client';
 import { BrowserRouter, Route, Routes } from 'react-router-dom';
 import '@fontsource-variable/geist';
 import { Layout } from './components/Layout';
 import { Home } from './pages/Home';
 import { Phones } from './pages/Phones';
-import { Compare } from './pages/Compare';
-import { Product } from './pages/Product';
-import { About } from './pages/About';
-import { Insights } from './pages/Insights';
 import { NotFound } from './pages/NotFound';
-import { Privacy, Terms } from './pages/Legal';
-import { Laptop, Laptops } from './pages/Laptops';
+// 4 Dec 2026: pages other than home and the catalog load when first opened (the charts library alone is ~400 KB)
+const Compare = lazy(() => import('./pages/Compare').then((m) => ({ default: m.Compare })));
+const Product = lazy(() => import('./pages/Product').then((m) => ({ default: m.Product })));
+const About = lazy(() => import('./pages/About').then((m) => ({ default: m.About })));
+const Insights = lazy(() => import('./pages/Insights').then((m) => ({ default: m.Insights })));
+const Privacy = lazy(() => import('./pages/Legal').then((m) => ({ default: m.Privacy })));
+const Terms = lazy(() => import('./pages/Legal').then((m) => ({ default: m.Terms })));
+const Laptops = lazy(() => import('./pages/Laptops').then((m) => ({ default: m.Laptops })));
+const Laptop = lazy(() => import('./pages/Laptops').then((m) => ({ default: m.Laptop })));
+const page = (el: React.ReactNode) => <Suspense fallback={<div className="container page" aria-busy="true" />}>{el}</Suspense>;
 import { groupOffers } from './lib/adapter';
 import { isApiMode, productProvider } from './lib/api';
 import type { Offer } from './types/product';
@@ -59,14 +63,14 @@ function App() {
         <Route element={<Layout />}>
           <Route index element={<Home groups={groups} loading={loading} />} />
           <Route path="phones" element={<Phones groups={groups} loading={loading} />} />
-          <Route path="compare" element={<Compare groups={groups} loading={loading} />} />
-          <Route path="product/:id" element={<Product groups={groups} loading={loading} />} />
-          <Route path="laptops" element={<Laptops />} />
-          <Route path="laptop/:id" element={<Laptop />} />
-          <Route path="insights" element={<Insights />} />
-          <Route path="about" element={<About />} />
-          <Route path="privacy" element={<Privacy />} />
-          <Route path="terms" element={<Terms />} />
+          <Route path="compare" element={page(<Compare groups={groups} loading={loading} />)} />
+          <Route path="product/:id" element={page(<Product groups={groups} loading={loading} />)} />
+          <Route path="laptops" element={page(<Laptops />)} />
+          <Route path="laptop/:id" element={page(<Laptop />)} />
+          <Route path="insights" element={page(<Insights />)} />
+          <Route path="about" element={page(<About />)} />
+          <Route path="privacy" element={page(<Privacy />)} />
+          <Route path="terms" element={page(<Terms />)} />
           <Route path="*" element={<NotFound />} />
         </Route>
       </Routes>

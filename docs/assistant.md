@@ -154,3 +154,23 @@ question's category; the WhatsApp bot reads `snapshot.json["laptops"]`).
 | phone v2 dev / test | 1.00 / 0.977 | 1.00 / 0.977 |
 
 Training takes about 15 minutes on a laptop CPU (`docker compose up -d --build api` trains it in the image).
+
+## Questions outside phones and laptops (v3.19.0, 4 Dec 2026)
+
+Found by the full project test on 3 Dec. `nlu.parse` now sets `parsed["special"]` before the answer is built:
+
+| question | before | now |
+|---|---|---|
+| "شكرا", "thanks" | the greeting again | "You're welcome! …" |
+| "ارخص تابلت", "سماعة ايربودز", "ساعة سمارت" | a phone | "We don't compare tablets / headphones / watches yet …" |
+| "asdkjh qwe zzz" (no word the model was trained on) | 241 phones | "I didn't understand that …" with examples |
+| "ارخص ايفون 99" (a model that does not exist) | iPhone 13 | "I couldn't find «ايفون 99» …" |
+| "macbook pro m9" | MacBook Pro, no note | MacBook Pro, says there is no m9 processor |
+| "ارخص لابتوب ب 500 جنيه" | under 500,000 | under 500 (a number under 1,000 followed by جنيه is pounds) |
+| "ايفون 16" | iPhone 16 or Realme 16 (set order) | iPhone 16: the brand decides, and the pick is sorted |
+| same price on both stores | "you save EGP 0" | "has the same price" |
+| "افضل لابتوب" | the cheapest, silently | the cheapest, with "sorted by price, not by quality" |
+
+Also: every phone answer carries `"category": "mobiles"`; `?category=` is not case-sensitive; `/api/ask` allows
+`ASK_PER_MINUTE` (default 30) questions per client per minute and answers 429 after that. Tests:
+`tests/test_fixes_v319.py`. The eval sets are unchanged (laptops 1.00/1.00, phones as in v3.18.0).

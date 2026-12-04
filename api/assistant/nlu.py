@@ -102,13 +102,69 @@ def read_storage(words):
     return None
 
 
+CURRENCY_WORDS = {"جنيه", "جنية", "جنيهات", "ج", "egp", "le", "pound", "pounds", "gneh", "geneh", "genih"}
+
+
 def read_price(words):
     nums = [int(w) for w in words if w.isdigit()]
     if not nums: return None
     v = nums[0]
-    if any(w in V.THOUSAND_WORDS for w in words) or v < 1000:
+    thousand = any(w in V.THOUSAND_WORDS for w in words)
+    if v < 1000 and not thousand and any(w in CURRENCY_WORDS for w in words):
+        return v if v >= 1 else None          # "ب 500 جنيه" is 500 pounds, not 500,000 (4 Dec 2026)
+    if thousand or v < 1000:
         v *= 1000
     return v if 1000 <= v <= 500000 else None
+
+
+# 4 Dec 2026: questions the networks cannot answer well on their own
+THANKS = {"شكرا", "شكرًا", "متشكر", "متشكرين", "تسلم", "تسلمي", "مرسي", "thanks", "thank", "thx", "merci", "shokran", "tslam"}
+UNSUPPORTED_PRODUCTS = {
+    "تابلت": "tablet", "تابلات": "tablet", "tablet": "tablet", "tablets": "tablet", "ipad": "tablet", "ايباد": "tablet", "اي باد": "tablet",
+    "سماعه": "headphones", "سماعات": "headphones", "ايربودز": "headphones", "airpods": "headphones", "headphones": "headphones",
+    "earbuds": "headphones", "headset": "headphones", "هيدفون": "headphones",
+    "ساعه": "watch", "ساعات": "watch", "watch": "watch", "smartwatch": "watch",
+    "تلفزيون": "tv", "تليفزيون": "tv", "tv": "tv", "شاشه": "tv", "monitor": "tv", "شاحن": "accessory", "charger": "accessory",
+    "جراب": "accessory", "كفر": "accessory", "case": "accessory", "cover": "accessory", "باور": "accessory", "powerbank": "accessory",
+    "بلايستيشن": "console", "playstation": "console", "ps5": "console", "xbox": "console", "كاميرا": "camera", "camera": "camera",
+}
+
+
+def unsupported_product(tokens):
+    """The thing asked about is not a phone or a laptop ("ارخص تابلت", "airpods بكام"); camera / screen words
+    that describe a phone or a laptop ("موبايل بكاميرا حلوة", "كارت شاشه") do not count."""
+    toks = set(tokens)
+    if toks & ({"موبايل", "تليفون", "phone", "لابتوب", "laptop", "لاب", "كارت", "بكاميرا"} | PHONE_WORDS):
+        return None
+    for t in tokens:
+        if t in UNSUPPORTED_PRODUCTS:
+            if t in ("ساعه",) and not (toks & {"ارخص", "سعر", "بكام", "سمارت", "smart", "cheapest"}):
+                continue                      # "الساعة كام" is the time
+            return UNSUPPORTED_PRODUCTS[t]
+    return None
+
+
+_KNOWN = None
+
+
+def known_words():
+    """Every word of the training questions (built once from the same generator, a second or two)."""
+    global _KNOWN
+    if _KNOWN is None:
+        from .data import generate
+        _KNOWN = {t for ex in generate(6000, seed=11) for t in ex["tokens"]}
+    return _KNOWN
+
+
+def looks_like_nonsense(tokens, ent):
+    """No product, number or word the assistant was trained on: 'asdkjh qwe zzz', 'drop table x'."""
+    if not tokens or any(v for k, v in ent.items() if k not in ("exact_model", "unsupported_brand") and v):
+        return False
+    known = known_words()
+    content = [t for t in tokens if not t.isdigit()]
+    if not content:
+        return False
+    return sum(t in known for t in content) / len(content) < 0.5
 
 
 def stores_named(tokens) -> set:
@@ -152,6 +208,8 @@ def _parse_laptop(tokens, tags, ent):
             ent["brand"] = L.brand_of_text(text) or ent["brand"]
         elif kind == "CPU" and ent["cpu"] is None:
             ent["cpu"] = L.read_cpu(words)
+            if ent["cpu"] is None:
+                ent["unknown_spec"] = " ".join(words)      # "m9": no such chip; the answer says so
         elif kind == "GPU" and ent["gpu"] is None:
             ent["gpu"] = L.read_gpu(words)
         elif kind == "RAM" and ent["ram_gb"] is None:
@@ -208,8 +266,8 @@ def parse(question: str, model: Assistant = None, context_category: str = None):
         _parse_laptop(tokens, tags, ent)
         ent["unsupported_brand"] = False
         lang = "ar" if is_arabic(question) or (set(tokens) & FRANCO) else "en"
-        return {"question": question, "tokens": tokens, "tags": tags, "intent": intent, "confidence": round(conf, 3),
-                "entities": ent, "lang": lang, "category": "laptops", "category_confidence": round(cat_conf, 3)}
+        return _special({"question": question, "tokens": tokens, "tags": tags, "intent": intent, "confidence": round(conf, 3),
+                         "entities": ent, "lang": lang, "category": "laptops", "category_confidence": round(cat_conf, 3)})
     prices = []
     for kind, words in spans(tokens, tags):
         if kind in ("CPU", "GPU", "RAM") and ent["model"] is None and any(any(c.isdigit() for c in w) for w in words):
@@ -225,6 +283,8 @@ def parse(question: str, model: Assistant = None, context_category: str = None):
                 ent["model"], ent["exact_model"], ent["brand"] = android, False, brand
             else:
                 ent["model"], ent["exact_model"] = read_model(words)
+                if ent["model"] is None and any(w.isdigit() for w in words):
+                    ent["unknown_model"] = " ".join(words)      # "ايفون 99": a phone that does not exist
         elif kind == "STORAGE" and ent["storage_gb"] is None:
             ent["storage_gb"] = read_storage(words)
         elif kind == "COND" and ent["condition"] is None:
@@ -249,5 +309,18 @@ def parse(question: str, model: Assistant = None, context_category: str = None):
         ent["brand"] = brand_of(tokens) or ("Apple" if ent["model"] and ent["model"].startswith("iPhone") else None)
     ent["unsupported_brand"] = bool(set(tokens) & V.NOT_SOLD_BRANDS)
     lang = "ar" if is_arabic(question) or (set(tokens) & FRANCO) else "en"
-    return {"question": question, "tokens": tokens, "tags": tags, "intent": intent, "confidence": round(conf, 3),
-            "entities": ent, "lang": lang, "category": "mobiles", "category_confidence": round(cat_conf, 3)}
+    return _special({"question": question, "tokens": tokens, "tags": tags, "intent": intent, "confidence": round(conf, 3),
+                     "entities": ent, "lang": lang, "category": "mobiles", "category_confidence": round(cat_conf, 3)})
+
+
+def _special(parsed):
+    """Thanks, a product we do not sell, or words the assistant does not know: parsed["special"] tells the answer."""
+    tokens, ent = parsed["tokens"], parsed["entities"]
+    if set(tokens) & THANKS and len(tokens) <= 4:
+        parsed["special"] = "thanks"
+    elif unsupported_product(tokens) and parsed["category"] == "mobiles" and not ent.get("model"):
+        parsed["special"] = "unsupported_product"
+        ent["unsupported_product"] = unsupported_product(tokens)
+    elif looks_like_nonsense(tokens, ent):
+        parsed["special"] = "nonsense"
+    return parsed

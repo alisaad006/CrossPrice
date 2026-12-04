@@ -133,3 +133,31 @@ def test_a_store_missing_today_keeps_its_last_prices(spark):
     out = build_serving(build_fact_price(keyed, "r"), build_dim_product(keyed), build_dim_listing(keyed), build_dim_platform(spark))
     assert {x.platform_key for x in out["v_latest_prices"].collect()} == {"amazon"}
     assert out["v_price_comparison"].count() == 0
+
+
+def test_spikes_and_placeholder_prices_are_not_shown_as_today(spark):
+    """v3.19.0: a +95% jump after a steady week, and a new 99,999 listing far above the other store, are left
+    out of latest prices / comparison; v_price_history keeps them."""
+    from datetime import timedelta
+    from spark_jobs.gold_views import trusted_fact
+    days = [date(2026, 11, 20) + timedelta(d) for d in range(8)]
+    last = days[-1]
+    rows = [r("amazon", "AP", "Poco F8 Pro", 512, "Black", "44000", d) for d in days[:-1]]
+    rows += [r("amazon", "AP", "Poco F8 Pro", 512, "Black", "85645", last)]                   # spike
+    rows += [r("noon", "NP", "Poco F8 Pro", 512, "Black", "43000", d) for d in days]
+    rows += [r("noon", "NB", "ProBook", 256, None, "39000", d) for d in days]
+    rows += [r("amazon", "AB", "ProBook", 256, None, "99999", last)]                          # placeholder, new
+    rows += [r("amazon", "AQ", "iPhone 15", 128, None, "40000", d) for d in days[:-1]]
+    rows += [r("amazon", "AQ", "iPhone 15", 128, None, "41000", last)]                        # normal move: kept
+    keyed = add_keys(spark.createDataFrame(rows, SCHEMA))
+    fact = build_fact_price(keyed, "r")
+    out = build_serving(fact, build_dim_product(keyed), build_dim_listing(keyed), build_dim_platform(spark))
+    latest = {(x.model, x.platform_key): (x.dt, float(x.price)) for x in out["v_latest_prices"].collect()}
+    assert ("Poco F8 Pro", "amazon") not in latest and latest[("Poco F8 Pro", "noon")] == (last, 43000.0)
+    assert ("ProBook", "amazon") not in latest
+    assert latest[("iPhone 15", "amazon")] == (last, 41000.0)
+    comp = {x.model: x for x in out["v_price_comparison"].collect()}
+    assert "ProBook" not in comp and "Poco F8 Pro" not in comp
+    hist = out["v_price_history"].filter("price > 80000").count()
+    assert hist == 2                                                      # history is raw
+    assert trusted_fact(fact).count() == fact.count() - 2

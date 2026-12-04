@@ -14,7 +14,7 @@ you (WhatsApp) -> Meta WhatsApp Cloud API -> https://crossprice-bot.vercel.app/w
   `scripts/bot_snapshot.py`. Every number comes from Gold. If the PC is off for a few days, the bot keeps the last
   prices and says which day they are from.
 - `scripts/deploy_bot.ps1` exports the snapshot, builds the bot folder (`debug\crossprice-bot`) and deploys it.
-  `scripts/schedule_bot_update.ps1` runs it every day at 10:00, after the pipeline.
+  `scripts/schedule_bot_update.ps1` runs it every 2 hours from 09:00 to 23:00 with `-IfChanged`: it deploys only when phones or laptops have a newer day in Gold, so the bot gets the new prices soon after the pipeline ends.
 
 ## One-time setup
 

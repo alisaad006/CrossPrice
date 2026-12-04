@@ -15,7 +15,7 @@
 <img src="https://img.shields.io/badge/Silver-live-3fb950?style=flat-square" alt="Silver live">
 <img src="https://img.shields.io/badge/Gold-live-3fb950?style=flat-square" alt="Gold live">
 <img src="https://img.shields.io/badge/Airflow-live-3fb950?style=flat-square" alt="Airflow live">
-<img src="https://img.shields.io/badge/tests-164_passing-3fb950?style=flat-square" alt="164 tests passing">
+<img src="https://img.shields.io/badge/tests-516_passing-3fb950?style=flat-square" alt="516 tests passing">
 
 <br>
 
@@ -34,7 +34,7 @@
 
 ## 📌 Overview
 
-Phone prices in Egypt change every day and differ between stores. **CrossPrice** scrapes the same phones from **Amazon.eg** and **Noon** every night (nine brands: Apple, Samsung, Xiaomi/Redmi/Poco, Oppo, Huawei, Honor, Realme, Vivo, Infinix, about 1,100 listings a day), cleans and validates them, and keeps a full price history in a lakehouse, so the cheapest store for any model can be answered with one SQL query.
+Phone and laptop prices in Egypt change every day and differ between stores. **CrossPrice** scrapes the same **phones and laptops** from **Amazon.eg** and **Noon** every morning (phones: Apple, Samsung, Xiaomi/Redmi/Poco, Oppo, Huawei, Honor, Realme, Vivo, Infinix; laptops: Lenovo, HP, Dell, ASUS, Acer, Apple, MSI and more), cleans and validates them, and keeps a full price history in a lakehouse, so the cheapest store for any model can be answered with one SQL query. A website, an assistant trained from scratch (Arabic, English, Franco) and a WhatsApp bot read the same Gold tables.
 
 It is built **data-engineering first**: the website is only the last consumer. The core is a scheduled, layered pipeline (**Bronze → Silver → Gold**) where every run is reproducible, re-runnable and checked for quality.
 
@@ -90,7 +90,7 @@ It is built **data-engineering first**: the website is only the last consumer. T
 | Orchestration | Apache Airflow 3 | Daily schedule, retries, a failed run when a store is missing |
 | Serving | FastAPI (API) + React / TypeScript / Vite (web app) | Thin read-only API over Trino; the web app only calls the API |
 | Packaging | Docker Compose | One command, same versions on every machine |
-| Testing | pytest | 87 tests: title parsing, cleaning, validation, writer |
+| Testing | pytest, Vitest, Playwright, GitHub Actions | 450 Python + 12 DAG + 54 web + 5 end-to-end tests; CI on every push (`.github/workflows/ci.yml`) |
 
 ---
 
@@ -367,8 +367,9 @@ Timeline: **27 Sep 2026 → 25 Nov 2026**, 10-day sprints.
 - [x] **Sprint 2:** scrapers for Amazon + Noon, Bronze layer on MinIO
 - [x] **Sprint 3:** Spark cleaning, validation, quarantine, Iceberg Silver, tests
 - [x] **Sprint 4:** cross-store matching + Gold star schema
-- [ ] **Sprint 5:** FastAPI + web app + price history
-- [ ] **Sprint 6:** Airflow schedule, monitoring, final demo
+- [x] **Sprint 5:** FastAPI + web app + price history
+- [x] **Sprint 6:** Airflow schedule, monitoring, final demo
+- [x] **After the plan (Nov → Dec 2026):** laptops end to end (scrapers, Silver, `gold_laptops`, API `?category=laptops`, website), the assistant (NumPy networks trained from scratch) and the WhatsApp bot, Arabic site, trusted-price filter in Gold, CI
 
 ---
 

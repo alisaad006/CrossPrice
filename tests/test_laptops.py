@@ -50,3 +50,19 @@ def test_daily_run_has_phones_first_then_laptops():
     assert [t["category"] for t in pick(AMAZON_TARGETS, "laptops")] == ["laptops"]
     assert [t["category"] for t in pick(NOON_TARGETS, "laptops")] == ["laptops"]
     assert pick(NOON_TARGETS, "tablets") == []
+
+
+# ---------------------------------------------------------------- v3.19.0 parser fixes (full test, 3 Dec 2026)
+@pytest.mark.parametrize("title,brand,model,condition", [
+    ("Lenovo LOQ Gaming Laptop, Intel Core i5-12450HX, NVIDIA GeForce RTX 4050 6GB RAM, 16GB DDR5 RAM, 512GB SSD",
+     "Lenovo", "LOQ Core i5-12450HX RTX 4050 16GB RAM", "New"),                    # 6GB is the graphics card's
+    ("HP Victus Core i7 3050 RTX 4GB, 16GB RAM 512GB SSD", "HP", "Victus Core i7 RTX 3050 16GB RAM", "New"),
+    ("ASUS ExpertBook B1 i7-85120D 16GB RAM 512GB SSD", "ASUS", "ExpertBook Core i7 16GB RAM", "New"),
+    ("HP Latitude 5420 Core i5-1145G7 8GB RAM 256GB SSD", "Dell", "Latitude Core i5-1145G7 8GB RAM", "New"),
+    ("Dell OptiPlex Core i5-8500 8GB RAM 256GB SSD", "Dell", "Core i5-8500 8GB RAM", "Refurbished"),
+    ("Dell Latitude E6320 Core i5-2520M 4GB RAM 320GB HDD", "Dell", "Latitude Core i5-2520M 4GB RAM", "Refurbished"),
+])
+def test_parser_fixes_v319(title, brand, model, condition):
+    from transform.laptops import parse_laptop_title
+    d = parse_laptop_title(title)
+    assert (d["brand"], d["model"], d["condition"]) == (brand, model, condition)

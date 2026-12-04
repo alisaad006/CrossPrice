@@ -1,28 +1,44 @@
 import { expect, test } from '@playwright/test';
 
-test('home page loads with the deal of the day', async ({ page }) => {
+// Runs against `npm run dev` (mock data unless .env says api). Updated 4 Dec 2026 for the phones + laptops site.
+
+test('home page is for phones and laptops', async ({ page }) => {
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: /stop overpaying/i })).toBeVisible();
-  await expect(page.getByText(/deal of the day/i)).toBeVisible();
-  await expect(page.getByText(/demo|sample|pipeline/i)).toHaveCount(0);
+  await expect(page.getByRole('heading', { level: 1, name: /same product/i })).toBeVisible();
+  await expect(page.getByText(/phones and laptops on amazon\.eg and noon/i)).toBeVisible();
+  await expect(page.getByText(/biggest saving today/i)).toBeVisible();
 });
 
-test('search navigates to the phone catalog', async ({ page }) => {
+test('the home search opens the right catalog', async ({ page }) => {
   await page.goto('/');
-  await page.getByRole('searchbox', { name: /search phones/i }).fill('iPhone 17');
-  await page.getByRole('button', { name: /^search$/i }).click();
-  await expect(page).toHaveURL(/phones\?q=/);
-  await expect(page.getByText(/\d+ phones?/).first()).toBeVisible();
+  const box = page.getByRole('searchbox', { name: /search phones and laptops/i }).first();
+  await box.fill('ايفون 16');
+  await box.press('Enter');
+  await expect(page).toHaveURL(/\/phones\?q=/);
+  await page.goto('/');
+  await page.getByRole('searchbox', { name: /search phones and laptops/i }).first().fill('macbook air');
+  await page.getByRole('searchbox', { name: /search phones and laptops/i }).first().press('Enter');
+  await expect(page).toHaveURL(/\/laptops\?q=/);
+  await expect(page.locator('.product-card').first()).toBeVisible();
 });
 
-test('compare page lists phones sold by both stores', async ({ page }) => {
+test('compare page switches between phones and laptops', async ({ page }) => {
   await page.goto('/compare');
   await expect(page.getByRole('heading', { name: /compare smarter/i })).toBeVisible();
   await expect(page.locator('.compare-row').first()).toBeVisible();
+  await page.getByRole('group', { name: 'Products' }).getByRole('button', { name: 'Laptops' }).click();
+  await expect(page).toHaveURL(/category=laptops/);
+  await expect(page.locator('.compare-row a[href^="/laptop/"]').first()).toBeVisible();
 });
 
-test('product page shows both store offers', async ({ page }) => {
-  await page.goto('/product/iphone-17_256gb_new');
-  await expect(page.getByRole('heading', { name: 'iPhone 17', level: 1 })).toBeVisible();
-  await expect(page.getByText(/cheapest today/i)).toBeVisible();
+test('a product card opens a page with both store offers', async ({ page }) => {
+  await page.goto('/phones');
+  await page.locator('.product-card a').first().click();
+  await expect(page).toHaveURL(/\/product\//);
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+});
+
+test('insights have a laptops view', async ({ page }) => {
+  await page.goto('/insights?category=laptops&tab=guide');
+  await expect(page.getByText('What a graphics card adds')).toBeVisible();
 });

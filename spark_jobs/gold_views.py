@@ -32,6 +32,38 @@ def _latest_day(fact: DataFrame) -> DataFrame:
                 .drop("_p", "_store_latest"))
 
 
+# ---------------------------------------------------------------- trusted prices (4 Dec 2026)
+JUMP_FACTOR = 1.6        # a day's price this many times the store's recent median is a scraping/placeholder spike
+DROP_FACTOR = 1 / 3      # ... or this far below it
+RECENT_DAYS = 14
+MIN_RECENT_DAYS = 3      # needs this many earlier days before a spike can be judged
+STORE_GAP = 1.4          # one store this many times the other: the expensive side must be well established
+PLACEHOLDER = r"^(9{5,}|9[0-9]?8{3,}|(\d)\2{4,})(\.0+)?$"     # 99999, 98888, 11111: sellers' "call us" prices
+
+
+def trusted_fact(fact: DataFrame) -> DataFrame:
+    """fact_price without the (product, store, day) prices that are almost certainly wrong, for everything that
+    shows "today" or compares stores. v_price_history keeps the raw prices.
+
+    A. a day whose lowest price is > JUMP_FACTOR x (or < DROP_FACTOR x) the median of that store's previous
+       RECENT_DAYS days, when there are at least MIN_RECENT_DAYS of them (Poco F8 Pro: +95% in a week);
+    B. on a day both stores sell the product and one is more than STORE_GAP x the other, the expensive side is
+       dropped when it is new (fewer than MIN_RECENT_DAYS days seen) or looks like a placeholder (99,999)."""
+    daily = fact.groupBy("product_key", "platform_key", "dt").agg(F.min("price").alias("_p"))
+    hist = Window.partitionBy("product_key", "platform_key").orderBy("dt")
+    recent = hist.rowsBetween(-RECENT_DAYS, -1)
+    daily = (daily.withColumn("_med", F.percentile_approx("_p", 0.5).over(recent))
+                  .withColumn("_n", F.count("_p").over(recent))
+                  .withColumn("_seen", F.count("_p").over(hist.rowsBetween(Window.unboundedPreceding, 0))))
+    spike = (F.col("_n") >= MIN_RECENT_DAYS) & ((F.col("_p") > F.col("_med") * JUMP_FACTOR) | (F.col("_p") < F.col("_med") * DROP_FACTOR))
+    day = Window.partitionBy("product_key", "dt")
+    daily = (daily.withColumn("_lo", F.min("_p").over(day)).withColumn("_stores", F.count("_p").over(day)))
+    unverified = ((F.col("_stores") >= 2) & (F.col("_p") > F.col("_lo") * STORE_GAP)
+                  & ((F.col("_seen") < MIN_RECENT_DAYS) | F.col("_p").cast("decimal(12,2)").cast("string").rlike(PLACEHOLDER)))
+    bad = daily.filter(spike | unverified).select("product_key", "platform_key", "dt")
+    return fact.join(bad, ["product_key", "platform_key", "dt"], "left_anti")
+
+
 def build_latest_prices(fact, dim_product, dim_listing, dim_platform) -> DataFrame:
     """Cheapest offer per product per store on that store's newest day (ties: smaller listing_key),
     with that listing's stock status as the store showed it (unknown when the card did not say)."""
@@ -89,9 +121,10 @@ def build_matched_products(fact, dim_product, dim_listing) -> DataFrame:
 
 
 def build_serving(fact, dim_product, dim_listing, dim_platform) -> dict:
+    trusted = trusted_fact(fact)
     return {
-        "v_latest_prices": build_latest_prices(fact, dim_product, dim_listing, dim_platform),
-        "v_price_comparison": build_price_comparison(fact, dim_product),
+        "v_latest_prices": build_latest_prices(trusted, dim_product, dim_listing, dim_platform),
+        "v_price_comparison": build_price_comparison(trusted, dim_product),
         "v_price_history": build_price_history(fact),
         "v_matched_products": build_matched_products(fact, dim_product, dim_listing),
     }
@@ -127,7 +160,7 @@ def refresh_serving_tables(spark: SparkSession, catalog: str = None, local_outpu
     fact, dim_product, dim_listing = read("fact_price"), read("dim_product"), read("dim_listing")
     tables = build_serving(fact, dim_product, dim_listing, read("dim_platform"))
     from spark_jobs.gold_insights import GENERIC_INSIGHTS, build_insights   # here: gold_insights imports _latest_day
-    insights = build_insights(fact, dim_product, dim_listing,
+    insights = build_insights(trusted_fact(fact), dim_product, dim_listing,
                               quarantine=_of_category(_optional(spark, catalog, "silver.quarantine", local_output), category),
                               run_log=_of_category(_optional(spark, catalog, "silver.run_log", local_output), category))
     if category != "mobiles":

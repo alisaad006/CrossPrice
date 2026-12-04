@@ -16,5 +16,6 @@ export function latestDataRun(runs: RunRow[]): RunRow | undefined {
 export function runStatus(status: string): { label: string; tone: 'ok' | 'warn' | 'bad' } {
   if (status === 'ok') return { label: 'Done', tone: 'ok' };
   if (status === 'partial') return { label: 'One store held back', tone: 'warn' };
+  if (status === 'missing_store') return { label: 'One store missing', tone: 'warn' };   // derived from pipeline_daily
   return { label: 'Failed', tone: 'bad' };
 }

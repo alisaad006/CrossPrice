@@ -65,6 +65,8 @@ def answer_laptops(parsed, repo, context=None):
         intent = "price" if not e.get("max_price") else intent
     out = {"intent": intent, "confidence": parsed["confidence"], "entities": e, "lang": lang, "category": "laptops",
            "offers": [], "rows": [], "history": []}
+    if e.get("unknown_spec"):
+        out["note_unknown"] = e["unknown_spec"]
     if intent in NEEDS_SPEC and not _has_spec(e):
         out["answer"] = say(lang, "أي لابتوب تقصد؟ اكتب الماركة أو الموديل أو المواصفات، مثلًا: لينوفو LOQ i7 RTX 4060 أو ماك بوك اير M4.",
                             "Which laptop do you mean? Add the brand, model or specs, e.g. Lenovo LOQ i7 RTX 4060 or MacBook Air M4.")
@@ -86,6 +88,9 @@ def answer_laptops(parsed, repo, context=None):
         return out
     found.sort(key=lambda o: o["price"])
     note = _relaxed_note(relaxed, lang)
+    if e.get("unknown_spec"):
+        note += say(lang, f" (مفيش معالج اسمه «{iso(e['unknown_spec'], lang)}»، فده من غير شرط المعالج)",
+                    f" (there is no “{e['unknown_spec']}” processor, so this ignores the processor)")
     use = USE_NOTE.get(e.get("use"))
     use_note = say(lang, f" ({use[0]})", f" ({use[1]})") if use else ""
 
@@ -99,7 +104,9 @@ def answer_laptops(parsed, repo, context=None):
         other = next((o for o in offers if o["product_key"] == best["product_key"] and o["source"] != best["source"]), None)
         txt = say(lang, f"أرخص لابتوب: {laptop_name(best, lang)} بـ {egp(best['price'], lang)} في {STORE[best['source']]['ar']}",
                   f"Cheapest laptop: {laptop_name(best, lang)} for {egp(best['price'], lang)} on {STORE[best['source']]['en']}")
-        if other:
+        if other and other["price"] == best["price"]:
+            txt += say(lang, f"، ونفس السعر في {STORE[other['source']]['ar']}.", f"; {STORE[other['source']]['en']} has the same price.")
+        elif other:
             txt += say(lang, f"، وفي {STORE[other['source']]['ar']} بـ {egp(other['price'], lang)} — يعني توفّر {egp(other['price'] - best['price'], lang)}.",
                        f"; {STORE[other['source']]['en']} has it for {egp(other['price'], lang)} — you save {egp(other['price'] - best['price'], lang)}.")
         else:
@@ -145,7 +152,8 @@ def answer_laptops(parsed, repo, context=None):
                       f"No laptop like that is on both stores today. {laptop_name(head[0], lang)} is only on {STORE[s]['en']}, at {egp(by[s]['price'], lang)}.")
         else:
             more = len(groups) - len(lines)
-            txt = say(lang, f"لقيت {len(groups)} لابتوب. أرخصهم النهارده:\n", f"I found {len(groups)} laptops. Cheapest today:\n") + "\n".join(lines)
+            txt = say(lang, f"لقيت {len(groups)} لابتوب. أرخصهم النهارده:\n",
+                      f"I found {len(groups)} laptop{'' if len(groups) == 1 else 's'}. Cheapest today:\n") + "\n".join(lines)
             if more > 0:
                 txt += say(lang, f"\n… و{more} تانيين في صفحة اللابتوبات.", f"\n… and {more} more on the Laptops page.")
         out.update(answer=txt + use_note + note, offers=[card(o) for o in sorted(head, key=lambda o: o["price"])], rows=lines,
@@ -183,7 +191,9 @@ def answer_laptops(parsed, repo, context=None):
         cond = say(lang, f" من {egp(e['min_price'], lang)} لـ {egp(e['max_price'], lang)}", f" from {egp(e['min_price'], lang)} to {egp(e['max_price'], lang)}")
     elif e.get("max_price"):
         cond = say(lang, f" تحت {egp(e['max_price'], lang)}", f" under {egp(e['max_price'], lang)}")
-    txt = say(lang, f"لقيت {len(best)} لابتوب{cond}. أرخصهم:", f"I found {len(best)} laptops{cond}. Cheapest first:")
+    txt = say(lang, f"لقيت {len(best)} لابتوب{cond}. أرخصهم:", f"I found {len(best)} laptop{'' if len(best) == 1 else 's'}{cond}. Cheapest first:")
+    if set(parsed.get("tokens") or ()) & {"افضل", "احسن", "best", "a7sn", "afdal"}:
+        txt = say(lang, "بنرتّب بالسعر، مش بالجودة. ", "Sorted by price, not by quality. ") + txt
     for o in items[:5]:
         txt += f"\n• {laptop_name(o, lang)} — {egp(o['price'], lang)} ({STORE[o['source']][lang]})"
     out.update(answer=txt + use_note + note, offers=[card(o) for o in items])

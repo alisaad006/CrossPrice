@@ -9,9 +9,10 @@ export function NotFound() {
     <div className="container page not-found">
       <span className="code">{t('Error 404')}</span>
       <h1>{t('This page is not on the shelf')}</h1>
-      <p>{t('The link may be old, or the phone is no longer listed by either store. Search for it again or browse every phone we track today.')}</p>
+      <p>{t('The link may be old, or the product is no longer listed by either store. Search for it again or browse everything we track today.')}</p>
       <div className="actions">
         <Link className="button primary" to="/phones">{t('Browse all phones')} <ArrowRightIcon size={16} /></Link>
+        <Link className="button secondary" to="/laptops">{t('Browse laptops')} <ArrowRightIcon size={16} /></Link>
         <Link className="button secondary" to="/">{t('Back to home')}</Link>
       </div>
     </div>

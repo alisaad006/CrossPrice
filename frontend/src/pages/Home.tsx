@@ -1,4 +1,5 @@
 import { usePageTitle } from '../lib/usePageTitle';
+import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ArrowRightIcon, ArrowsLeftRightIcon, CheckCircleIcon, MagnifyingGlassIcon, ShoppingBagIcon, LightningIcon,
@@ -13,26 +14,31 @@ import type { ProductGroup } from '../types/product';
 import type { MarketDay } from '../types/insights';
 import { STORES, conditionLabel, formatPrice, storeLabel } from '../lib/utils';
 import { dateLocale, t } from '../lib/i18n';
+import { itemPath, listPath, type Kind } from '../lib/kind';
+import { useLaptops } from '../lib/useLaptops';
 
 const CTA = 'Find the lowest price';
 const num = (n: number) => new Intl.NumberFormat('en-US').format(n);
 const shortDay = (dt: string) => new Date(`${dt}T00:00:00`).toLocaleDateString(dateLocale(), { day: 'numeric', month: 'short' });
 
 export const FAQ: [string, string][] = [
-  ['Does CrossPrice sell phones?', 'No. CrossPrice only compares prices. When you pick an offer you go straight to Amazon.eg or Noon and buy there, under the store’s own delivery and warranty.'],
-  ['How fresh are the prices?', 'Noon is read every morning at 7:00 and Amazon.eg at 7:30 Cairo time. Every phone page shows the day its prices were read.'],
-  ['How do you know it is the same phone?', 'Two offers are compared only when the model, the storage and the condition all match. A 128GB phone is never compared with a 256GB one, and a refurbished phone is never compared with a new one.'],
-  ['Which brands do you cover?', 'Apple, Samsung, Xiaomi (with Redmi and Poco), Oppo, Huawei, Honor, Realme, Vivo and Infinix.'],
+  ['What does CrossPrice compare?', 'Phones and laptops. The same product on Amazon.eg and Noon, side by side, so you see which store is cheaper today.'],
+  ['Does CrossPrice sell anything?', 'No. CrossPrice only compares prices. When you pick an offer you go straight to Amazon.eg or Noon and buy there, under the store’s own delivery and warranty.'],
+  ['How fresh are the prices?', 'Noon is read every morning at 7:00 and Amazon.eg at 7:30 Cairo time. Every product page shows the day its prices were read.'],
+  ['How do you know it is the same product?', 'Two offers are compared only when the model, the storage and the condition all match, and for laptops the processor, graphics card and memory too. A 128GB phone is never compared with a 256GB one, and a refurbished laptop is never compared with a new one.'],
+  ['Which brands do you cover?', 'Phones: Apple, Samsung, Xiaomi (with Redmi and Poco), Oppo, Huawei, Honor, Realme, Vivo and Infinix. Laptops: Lenovo, HP, Dell, ASUS, Acer, Apple, MSI and more.'],
   ['Which stores do you compare?', 'Amazon.eg and Noon Egypt. Prices are in Egyptian pounds.'],
-  ['Why is a phone shown in one store only?', 'Some phones are only listed by one store on a given day. They still show their price, and the comparison appears when the other store lists them.'],
+  ['Why is a product shown in one store only?', 'Some products are only listed by one store on a given day. They still show their price, and the comparison appears when the other store lists them.'],
   ['Is the price final?', 'It is the listed price when we read it. Stores can change prices or stock during the day, so the price on the store page when you buy is the one that counts.'],
   ['Do I need an account?', 'No. CrossPrice is free and has no sign up. The only things saved are your light or dark theme and your language, in your own browser.'],
-  ['Can I ask in Arabic?', 'Yes. The assistant at the bottom right understands Arabic, English and Franco, for example “ارخص سامسونج a56”, and answers from the same daily prices.'],
+  ['Can I ask in Arabic?', 'Yes. The assistant at the bottom right understands Arabic, English and Franco, for example “ارخص سامسونج a56” or “لابتوب جيمنج تحت 40 ألف”, and answers from the same daily prices.'],
 ];
 
 /** Hero card: the biggest saving today, with the two prices drawn as bars so the gap is seen before it is read. */
 function LiveCard({ g }: { g: ProductGroup | null }) {
   if (!g) return <div className="glass-card live-card sk" aria-hidden="true" />;
+  const kind: Kind = g.kind ?? 'phones';
+  const name = kind === 'laptops' && !g.model.toLowerCase().startsWith(g.brand.toLowerCase()) ? `${g.brand} ${g.model}` : g.model;
   const max = Math.max(...STORES.map((s) => g.byStore[s]?.price ?? 0));
   return (
     <Reveal as="aside" className="glass-card live-card" aria-label={t('Biggest saving today')}>
@@ -40,9 +46,9 @@ function LiveCard({ g }: { g: ProductGroup | null }) {
         <span className="pill"><LightningIcon size={14} weight="fill" /> {t('Biggest saving today')}</span>
       </div>
       <div className="live-phone">
-        <div className="mini-photo"><PhoneImage src={g.imageUrl} alt="" /></div>
+        <div className="mini-photo"><PhoneImage src={g.imageUrl} alt="" laptop={kind === 'laptops'} /></div>
         <div>
-          <strong>{g.model}</strong>
+          <strong>{name}</strong>
           <small>{[g.storage, conditionLabel(g.condition)].filter(Boolean).join(' · ')}</small>
         </div>
       </div>
@@ -61,7 +67,7 @@ function LiveCard({ g }: { g: ProductGroup | null }) {
       </div>
       <div className="live-saving">
         <div><small>{t('You keep')}</small><strong className="hi">{formatPrice(g.savings)}</strong></div>
-        <Link className="button primary small" to={`/product/${encodeURIComponent(g.id)}`}>{t('Open')} <ArrowRightIcon size={16} /></Link>
+        <Link className="button primary small" to={itemPath(kind, g.id)}>{t('Open')} <ArrowRightIcon size={16} /></Link>
       </div>
     </Reveal>
   );
@@ -77,7 +83,7 @@ function WinRing({ day }: { day: MarketDay }) {
   const pct = Math.round(((leader === 'noon' ? day.noon_cheaper : day.amazon_cheaper) / total) * 100);
   return (
     <div className="ring-wrap">
-      <svg viewBox="0 0 120 120" className="ring" role="img" aria-label={t('{store} cheaper on {pct}% of phones sold by both', { store: storeLabel(leader), pct })}>
+      <svg viewBox="0 0 120 120" className="ring" role="img" aria-label={t('{store} cheaper on {pct}% of products sold by both', { store: storeLabel(leader), pct })}>
         <circle cx="60" cy="60" r={r} className="ring-track" />
         {parts.map(([color, n]) => {
           const len = (n / total) * c;
@@ -121,33 +127,73 @@ function GapBars({ days }: { days: MarketDay[] }) {
   );
 }
 
-export function Home({ groups, loading }: { groups: ProductGroup[]; loading: boolean }) {
+/** Phones' and laptops' market days added up per day (counts summed, the average gap weighted by products compared). */
+export function mergeDays(a: MarketDay[], b: MarketDay[]): MarketDay[] {
+  const by = new Map<string, MarketDay>();
+  for (const d of [...a, ...b]) {
+    const m = by.get(d.dt);
+    if (!m) { by.set(d.dt, { ...d }); continue; }
+    const gap = (m.avg_saving ?? 0) * m.compared + (d.avg_saving ?? 0) * d.compared;
+    const gapPct = (m.avg_saving_pct ?? 0) * m.compared + (d.avg_saving_pct ?? 0) * d.compared;
+    const compared = m.compared + d.compared;
+    by.set(d.dt, {
+      ...m, amazon_products: m.amazon_products + d.amazon_products, noon_products: m.noon_products + d.noon_products,
+      amazon_listings: m.amazon_listings + d.amazon_listings, noon_listings: m.noon_listings + d.noon_listings,
+      compared, noon_cheaper: m.noon_cheaper + d.noon_cheaper, amazon_cheaper: m.amazon_cheaper + d.amazon_cheaper,
+      same_price: m.same_price + d.same_price,
+      avg_saving: compared ? gap / compared : null, avg_saving_pct: compared ? gapPct / compared : null,
+    });
+  }
+  return [...by.values()].sort((x, y) => x.dt.localeCompare(y.dt));
+}
+
+export function Home({ groups: phones, loading: phonesLoading }: { groups: ProductGroup[]; loading: boolean }) {
   usePageTitle();
-  const insights = useInsights();
-  const matched = groups.filter((g) => g.onBothStores).sort((a, b) => b.savings - a.savings);
+  // the home page is for every product: phones (loaded by App) and laptops (loaded here, then kept)
+  const laptops = useLaptops();
+  const phoneInsights = useInsights('phones');
+  const laptopInsights = useInsights('laptops');
+  const groups = useMemo(() => [...phones, ...laptops.groups], [phones, laptops.groups]);
+  const loading = phonesLoading;
+  const bySaving = (list: ProductGroup[]) => list.filter((g) => g.onBothStores).sort((a, b) => b.savings - a.savings);
+  const matched = bySaving(groups);
   const featured = matched[0] ?? null;
-  const deals = [...matched, ...groups.filter((g) => !g.onBothStores)].slice(0, 4);
+  // the biggest savings: the best phones and the best laptops, taking turns, so both show
+  const deals = useMemo(() => {
+    const p = [...bySaving(phones), ...phones.filter((g) => !g.onBothStores)];
+    const l = [...bySaving(laptops.groups), ...laptops.groups.filter((g) => !g.onBothStores)];
+    const out: ProductGroup[] = [];
+    for (let i = 0; out.length < 4 && (i < p.length || i < l.length); i++) {
+      if (p[i]) out.push(p[i]);
+      if (l[i] && out.length < 4) out.push(l[i]);
+    }
+    return out;
+  }, [phones, laptops.groups]);
   const brands = Object.values(
-    groups.reduce<Record<string, { brand: string; phones: number }>>((acc, g) => {
-      (acc[g.brand] ??= { brand: g.brand, phones: 0 }).phones += 1;
+    groups.reduce<Record<string, { brand: string; n: number; phones: number; laptops: number }>>((acc, g) => {
+      const b = (acc[g.brand] ??= { brand: g.brand, n: 0, phones: 0, laptops: 0 });
+      b.n += 1;
+      if (g.kind === 'laptops') b.laptops += 1; else b.phones += 1;
       return acc;
     }, {}),
-  ).sort((a, b) => b.phones - a.phones);
-  const days = insights?.market_daily ?? [];
+  ).sort((a, b) => b.n - a.n);
+  const days = mergeDays(phoneInsights?.market_daily ?? [], laptopInsights?.market_daily ?? []);
   const today = days[days.length - 1];
   const lastWithBoth = [...days].reverse().find((d) => d.compared > 0);
   const listings = today ? today.amazon_listings + today.noon_listings : null;
-  const refurbished = groups.filter((g) => g.condition !== 'new').length;
-  const cheapest = groups.filter((g) => g.cheapest?.price != null).sort((a, b) => (a.cheapest?.price ?? 0) - (b.cheapest?.price ?? 0))[0];
+  const cheapest = (list: ProductGroup[]) =>
+    list.filter((g) => g.cheapest?.price != null && g.condition === 'new').sort((a, b) => (a.cheapest?.price ?? 0) - (b.cheapest?.price ?? 0))[0];
+  const cheapPhone = cheapest(phones);
+  const cheapLaptop = cheapest(laptops.groups);
 
   return (
     <>
       <section className="container hero glass-hero" aria-labelledby="hero-title">
         <div className="hero-content">
           <span className="pill"><i className="live-dot" aria-hidden="true" />{t('Updated this morning')}</span>
-          <h1 id="hero-title" className="hero-title">{t('Same phone.')}<br />{t('Lower price.')}</h1>
-          <p className="hero-sub">{t('Amazon.eg and Noon, side by side, every morning.')}</p>
-          <SearchBar cta={t(CTA)} />
+          <h1 id="hero-title" className="hero-title">{t('Same product.')}<br />{t('Lower price.')}</h1>
+          <p className="hero-sub">{t('Phones and laptops on Amazon.eg and Noon, side by side, every morning.')}</p>
+          <SearchBar cta={t(CTA)} kind="any" />
           <div className="stat-row">
             <div className="glass-card stat"><strong>{listings != null ? num(listings) : '—'}</strong><small>{t('listings today')}</small></div>
             <div className="glass-card stat"><strong>{brands.length || '—'}</strong><small>{t(brands.length === 1 ? 'brand' : 'brands')}</small></div>
@@ -162,7 +208,7 @@ export function Home({ groups, loading }: { groups: ProductGroup[]; loading: boo
           <h2 id="how-title" className="section-title">{t('How it works')}</h2>
           <ol className="steps glass-steps">
             {([
-              ['Search', 'Type the phone', MagnifyingGlassIcon],
+              ['Search', 'Type a phone or a laptop', MagnifyingGlassIcon],
               ['Compare', 'Both stores, side by side', ArrowsLeftRightIcon],
               ['Buy', 'At the lower price', ShoppingBagIcon],
             ] as const).map(([title, b, Icon], i) => (
@@ -185,29 +231,33 @@ export function Home({ groups, loading }: { groups: ProductGroup[]; loading: boo
             <article className="glass-card tile tile-ring">
               <h3>{t('Who is cheaper')}</h3>
               {lastWithBoth ? <WinRing day={lastWithBoth} /> : <div className="sk" style={{ height: 140 }} />}
-              <small className="tile-foot">{lastWithBoth ? t('{n} phones on both stores', { n: lastWithBoth.compared }) : ''}</small>
+              <small className="tile-foot">{lastWithBoth ? t('{n} products on both stores', { n: lastWithBoth.compared }) : ''}</small>
             </article>
             <article className="glass-card tile tile-bars">
               <h3>{t('Average gap')}</h3>
               {days.length ? <GapBars days={days} /> : <div className="sk" style={{ height: 140 }} />}
-              <small className="tile-foot">{t('same phone, per day')}</small>
+              <small className="tile-foot">{t('same product, per day')}</small>
             </article>
-            <Link className="glass-card tile tile-num tile-link" to={cheapest ? `/product/${encodeURIComponent(cheapest.id)}` : '/phones'}>
-              <h3>{t('Cheapest phone')}</h3>
-              <strong className="big hi">{cheapest?.cheapest ? formatPrice(cheapest.cheapest.price) : '—'}</strong>
-              <small className="tile-foot">{cheapest ? `${cheapest.model} ${cheapest.storage ?? ''}` : ''}</small>
-            </Link>
             <article className="glass-card tile tile-num">
-              <h3>{t('Phones tracked')}</h3>
+              <h3>{t('Cheapest new')}</h3>
+              <Link className="cheap-line" to={cheapPhone ? itemPath('phones', cheapPhone.id) : '/phones'}>
+                <small>{t('Phone')}</small><strong className="hi">{cheapPhone?.cheapest ? formatPrice(cheapPhone.cheapest.price) : '—'}</strong>
+              </Link>
+              <Link className="cheap-line" to={cheapLaptop ? itemPath('laptops', cheapLaptop.id) : '/laptops'}>
+                <small>{t('Laptop')}</small><strong className="hi">{cheapLaptop?.cheapest ? formatPrice(cheapLaptop.cheapest.price) : '—'}</strong>
+              </Link>
+            </article>
+            <article className="glass-card tile tile-num">
+              <h3>{t('Products tracked')}</h3>
               <strong className="big">{groups.length ? num(groups.length) : '—'}</strong>
-              <small className="tile-foot">{refurbished ? t('{n} refurbished or used', { n: num(refurbished) }) : ''}</small>
+              <small className="tile-foot">{groups.length ? t('{p} phones · {l} laptops', { p: num(phones.length), l: num(laptops.groups.length) }) : ''}</small>
             </article>
             <article className="glass-card tile tile-brands">
               <h3>{t('Brands')}</h3>
               <div className="chip-cloud">
                 {brands.map((b) => (
-                  <Link key={b.brand} className="chip" to={`/phones?brand=${encodeURIComponent(b.brand)}`}>
-                    {b.brand} <b>{b.phones}</b>
+                  <Link key={b.brand} className="chip" to={`${listPath(b.laptops > b.phones ? 'laptops' : 'phones')}?brand=${encodeURIComponent(b.brand)}`}>
+                    {b.brand} <b>{b.n}</b>
                   </Link>
                 ))}
               </div>
@@ -216,7 +266,7 @@ export function Home({ groups, loading }: { groups: ProductGroup[]; loading: boo
         </Reveal>
       </div>
 
-      <TaglineReveal lines={[t('Same phone. Same storage.'), t('Only the price changes.')]} />
+      <TaglineReveal lines={[t('Same product. Same specs.'), t('Only the price changes.')]} />
 
       <div className="container">
         <Reveal as="section" className="section" aria-labelledby="deals-title">
@@ -245,7 +295,7 @@ export function Home({ groups, loading }: { groups: ProductGroup[]; loading: boo
 
         <Reveal as="section" className="glass-card final-cta" aria-labelledby="cta-title">
           <h2 id="cta-title">{t('Check before you buy')}</h2>
-          <SearchBar cta={t(CTA)} />
+          <SearchBar cta={t(CTA)} kind="any" />
           <div className="assurances">
             <span><CheckCircleIcon size={16} weight="fill" />{t('Free')}</span>
             <span><CheckCircleIcon size={16} weight="fill" />{t('No account')}</span>

@@ -43,8 +43,8 @@ export const productProvider = {
       return {
         intent: 'other', lang: ar ? 'ar' : 'en', offers: [], rows: [], history: [],
         answer: ar
-          ? 'المساعد بيرد من أسعار النهارده، وهي مش متاحة دلوقتي. تقدر تدور على الموبايل من خانة البحث وتقارن السعرين على طول.'
-          : 'The assistant answers from today\u2019s prices, which are not available right now. You can still search for a phone and compare both stores.',
+          ? 'المساعد بيرد من أسعار النهارده، وهي مش متاحة دلوقتي. تقدر تدور على الموبايل أو اللابتوب من خانة البحث وتقارن السعرين على طول.'
+          : 'The assistant answers from today\u2019s prices, which are not available right now. You can still search for a phone or a laptop and compare both stores.',
       };
     }
     const params = new URLSearchParams({ q: question });
@@ -56,14 +56,14 @@ export const productProvider = {
   },
 
   /** Market insights from the warehouse. In mock mode: demo numbers built from the mock offers. */
-  async getInsights(): Promise<Insights> {
-    if (!isApiMode) return (await import('./mockInsights')).demoInsights();
-    return request<Insights>('/insights');
+  async getInsights(kind: Kind = 'phones'): Promise<Insights> {
+    if (!isApiMode) return (await import('./mockInsights')).demoInsights(kind);
+    return request<Insights>(kind === 'laptops' ? '/insights?category=laptops' : '/insights');
   },
 
-  async getPipeline(): Promise<Pipeline> {
+  async getPipeline(kind: Kind = 'phones'): Promise<Pipeline> {
     if (!isApiMode) return (await import('./mockInsights')).demoPipeline();
-    return request<Pipeline>('/insights/pipeline');
+    return request<Pipeline>(kind === 'laptops' ? '/insights/pipeline?category=laptops' : '/insights/pipeline');
   },
 
   async health(): Promise<{ status: string }> {

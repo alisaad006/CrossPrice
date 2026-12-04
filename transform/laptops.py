@@ -105,8 +105,10 @@ def cpu(title: str):
         return f"Core Ultra {m.group(1).upper()}" + (f" {m.group(2).upper()}" if m.group(2) else "")
     # Intel Core i5-13420H, i7 13620H, Ci5-1135G7, Core i7-1185G7
     m = re.search(r"(?i)\b(?:core\s*|c)?i\s*([3579])\s*[- ]?\s*(\d{4,5}(?:[a-z]\d|[a-z]{0,2}))\b", t)
-    if m:
+    if m and _real_intel_number(m.group(2), t):
         return f"Core i{m.group(1)}-{m.group(2).upper()}"
+    if m:                                       # "Core i7 3050" (the RTX 3050), "i7-85120D": keep only "Core i7"
+        return f"Core i{m.group(1)}"
     # Intel Core 5 120U, Core 7 350, Core 9-270H, "Core 5 Processor 210H" (2024+ names)
     m = re.search(r"(?i)\bcore\s*([3579])\s*(?:processor\s*)?[- ]?\s*(\d{3}[a-z]{0,2})\b", t)
     if m:
@@ -161,11 +163,38 @@ def cpu(title: str):
     return None
 
 
+def _real_intel_number(num: str, title: str) -> bool:
+    """A Core iN model number: 4 digits from gen 2 to 9 (8250U) or 5 digits from gen 10 to 14 (13420H), and not the
+    number of the graphics card written next to it ("Core i7 3050 RTX")."""
+    digits = re.match(r"\d+", num).group(0)
+    if len(digits) == 5 and not 10 <= int(digits[:2]) <= 14:
+        return False
+    if len(digits) == 4 and (digits[0] == "0" or (digits[0] == "1" and not 10 <= int(digits[:2]) <= 14)):
+        return False                            # 1145G7, 1235U are gen 11 / 12 with 4 digits
+    card = gpu(title)
+    return not (card and re.sub(r"\D", "", card) == digits)
+
+
+def intel_generation(chip):
+    """8 for 'Core i5-8250U', 13 for 'Core i7-13650HX'; None for anything else."""
+    m = re.match(r"Core i[3579]-(\d+)", chip or "")
+    if not m:
+        return None
+    d = m.group(1)
+    return int(d[:2]) if len(d) == 5 or d[0] == "1" else int(d[0])
+
+
+OLD_INTEL_GENERATION = 8     # no shop sells a new laptop with an 8th-gen (2017) or older Core i: it is refurbished
+
+
 def gpu(title: str):
     """A dedicated graphics card ('RTX 4050', 'RTX A1000', 'Quadro T2000', 'RX 7600S'); None = integrated."""
     m = re.search(r"(?i)\brtx\s*(a?\d{3,4})\b", title)
     if m:
         return f"RTX {m.group(1).upper()}"
+    m = re.search(r"(?i)\b([2-5]0[5-9]0)\s*(?:ti\s*)?rtx\b", title)          # "3050 RTX"
+    if m:
+        return f"RTX {m.group(1)}"
     m = re.search(r"(?i)\bgtx\s*(\d{3,4})\b", title)
     if m:
         return f"GTX {m.group(1)}"
@@ -180,6 +209,9 @@ def gpu(title: str):
 
 def ram_gb(title: str):
     t = title
+    # a graphics card's memory is not the laptop's: "RTX 4050 6GB", "GeForce RTX 3050 4GB RAM" (sellers write that)
+    t = re.sub(r"(?i)\b(?:rtx|gtx|geforce|nvidia|radeon|rx|quadro|graphics?|vga|gpu)\b[^,|/]{0,14}?\b\d{1,2}\s?gb\b(\s*(?:g?ddr\d\w*|vram|ram|memory|graphics?))?",
+               " ", t)
     pats = [
         r"(?i)\b(?:ram|memory)\s*[:\-]?\s*(\d{1,3})\s?gb\b",                                 # "RAM 32 GB"
         r"(?i)\b(\d{1,3})\s?gb\b[^,|/\d]{0,12}?\b(?:ram|memory|unified)\b",                    # "16GB RAM", "16GB LPDDR5x RAM"
@@ -249,15 +281,29 @@ def series(title: str, brand):
     return None
 
 
+# series names only one maker uses: when a title names one of these and another brand ("HP Latitude 5420"),
+# the series is right and the brand is the seller's mistake
+FAMILY_BRAND = {"Latitude": "Dell", "Inspiron": "Dell", "Vostro": "Dell", "XPS": "Dell", "Precision": "Dell",
+                "Alienware": "Dell", "ThinkPad": "Lenovo", "ThinkBook": "Lenovo", "IdeaPad": "Lenovo", "Legion": "Lenovo",
+                "LOQ": "Lenovo", "Vivobook": "ASUS", "Zenbook": "ASUS", "ROG": "ASUS", "TUF": "ASUS", "ExpertBook": "ASUS",
+                "Victus": "HP", "Omen": "HP", "Pavilion": "HP", "EliteBook": "HP", "ProBook": "HP", "ZBook": "HP",
+                "OmniBook": "HP", "Nitro": "Acer", "Predator": "Acer", "Aspire": "Acer", "TravelMate": "Acer",
+                "Extensa": "Acer", "MateBook": "Huawei", "MagicBook": "Honor", "Katana": "MSI", "Cyborg": "MSI",
+                "LifeBook": "Fujitsu"}
+
+
 def parse_laptop_title(title) -> dict:
     """Same keys as cleaning.parse_title (color is filled by the caller)."""
     title = _norm(title) if isinstance(title, str) else ""
     low = title.lower()
     brand = laptop_brand(title)
+    fam = family(title, brand)
+    if fam in FAMILY_BRAND:
+        brand = FAMILY_BRAND[fam]
     chip, card, ram = cpu(title), gpu(title), ram_gb(title)
     model = None
     if chip and ram:
-        model = " ".join(x for x in (family(title, brand), chip, card, f"{ram}GB RAM") if x)
+        model = " ".join(x for x in (fam, chip, card, f"{ram}GB RAM") if x)
     gb = storage_gb(title)
     label = (f"{gb // 1024}TB" if gb and gb >= 1024 and gb % 1024 == 0 else f"{gb}GB") if gb else None
     if re.search(r"\b(refurbished|renewed)\b", low):
@@ -266,5 +312,8 @@ def parse_laptop_title(title) -> dict:
         condition = "Used"
     else:
         condition = "New"
+    gen = intel_generation(chip)
+    if condition == "New" and gen and gen <= OLD_INTEL_GENERATION:
+        condition = "Refurbished"
     return {"brand": brand, "model": model, "storage": label, "storage_gb": gb, "color": None, "sim_type": None,
             "version": series(title, brand), "condition": condition}

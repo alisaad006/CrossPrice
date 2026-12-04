@@ -12,7 +12,12 @@ const p = (model: string, storage_gb: number, condition: Condition = 'new') => (
   brand: model.startsWith('Galaxy') ? 'Samsung' : model.startsWith('Redmi') ? 'Xiaomi' : 'Apple', model, storage: storage_gb >= 1024 ? `${storage_gb / 1024}TB` : `${storage_gb}GB`, storage_gb, condition,
 });
 
-export function demoInsights(): Insights {
+export function demoInsights(kind: 'phones' | 'laptops' = 'phones'): Insights {
+  if (kind === 'laptops') {
+    // laptops get the insights that do not assume phones (as the API does); the laptop charts come from the offers
+    const d = demoInsights('phones');
+    return { ...d, generation_index: null, storage_ladder: null, price_bands: null, color_premium: null, price_moves: [], condition_gap: [], competition: [], brand_summary: [], missing: [] };
+  }
   const market_daily: MarketDay[] = DAYS.map((dt, i) => {
     const compared = 12 + (i % 3);
     const noon = 6 + ((i * 5) % 4);

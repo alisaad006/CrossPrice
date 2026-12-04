@@ -6,8 +6,8 @@ import { t } from '../lib/i18n';
 
 const PIPELINE: [string, string][] = [
   ['Read', 'Noon at 7:00, Amazon.eg at 7:30'],
-  ['Clean', 'Not a phone, no price? Set aside'],
-  ['Match', 'Same model, storage and condition'],
+  ['Clean', 'Not a phone or laptop, no price? Set aside'],
+  ['Match', 'Same model, specs and condition'],
   ['Show', 'The lower price, everywhere'],
 ];
 
@@ -16,7 +16,7 @@ export function About() {
   return (
     <div className="container page about-page">
       <section className="about-hero">
-        <h1>{t('Phone prices in Egypt,')}<br />{t('side by side')}</h1>
+        <h1>{t('Phone and laptop prices in Egypt,')}<br />{t('side by side')}</h1>
         <p>{t('Amazon.eg vs Noon, every morning. Free, no account, nothing to sell.')}</p>
       </section>
 
@@ -43,11 +43,11 @@ export function About() {
           <h2>{t('Stores we compare')}</h2>
           <div className="store-row"><i className="store-dot amazon" />{t('Amazon.eg')} <small>{t('New, refurbished and used')}</small></div>
           <div className="store-row"><i className="store-dot noon" />{t('Noon')} <small>{t('New, refurbished and used')}</small></div>
-          <p className="muted" style={{ marginTop: 'var(--s-200)' }}>{t('Brands: Apple, Samsung, Xiaomi, Oppo, Huawei, Honor, Realme, Vivo and Infinix.')}</p>
+          <p className="muted" style={{ marginTop: 'var(--s-200)' }}>{t('Phones: Apple, Samsung, Xiaomi, Oppo, Huawei, Honor, Realme, Vivo and Infinix.')}<br />{t('Laptops: Lenovo, HP, Dell, ASUS, Acer, Apple, MSI and more.')}</p>
         </div>
         <div className="surface">
           <h2>{t('What we promise')}</h2>
-          {['Free to use, no account needed', 'Prices read every morning', 'Same model, storage and condition only', 'Links go straight to the store'].map((x) => (
+          {['Free to use, no account needed', 'Prices read every morning', 'Same model, specs and condition only', 'Links go straight to the store'].map((x) => (
             <div className="check-item" key={x}><CheckCircleIcon size={16} weight="fill" />{t(x)}</div>
           ))}
         </div>
@@ -55,7 +55,7 @@ export function About() {
 
       <Reveal as="section" id="contact" className="surface section">
         <h2>{t('Found a wrong price or match?')}</h2>
-        <p>{t('Titles on store pages can be messy, so a phone can be read wrong now and then. Report it on the project page with the link to the listing and we will fix the rule.')}</p>
+        <p>{t('Titles on store pages can be messy, so a product can be read wrong now and then. Report it on the project page with the link to the listing and we will fix the rule.')}</p>
         <a className="button secondary" style={{ marginTop: 'var(--s-200)' }} href="https://github.com/alisaad006/CrossPrice/issues" target="_blank" rel="noopener noreferrer">
           <GithubLogoIcon size={18} /> {t('Report it on GitHub')}
         </a>

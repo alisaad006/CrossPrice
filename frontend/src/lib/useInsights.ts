@@ -1,17 +1,19 @@
 import { useEffect, useState } from 'react';
 import { productProvider } from './api';
 import type { Insights } from '../types/insights';
+import type { Kind } from './kind';
 
-let cache: Promise<Insights> | null = null;
+const cache: Partial<Record<Kind, Promise<Insights>>> = {};
 
-/** /api/insights, fetched once per page load and shared (home hero, benefits and the market strip). */
-export function useInsights(): Insights | null {
+/** /api/insights[?category=laptops], fetched once per page load per category and shared (home page, Insights). */
+export function useInsights(kind: Kind = 'phones'): Insights | null {
   const [data, setData] = useState<Insights | null>(null);
   useEffect(() => {
     let alive = true;
-    cache ??= productProvider.getInsights();
-    cache.then((d) => { if (alive) setData(d); }).catch(() => { cache = null; });
+    setData(null);
+    const p = (cache[kind] ??= productProvider.getInsights(kind));
+    p.then((d) => { if (alive) setData(d); }).catch(() => { delete cache[kind]; });
     return () => { alive = false; };
-  }, []);
+  }, [kind]);
   return data;
 }

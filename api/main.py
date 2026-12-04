@@ -6,7 +6,7 @@ Endpoints and response shapes: docs/api_contract.md
 """
 import logging
 
-from fastapi import APIRouter, Depends, FastAPI, HTTPException, Path, Query
+from fastapi import APIRouter, Depends, FastAPI, HTTPException, Path, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
@@ -25,6 +25,30 @@ class UTF8JSON(JSONResponse):
     media_type = "application/json; charset=utf-8"
 
 
+class RateLimiter:
+    """At most `per_minute` /ask calls per client in any 60 seconds (in memory; the assistant is the only
+    endpoint that does real work per call). 4 Dec 2026."""
+
+    def __init__(self, per_minute: int):
+        import collections
+        import threading
+        self.per_minute, self.hits, self.lock = per_minute, collections.defaultdict(collections.deque), threading.Lock()
+
+    def allow(self, client: str) -> bool:
+        import time
+        now = time.monotonic()
+        with self.lock:
+            q = self.hits[client]
+            while q and now - q[0] > 60:
+                q.popleft()
+            if len(q) >= self.per_minute:
+                return False
+            q.append(now)
+            if len(self.hits) > 10000:
+                self.hits.clear()
+            return True
+
+
 class DataSourceError(Exception):
     """Trino or the Gold tables could not be reached."""
 
@@ -40,6 +64,7 @@ def create_app(repo: GoldRepository | None = None, settings: Settings | None = N
         laptops = GoldRepository(cached(trino_query(settings, settings.laptops_schema), settings.cache_seconds),
                                  settings.data_from)
     repos = {"mobiles": repo, "laptops": laptops}
+    limiter = RateLimiter(settings.ask_per_minute)
 
     app = FastAPI(title="CrossPrice API", version="1.0.0",
                   description="Phone and laptop prices from Amazon.eg and Noon, compared.",
@@ -52,9 +77,9 @@ def create_app(repo: GoldRepository | None = None, settings: Settings | None = N
     async def _source_down(_, exc):
         return JSONResponse(status_code=503, content={"detail": "Prices are temporarily unavailable."})
 
-    def get_repo(category: str = Query("mobiles", pattern="^(mobiles|laptops)$",
-                                         description="mobiles (default) or laptops")) -> GoldRepository:
-        return repos[category]
+    def get_repo(category: str = Query("mobiles", pattern="(?i)^(mobiles|laptops)$",
+                                         description="mobiles (default) or laptops (any letter case)")) -> GoldRepository:
+        return repos[category.lower()]
 
     def safe(call, *args):
         try:
@@ -115,16 +140,19 @@ def create_app(repo: GoldRepository | None = None, settings: Settings | None = N
         return safe(rp.pipeline)
 
     @r.get("/ask")
-    def ask(q: str = Query(..., min_length=1, max_length=200, description="question in Arabic, English or Franco"),
+    def ask(request: Request, q: str = Query(..., min_length=1, max_length=200, description="question in Arabic, English or Franco"),
             model: str | None = Query(None, max_length=80, description="phone or laptop from the previous answer (follow-ups)"),
             storage_gb: int | None = Query(None, ge=16, le=4096),
             condition: str | None = Query(None, pattern="^(new|used|refurbished)$"),
-            category: str | None = Query(None, pattern="^(mobiles|laptops)$",
+            category: str | None = Query(None, pattern="(?i)^(mobiles|laptops)$",
                                          description="category of the previous answer (follow-up questions)")):
         """Ask in your own words: the CrossPrice assistant (a model trained from scratch) answers from today's prices,
         about phones or laptops (it decides which; a laptop question is answered from gold_laptops)."""
         from api.assistant import nlu
         from api.assistant.answer import answer
+        if not limiter.allow(request.client.host if request.client else "?"):
+            raise HTTPException(status_code=429, detail="Too many questions; try again in a minute.")
+        category = category.lower() if category else None
         try:
             parsed = nlu.parse(q, context_category=category)
         except FileNotFoundError:

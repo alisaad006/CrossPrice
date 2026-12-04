@@ -40,7 +40,7 @@ export function Terms() {
       <header className="legal-head">
         <small className="breadcrumb"><Link to="/">{t('Home')}</Link> / {t('Terms of use')}</small>
         <h1>{t('Terms of use')}</h1>
-        <p>{t('CrossPrice is a free comparison tool. It does not sell phones and is not part of Amazon.eg or Noon.')}</p>
+        <p>{t('CrossPrice is a free comparison tool. It does not sell phones or laptops and is not part of Amazon.eg or Noon.')}</p>
       </header>
       <article className="legal">
         <p>{t('Last updated {date}.', { date: t(UPDATED) })}</p>

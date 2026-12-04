@@ -70,6 +70,8 @@ export interface ProductGroup {
   /** Difference between the two stores' lowest prices; 0 unless onBothStores. */
   savings: number;
   updatedAt: string | null;
+  /** Set on laptops (useLaptops), so a list that mixes both links each card to the right page. */
+  kind?: 'phones' | 'laptops';
 }
 
 export interface PricePoint {

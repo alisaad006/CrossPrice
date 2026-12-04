@@ -83,8 +83,8 @@ export function Layout() {
           >
             {dark ? <SunIcon size={18} /> : <MoonIcon size={18} />}
           </button>
-          <Link className="button primary nav-cta" to="/phones">
-            {t('Find a phone')} <ArrowRightIcon size={16} />
+          <Link className="button primary nav-cta" to="/compare">
+            {t('Compare prices')} <ArrowRightIcon size={16} />
           </Link>
           <button
             className="icon-button mobile-menu"
@@ -105,7 +105,7 @@ export function Layout() {
           <NavLink key={to} to={to} end={to === '/'} tabIndex={menu ? 0 : -1}
             style={{ transitionDelay: menu ? `${Math.min(i * 60, 400)}ms` : '0ms' }}>{label}</NavLink>
         ))}
-        <Link className="button primary" to="/phones" tabIndex={menu ? 0 : -1}>{t('Find a phone')} <ArrowRightIcon size={16} /></Link>
+        <Link className="button primary" to="/compare" tabIndex={menu ? 0 : -1}>{t('Compare prices')} <ArrowRightIcon size={16} /></Link>
       </nav>
 
       <main id="main" tabIndex={-1}>
@@ -116,7 +116,7 @@ export function Layout() {
         <div className="footer-main">
           <div>
             <Brand word />
-            <p>{t('Compares the same phone on Amazon.eg and Noon every morning, so you buy at the lower price.')}</p>
+            <p>{t('Compares the same phone or laptop on Amazon.eg and Noon every morning, so you buy at the lower price.')}</p>
           </div>
           <nav aria-label={t('Shop')}>
             <strong>{t('Shop')}</strong>
@@ -124,6 +124,7 @@ export function Layout() {
             <Link to="/laptops">{t('All laptops')}</Link>
             <Link to="/compare">{t('Compare prices')}</Link>
             <Link to="/phones?condition=refurbished">{t('Refurbished phones')}</Link>
+            <Link to="/laptops?condition=refurbished">{t('Refurbished laptops')}</Link>
             <Link to="/insights">{t('Market insights')}</Link>
           </nav>
           <nav aria-label={t('Company')}>

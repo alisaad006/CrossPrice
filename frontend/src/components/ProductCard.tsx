@@ -6,7 +6,8 @@ import { PhoneImage } from './PhoneImage';
 import { t } from '../lib/i18n';
 import { itemPath, type Kind } from '../lib/kind';
 
-export function ProductCard({ group, kind = 'phones' }: { group: ProductGroup; kind?: Kind }) {
+export function ProductCard({ group, kind: asked }: { group: ProductGroup; kind?: Kind }) {
+  const kind: Kind = asked ?? group.kind ?? 'phones';
   const best = group.cheapest;
   const href = itemPath(kind, group.id);
   // laptop models are "family + processor + memory": the brand in front says whose laptop it is

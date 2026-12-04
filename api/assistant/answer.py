@@ -47,7 +47,13 @@ def resolve_model(e, offers):
     if not e.get("model"):
         return
     want = model_key(e["model"])
-    names = {o["model"] for o in offers if o.get("model")}
+    # brand-aware (4 Dec 2026): model_key drops brand words, so "iPhone 16" and "Realme 16" both read ['16'];
+    # only names of the asked brand are candidates, and the choice is sorted (never a random set order)
+    brand = (e.get("brand") or "").lower()
+    names = sorted({o["model"] for o in offers if o.get("model") and (not brand or (o.get("brand") or "").lower() == brand)})
+    if e["model"] in names:
+        e["exact_model"] = True
+        return
     same = [m for m in names if model_key(m) == want]
     if same:
         e["model"], e["exact_model"] = same[0], True
@@ -105,6 +111,9 @@ def relaxed_note(relaxed, lang):
 def answer(parsed, repo, context=None):
     """`repo`: the GoldRepository of the question's category (parsed["category"]: the API passes the laptops one
     for a laptop question)."""
+    special = special_answer(parsed)
+    if special:
+        return special
     if parsed.get("category") == "laptops":
         from .answer_laptops import answer_laptops
         return answer_laptops(parsed, repo, context)
@@ -117,8 +126,13 @@ def answer(parsed, repo, context=None):
     # a bare phone name ("iPhone 15 Pro 256GB") is a price question
     if parsed["confidence"] < 0.6 and e.get("model") and intent not in NEEDS_MODEL:
         intent = "price"
-    out = {"intent": intent, "confidence": parsed["confidence"], "entities": e, "lang": lang, "offers": [], "rows": [], "history": []}
+    out = {"intent": intent, "confidence": parsed["confidence"], "entities": e, "lang": lang, "offers": [], "rows": [], "history": [],
+           "category": "mobiles"}
 
+    if e.get("unknown_model") and not e.get("model"):
+        out["answer"] = say(lang, f"مالقيتش «{iso(e['unknown_model'], lang)}» في أسعار النهارده. اتأكد من اسم الموديل، أو اسأل عن الماركة كلها (مثلًا: أرخص آيفون).",
+                            f"I couldn't find “{e['unknown_model']}” in today's prices. Check the model name, or ask about the whole brand (e.g. cheapest iPhone).")
+        return out
     if e.get("unsupported_brand") and not e.get("model"):
         out.update(intent="other", answer=say(lang, f"الماركة دي مش عندنا لسه. بنقارن أمازون ونون لـ {iso(BRANDS_SOLD, lang)}.",
                                                 f"We don't cover that brand yet. CrossPrice compares Amazon.eg and Noon for {BRANDS_SOLD}."))
@@ -158,7 +172,9 @@ def answer(parsed, repo, context=None):
         other = next((o for o in offers if o["product_key"] == best["product_key"] and o["source"] != best["source"]), None)
         txt = say(lang, f"أرخص {phone_name(best, lang)}: {egp(best['price'], lang)} في {STORE[best['source']]['ar']}",
                   f"Cheapest {phone_name(best, lang)}: {egp(best['price'], lang)} on {STORE[best['source']]['en']}")
-        if other:
+        if other and other["price"] == best["price"]:
+            txt += say(lang, f"، ونفس السعر في {STORE[other['source']]['ar']}.", f"; {STORE[other['source']]['en']} has the same price.")
+        elif other:
             diff = other["price"] - best["price"]
             txt += say(lang, f"، وفي {STORE[other['source']]['ar']} بـ {egp(other['price'], lang)} — يعني توفّر {egp(diff, lang)}.",
                        f"; {STORE[other['source']]['en']} has it for {egp(other['price'], lang)} — you save {egp(diff, lang)}.")
@@ -223,7 +239,9 @@ def answer(parsed, repo, context=None):
         if o["product_key"] not in best: best[o["product_key"]] = o
     items = list(best.values())[:8]
     cond = e.get("max_price") and say(lang, f" تحت {egp(e['max_price'], lang)}", f" under {egp(e['max_price'], lang)}") or ""
-    txt = say(lang, f"لقيت {len(best)} موبايل{cond}. أرخصهم:", f"I found {len(best)} phones{cond}. Cheapest first:")
+    txt = say(lang, f"لقيت {len(best)} موبايل{cond}. أرخصهم:", f"I found {len(best)} phone{'' if len(best) == 1 else 's'}{cond}. Cheapest first:")
+    if set(parsed.get("tokens") or ()) & {"افضل", "احسن", "best", "a7sn", "afdal"}:
+        txt = say(lang, "بنرتّب بالسعر، مش بالجودة. ", "Sorted by price, not by quality. ") + txt
     for o in items[:5]:
         txt += f"\n• {phone_name(o, lang)} — {egp(o['price'], lang)} ({STORE[o['source']][lang]})"
     out.update(answer=txt + note, offers=[card(o) for o in items])
@@ -248,7 +266,33 @@ def _deals(out, repo, e, lang):
 
 def _ctx(o):
     return {"model": o["model"], "exact_model": True, "brand": o.get("brand"), "storage_gb": o.get("storage_gb"),
-            "condition": o.get("condition")}
+            "condition": o.get("condition"), "category": "mobiles"}
+
+
+PRODUCT_NAMES = {"tablet": ("التابلت", "tablets"), "headphones": ("السماعات", "headphones"), "watch": ("الساعات", "watches"),
+                 "tv": ("الشاشات والتلفزيونات", "TVs and monitors"), "accessory": ("الإكسسوارات", "accessories"),
+                 "console": ("أجهزة الألعاب", "game consoles"), "camera": ("الكاميرات", "cameras")}
+
+
+def special_answer(parsed):
+    """Thanks / a product we do not cover / words the assistant was not trained on (nlu._special)."""
+    kind, lang = parsed.get("special"), parsed["lang"]
+    if not kind:
+        return None
+    out = {"intent": "other", "confidence": parsed["confidence"], "entities": parsed["entities"], "lang": lang, "offers": [],
+           "rows": [], "history": [], "category": parsed.get("category", "mobiles")}
+    if kind == "thanks":
+        out["answer"] = say(lang, "العفو! لو عايز تقارن سعر موبايل أو لابتوب تاني، اسألني.", "You're welcome! Ask me about any other phone or laptop.")
+    elif kind == "unsupported_product":
+        ar, en = PRODUCT_NAMES.get(parsed["entities"].get("unsupported_product"), ("المنتج ده", "that product"))
+        out["answer"] = say(lang, f"لسه مش بنقارن أسعار {ar}. CrossPrice بيقارن الموبايلات واللابتوبات بين أمازون ونون.",
+                            f"We don't compare {en} yet. CrossPrice compares phones and laptops on Amazon.eg and Noon.")
+        out["suggestions"] = suggestions(lang)
+    else:
+        out["answer"] = say(lang, "مافهمتش السؤال. اسألني عن موبايل أو لابتوب، مثلًا: «أرخص آيفون 16» أو «لابتوب جيمنج تحت 40 ألف».",
+                            "I didn't understand that. Ask about a phone or a laptop, e.g. “cheapest iPhone 16” or “gaming laptop under 40k”.")
+        out["suggestions"] = suggestions(lang)
+    return out
 
 
 def suggestions(lang):

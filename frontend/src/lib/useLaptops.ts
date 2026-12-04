@@ -7,11 +7,15 @@ import type { Offer, ProductGroup } from '../types/product';
 let cache: Offer[] | null = null;
 let pending: Promise<Offer[]> | null = null;
 
-export function useLaptops(): { groups: ProductGroup[]; loading: boolean; failed: boolean } {
+export function useLaptops(enabled = true): { groups: ProductGroup[]; loading: boolean; failed: boolean } {
   const [offers, setOffers] = useState<Offer[] | null>(cache);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
-    if (cache) return undefined;
+    if (!enabled) return undefined;
+    if (cache) {
+      setOffers(cache);           // loaded meanwhile by another page
+      return undefined;
+    }
     let alive = true;
     pending ??= productProvider.getOffers('laptops');
     pending
@@ -27,7 +31,7 @@ export function useLaptops(): { groups: ProductGroup[]; loading: boolean; failed
     return () => {
       alive = false;
     };
-  }, []);
-  const groups = useMemo(() => groupOffers(offers ?? []), [offers]);
+  }, [enabled]);
+  const groups = useMemo(() => groupOffers(offers ?? []).map((g) => ({ ...g, kind: 'laptops' as const })), [offers]);
   return { groups, loading: offers == null && !failed, failed };
 }

@@ -57,6 +57,9 @@ def main(path: str) -> None:
         print(f"laptops skipped: {exc}")
     with open(path, "w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False, separators=(",", ":"), default=str)
+    # one line deploy_bot.ps1 -IfChanged compares with the last deploy (both categories' newest day)
+    with open(path + ".version", "w", encoding="utf-8") as f:
+        f.write(f"{data['dt']}|{(data.get('laptops') or {}).get('dt')}")
     print(f"snapshot {data['dt']}: {len(data['offers'])} offers, {len(data['comparison'])} compared, "
           f"{len(data['history'])} histories -> {path}")
 

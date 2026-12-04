@@ -212,3 +212,15 @@ store's newest day, at most 3 days older than the newest day overall (like v_lat
 - Keys are deterministic (same input, same key). When the matching rule changes, product keys can change; `--all` rebuilds every day of `fact_price`, and dim_product / dim_listing pick up the new keys (old keys stay in the dims but no fact row points to them).
 - Gold only reads Silver; quarantined rows never reach Gold.
 - A Gold run writes nothing if any quality check fails (see `spark_jobs/gold_checks.py`).
+
+## Trusted prices (v3.19.0, 4 Dec 2026)
+
+`spark_jobs/gold_views.trusted_fact` drops (product, store, day) prices that are almost certainly wrong before
+`v_latest_prices`, `v_price_comparison` and every insight are built. `v_price_history` keeps the raw prices.
+
+- **A.** the day's lowest price is more than 1.6× (or less than ⅓ of) the median of that store's previous 14 days,
+  when there are at least 3 of them (Poco F8 Pro on Amazon: +95% in a week).
+- **B.** on a day both stores sell the product and one is more than 1.4× the other, the expensive side is dropped
+  when it is new (fewer than 3 days seen) or looks like a placeholder (99,999 / 98,888 / 11,111).
+
+A dropped price hides that product on that store for the day; it comes back the next day its price is normal.

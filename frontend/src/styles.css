@@ -1088,3 +1088,13 @@ html:has(.app.glass.dark) body { background: #0a0f14; }
 .laptop-illustration .screen { width: 84%; aspect-ratio: 16 / 10; border-radius: var(--r-md) var(--r-md) 2px 2px; background: var(--soft-2); border: 2px solid var(--line-strong); }
 .laptop-illustration .base { width: 100%; height: 8px; border-radius: 0 0 var(--r-md) var(--r-md); background: var(--line-strong); }
 .laptop-illustration.large { width: 70%; margin: var(--s-600) auto; }
+
+/* v3.19.0: phones and laptops everywhere */
+.tile .cheap-line { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s-100); color: inherit;
+  text-decoration: none; padding: var(--s-50) 0; border-bottom: 1px solid var(--line); }
+.tile .cheap-line:last-of-type { border-bottom: 0; }
+.tile .cheap-line strong { font-size: 22px; line-height: 28px; font-weight: 600; letter-spacing: -0.02em; white-space: nowrap; }
+.tile .cheap-line:hover strong { text-decoration: underline; text-underline-offset: 3px; }
+.page-head .kind-switch { align-self: flex-end; }
+.kind-switch { flex: none; }
+@media (max-width: 700px) { .page-head .kind-switch { align-self: stretch; } }

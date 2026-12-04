@@ -1,5 +1,5 @@
 import { usePageTitle } from '../lib/usePageTitle';
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
   Bar, BarChart, CartesianGrid, LabelList, Legend, Line, LineChart, ResponsiveContainer, Scatter, ScatterChart,
@@ -12,6 +12,17 @@ import { latestDataRun, runStatus } from '../lib/runs';
 import type { Condition, Store } from '../types/product';
 import type { Insights as InsightsData, Pipeline, PriceMove } from '../types/insights';
 import { dateLocale, t } from '../lib/i18n';
+import { itemPath, listPath, type Kind } from '../lib/kind';
+import { useLaptops } from '../lib/useLaptops';
+import type { ProductGroup } from '../types/product';
+
+/** Phones or laptops (?category=laptops): every card reads it to link and word itself right. */
+const KindCtx = createContext<Kind>('phones');
+const useKind = () => useContext(KindCtx);
+/** The phone sentence or the laptop sentence. */
+const per = (kind: Kind, phones: string, laptops: string) => (kind === 'laptops' ? laptops : phones);
+/** Sections the warehouse builds for phones only (generations, storage ladder, phone price bands, colours). */
+const PHONE_ONLY = ['generation_index', 'storage_ladder', 'price_bands', 'color_premium'];
 
 /* Chart colors are CSS variables (styles.css, .app / .app.dark), so light and dark each get their own validated steps. */
 const C = {
@@ -130,18 +141,19 @@ function brandOrdered<T extends { brand?: string; name: string }>(data: Insights
 }
 
 function BrandsCard({ data }: { data: InsightsData }) {
+  const kind = useKind();
   const rows = data.brand_summary ?? [];
   if (rows.length < 2) return null;
   const chart = rows.map((b) => ({ brand: b.brand, amazon: b.amazon_phones, noon: b.noon_phones }));
   return (
-    <Card id="brands" wide title={t('Brands at a glance')} sub={t('Phones each store sells per brand today, the price range, and which store wins on the phones both sell')}>
+    <Card id="brands" wide title={t('Brands at a glance')} sub={t(per(kind, 'Phones each store sells per brand today, the price range, and which store wins on the phones both sell', 'Laptops each store sells per brand today, the price range, and which store wins on the laptops both sell'))}>
       <div className="brands-viz">
         <ResponsiveContainer width="100%" height={Math.max(220, rows.length * 34 + 40)}>
           <BarChart data={chart} layout="vertical" margin={{ top: 4, right: 30, left: 4, bottom: 0 }} barGap={2} barCategoryGap="24%">
             <CartesianGrid horizontal={false} stroke={C.grid} />
             <XAxis type="number" allowDecimals={false} {...axisProps} />
             <YAxis type="category" dataKey="brand" width={70} {...axisProps} />
-            <Tooltip {...tooltipProps} formatter={(v, n) => [t('{n} phones', { n: String(v) }), n]} />
+            <Tooltip {...tooltipProps} formatter={(v, n) => [t(per(kind, '{n} phones', '{n} laptops'), { n: String(v) }), n]} />
             <Legend verticalAlign="top" align="left" height={28} iconType="circle" iconSize={8} wrapperStyle={{ fontSize: 12 }} />
             <Bar dataKey="amazon" name={t('Amazon.eg')} fill={C.amazon} radius={[0, 4, 4, 0]} maxBarSize={12} />
             <Bar dataKey="noon" name={t('Noon')} fill={C.noon} radius={[0, 4, 4, 0]} maxBarSize={12} />
@@ -149,13 +161,13 @@ function BrandsCard({ data }: { data: InsightsData }) {
         </ResponsiveContainer>
         <div className="table-wrap">
           <table className="viz-table brand-table">
-            <thead><tr><th>{t('Brand')}</th><th>{t('Phones')}</th><th>{t('From')}</th><th className="hide-sm">{t('Typical')}</th><th>{t('Cheaper on')}</th></tr></thead>
+            <thead><tr><th>{t('Brand')}</th><th>{t(per(kind, 'Phones', 'Laptops'))}</th><th>{t('From')}</th><th className="hide-sm">{t('Typical')}</th><th>{t('Cheaper on')}</th></tr></thead>
             <tbody>
               {rows.map((b) => {
                 const winner = b.on_both === 0 ? null : b.noon_cheaper > b.amazon_cheaper ? 'noon' : b.amazon_cheaper > b.noon_cheaper ? 'amazon' : 'even';
                 return (
                   <tr key={b.brand}>
-                    <td><Link to={`/phones?brand=${encodeURIComponent(b.brand)}`}><b>{b.brand}</b></Link></td>
+                    <td><Link to={`${listPath(kind)}?brand=${encodeURIComponent(b.brand)}`}><b>{b.brand}</b></Link></td>
                     <td>{b.phones}</td>
                     <td>{egp(b.min_price)}</td>
                     <td className="hide-sm">{egp(b.median_price)}</td>
@@ -175,6 +187,7 @@ function BrandsCard({ data }: { data: InsightsData }) {
 
 /* ------------------------------------------------------------------ Market tab */
 function Market({ data, brandPicked }: { data: InsightsData; brandPicked: boolean }) {
+  const kind = useKind();
   const days = data.market_daily ?? [];
   const today = days[days.length - 1];
   const duel = days.filter((d) => d.compared > 0).map((d) => ({ ...d, label: day(d.dt) }));
@@ -224,7 +237,7 @@ function Market({ data, brandPicked }: { data: InsightsData; brandPicked: boolea
       <div className="kpi-row">
         <Kpi label={t('Offers today')} value={(offers('amazon') ?? 0) + (offers('noon') ?? 0)}
           note={<><StoreTag store="amazon" /> {offers('amazon') ?? 0} · <StoreTag store="noon" /> {offers('noon') ?? 0}</>} />
-        <Kpi label={t('Phones on both stores')} value={today?.compared ?? '—'} note={today ? t('on {day}', { day: day(today.dt) }) : undefined} />
+        <Kpi label={t(per(kind, 'Phones on both stores', 'Laptops on both stores'))} value={today?.compared ?? '—'} note={today ? t('on {day}', { day: day(today.dt) }) : undefined} />
         <Kpi
           label={t('Cheaper store today')}
           value={today && today.compared ? (today.noon_cheaper > today.amazon_cheaper ? storeLabel('noon') : today.amazon_cheaper > today.noon_cheaper ? storeLabel('amazon') : t('Even')) : '—'}
@@ -235,7 +248,7 @@ function Market({ data, brandPicked }: { data: InsightsData; brandPicked: boolea
 
       <div className="viz-grid">
         {!brandPicked && <BrandsCard data={data} />}
-        <Card id="duel" title={t('Which store is cheaper, day by day')} sub={t('Phones sold by both stores, counted by the store with the lower price')}>
+        <Card id="duel" title={t('Which store is cheaper, day by day')} sub={t(per(kind, 'Phones sold by both stores, counted by the store with the lower price', 'Laptops sold by both stores, counted by the store with the lower price'))}>
           {duel.length ? (
             <ResponsiveContainer width="100%" height={260}>
               <BarChart data={duel} margin={{ top: 8, right: 8, left: -14, bottom: 0 }} barCategoryGap="28%">
@@ -275,7 +288,7 @@ function Market({ data, brandPicked }: { data: InsightsData; brandPicked: boolea
           ) : <Empty>{t('No price changes in the last week yet.')}</Empty>}
         </Card>
 
-        <Card id="gen" wide title={t('How a generation\'s price changed')}
+        {(data.generation_index?.length ?? 0) > 0 && <Card id="gen" wide title={t('How a generation\'s price changed')}
           sub={<>{t('Average price of all {name} models, day by day', { name: chosen || t('model') })}{' '}
             {gens.length > 1 && (
               <select aria-label={t('Generation')} value={chosen} onChange={(e) => setGen(e.target.value)} className="viz-select">
@@ -304,7 +317,7 @@ function Market({ data, brandPicked }: { data: InsightsData; brandPicked: boolea
               </LineChart>
             </ResponsiveContainer>
           ) : <Empty />}
-        </Card>
+        </Card>}
 
         <Card id="volatile" title={t('Prices that move the most')} sub={t('Gap between the highest and lowest price in the last 30 days')}>
           {volatile.length ? (
@@ -312,7 +325,7 @@ function Market({ data, brandPicked }: { data: InsightsData; brandPicked: boolea
               {volatile.map((m) => (
                 <li key={`${m.product_key}-${m.platform_key}`}>
                   <div>
-                    <Link to={`/product/${m.product_key}`}>{phone(m)}</Link>
+                    <Link to={itemPath(kind, m.product_key)}>{phone(m)}</Link>
                     <small><StoreTag store={m.platform_key} /> {t('{a} to {b}', { a: egp(m.min_price), b: egp(m.max_price) })}</small>
                   </div>
                   <span className="range-bar" aria-hidden="true"><i style={{ width: `${Math.min(100, (m.range_pct ?? 0) * 4)}%` }} /></span>
@@ -346,19 +359,20 @@ function Market({ data, brandPicked }: { data: InsightsData; brandPicked: boolea
   );
 }
 
-function MoveList({ title, icon, rows, kind }: { title: string; icon: ReactNode; rows: PriceMove[]; kind: 'up' | 'down' }) {
+function MoveList({ title, icon, rows, kind: dir }: { title: string; icon: ReactNode; rows: PriceMove[]; kind: 'up' | 'down' }) {
+  const kind = useKind();
   return (
     <div className="move-list">
-      <h3 className={kind}>{icon}{title}</h3>
+      <h3 className={dir}>{icon}{title}</h3>
       {rows.length ? (
         <ul>
           {rows.map((m) => (
             <li key={`${m.product_key}-${m.platform_key}`}>
               <div>
-                <Link to={`/product/${m.product_key}`}>{phone(m)}</Link>
+                <Link to={itemPath(kind, m.product_key)}>{phone(m)}</Link>
                 <small><StoreTag store={m.platform_key} /> {egp(m.price_before)} → {egp(m.price_now)}</small>
               </div>
-              <span className={`chip ${kind}`}>{pct(m.change_pct, true)}</span>
+              <span className={`chip ${dir}`}>{pct(m.change_pct, true)}</span>
             </li>
           ))}
         </ul>
@@ -369,6 +383,7 @@ function MoveList({ title, icon, rows, kind }: { title: string; icon: ReactNode;
 
 /* ------------------------------------------------------------------ Buying guide tab */
 function Guide({ data }: { data: InsightsData }) {
+  const kind = useKind();
   const ladderItems = useMemo(() => {
     const counts = new Map<string, number>();
     for (const s of data.storage_ladder ?? []) if (s.condition === 'new') counts.set(s.model, (counts.get(s.model) ?? 0) + 1);
@@ -420,7 +435,8 @@ function Guide({ data }: { data: InsightsData }) {
 
   return (
     <div className="viz-grid">
-      <Card id="ladder" title={t('Is more storage worth it?')}
+      {kind === 'laptops' && <LaptopGuide />}
+      {kind === 'phones' && <Card id="ladder" title={t('Is more storage worth it?')}
         sub={<>{t('Lowest new price for each storage size')}{' '}
           {ladderModels.length > 1 && (
             <select aria-label={t('Phone')} value={ladderModel} onChange={(e) => setModel(e.target.value)} className="viz-select">
@@ -451,9 +467,9 @@ function Guide({ data }: { data: InsightsData }) {
             </ul>
           </>
         ) : <Empty>{t('No phone has more than one storage size in today’s prices.')}</Empty>}
-      </Card>
+      </Card>}
 
-      <Card id="refurb" title={t('New vs refurbished')} sub={t('How much less a refurbished or used phone costs than the same one new')}>
+      <Card id="refurb" title={t('New vs refurbished')} sub={t(per(kind, 'How much less a refurbished or used phone costs than the same one new', 'How much less a refurbished or used laptop costs than the same one new'))}>
         {gaps.length ? (
           <ResponsiveContainer width="100%" height={Math.max(180, gaps.length * 34 + 50)}>
             <BarChart data={gaps} layout="vertical" margin={{ top: 4, right: 40, left: 8, bottom: 0 }} barGap={2} barCategoryGap="22%">
@@ -474,9 +490,10 @@ function Guide({ data }: { data: InsightsData }) {
               )}
             </BarChart>
           </ResponsiveContainer>
-        ) : <Empty>{t('No phone is sold both new and refurbished today.')}</Empty>}
+        ) : <Empty>{t(per(kind, 'No phone is sold both new and refurbished today.', 'No laptop is sold both new and refurbished today.'))}</Empty>}
       </Card>
 
+      {kind === 'phones' && <>
       <Card id="generations" title={t('What each generation costs today')} sub={t('The cheapest way into each generation today: lowest price of any model and storage (pick a brand above to see all of its generations)')}>
         {genValue.length ? (
           <ResponsiveContainer width="100%" height={260}>
@@ -521,7 +538,7 @@ function Guide({ data }: { data: InsightsData }) {
             {colors.map((c) => (
               <li key={`${c.product_key}-${c.color}`}>
                 <div>
-                  <Link to={`/product/${c.product_key}`}>{phone(c)}</Link>
+                  <Link to={itemPath(kind, c.product_key)}>{phone(c)}</Link>
                   <small>{c.color} vs. cheapest color at {egp(c.cheapest_color_price)}</small>
                 </div>
                 <b>+{egp(c.premium)}</b>
@@ -531,9 +548,10 @@ function Guide({ data }: { data: InsightsData }) {
           </ul>
         ) : <Empty>{t('Every color of the same phone costs the same today.')}</Empty>}
       </Card>
+      </>}
 
       <Card id="sellers" wide title={t('More sellers, bigger price gaps?')}
-        sub={t('Each dot is one phone on one store: how many listings it has, and how far apart their prices are')}>
+        sub={t(per(kind, 'Each dot is one phone on one store: how many listings it has, and how far apart their prices are', 'Each dot is one laptop on one store: how many listings it has, and how far apart their prices are'))}>
         {comp.length ? (
           <div className="sellers">
             <ResponsiveContainer width="100%" height={280}>
@@ -562,7 +580,7 @@ function Guide({ data }: { data: InsightsData }) {
               <ol>
                 {crowded.map((c) => (
                   <li key={`${c.product_key}-${c.platform_key}`}>
-                    <Link to={`/product/${c.product_key}`}>{phone(c)}</Link>
+                    <Link to={itemPath(kind, c.product_key)}>{phone(c)}</Link>
                     <small><StoreTag store={c.platform_key} /> {t('{n} listings', { n: c.listings })} · {t('{a} to {b}', { a: egp(c.min_price), b: egp(c.max_price) })}</small>
                   </li>
                 ))}
@@ -575,6 +593,120 @@ function Guide({ data }: { data: InsightsData }) {
   );
 }
 
+/* ------------------------------------------------------------------ Laptops: buying guide from today's offers */
+// The warehouse's phone-only sections (generations, storage ladder, colours) mean nothing for laptops; what decides a
+// laptop's price is its processor, graphics card and memory, which are in its model name ("LOQ Core i7-13650HX RTX
+// 4060 16GB RAM"). These cards are worked out here from today's laptop offers (lowest price per laptop, new only).
+const LAPTOP_BANDS: [string, number, number][] = [
+  ['< 20K', 0, 20000], ['20–35K', 20000, 35000], ['35–50K', 35000, 50000], ['50–80K', 50000, 80000], ['80K +', 80000, Infinity],
+];
+const median = (xs: number[]) => {
+  const a = [...xs].sort((x, y) => x - y);
+  return a.length ? (a.length % 2 ? a[(a.length - 1) / 2] : (a[a.length / 2 - 1] + a[a.length / 2]) / 2) : 0;
+};
+export const gpuOf = (model: string) => {
+  const m = model.match(/\b(RTX|GTX|RX|Quadro)\s*(A?\d{3,4}\w*)/i);
+  return m ? `${m[1].toUpperCase()} ${m[2].toUpperCase()}` : 'Integrated';
+};
+export const cpuFamily = (model: string): string | null => {
+  let m = model.match(/Core Ultra (X?\d)/i);
+  if (m) return `Core Ultra ${m[1].toUpperCase()}`;
+  if ((m = model.match(/(?:Core\s*)?\bi([3579])\b/i))) return `Core i${m[1]}`;          // "Core i7-13650HX", "i5-13420H"
+  if ((m = model.match(/Core (\d) \d{3}/i))) return `Core ${m[1]}`;
+  if (/Ryzen AI/i.test(model)) return 'Ryzen AI';
+  if ((m = model.match(/Ryzen (\d)/i))) return `Ryzen ${m[1]}`;
+  if ((m = model.match(/\b(M\d)( Pro| Max)?\b/))) return `Apple ${m[1]}${m[2] ?? ''}`;
+  if (/Snapdragon/i.test(model)) return 'Snapdragon X';
+  if (/Celeron|Pentium|Athlon|Intel N\d/i.test(model)) return 'Celeron / N-series';
+  return null;
+};
+export const ramOf = (model: string) => {
+  const m = model.match(/(\d+)\s*GB RAM/i) ?? model.match(/(\d+)\s*GB\s*$/i);      // the model name holds RAM, not storage
+  return m ? Number(m[1]) : null;
+};
+
+type Spec = { name: string; median: number; from: number; n: number };
+function bySpec(groups: ProductGroup[], key: (g: ProductGroup) => string | null, order?: (a: Spec, b: Spec) => number): Spec[] {
+  const buckets = new Map<string, number[]>();
+  for (const g of groups) {
+    const k = key(g);
+    if (k && g.cheapest?.price) (buckets.get(k) ?? buckets.set(k, []).get(k)!).push(g.cheapest.price);
+  }
+  return [...buckets.entries()].filter(([, xs]) => xs.length >= 2)
+    .map(([name, xs]) => ({ name, median: median(xs), from: Math.min(...xs), n: xs.length }))
+    .sort(order ?? ((a, b) => a.median - b.median));
+}
+
+function SpecBars({ rows }: { rows: Spec[] }) {
+  if (!rows.length) return <Empty />;
+  return (
+    <ResponsiveContainer width="100%" height={Math.max(180, rows.length * 32 + 30)}>
+      <BarChart data={rows} layout="vertical" margin={{ top: 0, right: 54, left: 8, bottom: 0 }}>
+        <CartesianGrid horizontal={false} stroke={C.grid} />
+        <XAxis type="number" tickFormatter={k} {...axisProps} />
+        <YAxis type="category" dataKey="name" width={130} {...axisProps} />
+        <Tooltip {...tooltipProps} formatter={(v, _n, p) => {
+          const row = p?.payload as Spec;
+          return [`${egp(Number(v))} · ${t('from {price}', { price: egp(row.from) })} · ${t('{n} laptops', { n: row.n })}`, t('Typical price')];
+        }} />
+        <Bar dataKey="median" name={t('Typical price')} fill={C.accent} radius={[0, 4, 4, 0]} maxBarSize={16}>
+          <LabelList dataKey="median" position="right" formatter={(v) => k(Number(v))} style={{ fontSize: 12, fill: 'var(--sub)' }} />
+        </Bar>
+      </BarChart>
+    </ResponsiveContainer>
+  );
+}
+
+function LaptopGuide() {
+  const { groups, loading } = useLaptops();
+  const fresh = useMemo(() => groups.filter((g) => g.condition === 'new' && g.cheapest?.price), [groups]);
+  const bands = useMemo(() => LAPTOP_BANDS.map(([band, lo, hi]) => {
+    const n = (s: Store) => groups.filter((g) => {
+      const p = g.byStore[s]?.price;
+      return p != null && p >= lo && p < hi;
+    }).length;
+    return { band, amazon: n('amazon'), noon: n('noon') };
+  }), [groups]);
+  const gpus = useMemo(() => bySpec(fresh, (g) => gpuOf(g.model), (a, b) =>
+    (a.name === 'Integrated' ? -1 : b.name === 'Integrated' ? 1 : a.median - b.median)), [fresh]);
+  const cpus = useMemo(() => bySpec(fresh, (g) => cpuFamily(g.model)), [fresh]);
+  const rams = useMemo(() => bySpec(fresh, (g) => { const r = ramOf(g.model); return r ? `${r}GB` : null; },
+    (a, b) => parseInt(a.name, 10) - parseInt(b.name, 10)), [fresh]);
+  if (loading) return <>{[0, 1].map((i) => <div className="viz-card skeleton" key={i} />)}</>;
+  return (
+    <>
+      <Card id="lbands" title={t('Laptops by budget')} sub={t('How many laptops each store has in each price range (lowest price per laptop)')}>
+        {groups.length ? (
+          <ResponsiveContainer width="100%" height={260}>
+            <BarChart data={bands} margin={{ top: 8, right: 8, left: -14, bottom: 0 }} barGap={2} barCategoryGap="26%">
+              <CartesianGrid vertical={false} stroke={C.grid} />
+              <XAxis dataKey="band" {...axisProps} />
+              <YAxis allowDecimals={false} {...axisProps} />
+              <Tooltip {...tooltipProps} labelFormatter={(b) => `EGP ${String(b)}`} />
+              <Legend verticalAlign="top" align="left" height={30} iconType="circle" iconSize={8} wrapperStyle={{ fontSize: 12 }} />
+              <Bar dataKey="amazon" name={t('Amazon.eg')} fill={C.amazon} radius={[4, 4, 0, 0]} maxBarSize={34}>
+                <LabelList dataKey="amazon" position="top" style={{ fontSize: 12, fill: 'var(--sub)' }} />
+              </Bar>
+              <Bar dataKey="noon" name={t('Noon')} fill={C.noon} radius={[4, 4, 0, 0]} maxBarSize={34}>
+                <LabelList dataKey="noon" position="top" style={{ fontSize: 12, fill: 'var(--sub)' }} />
+              </Bar>
+            </BarChart>
+          </ResponsiveContainer>
+        ) : <Empty />}
+      </Card>
+      <Card id="lgpu" title={t('What a graphics card adds')} sub={t('Typical price of a new laptop by its graphics card (half cost less, half more)')}>
+        <SpecBars rows={gpus} />
+      </Card>
+      <Card id="lcpu" title={t('Price by processor')} sub={t('Typical price of a new laptop by processor family')}>
+        <SpecBars rows={cpus} />
+      </Card>
+      <Card id="lram" title={t('Does more memory cost more?')} sub={t('Typical price of a new laptop by its memory (RAM)')}>
+        <SpecBars rows={rams} />
+      </Card>
+    </>
+  );
+}
+
 /* ------------------------------------------------------------------ Data monitor tab */
 const REASONS: Record<string, string> = {
   missing_title: 'Missing title', missing_url: 'Missing link', invalid_url: 'Bad link', invalid_source: 'Unknown store',
@@ -584,13 +716,15 @@ const REASONS: Record<string, string> = {
 };
 
 function Monitor() {
+  const kind = useKind();
   const [data, setData] = useState<Pipeline | null>(null);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
     let alive = true;
-    productProvider.getPipeline().then((d) => { if (alive) setData(d); }).catch(() => { if (alive) setFailed(true); });
+    setData(null);
+    productProvider.getPipeline(kind).then((d) => { if (alive) setData(d); }).catch(() => { if (alive) setFailed(true); });
     return () => { alive = false; };
-  }, []);
+  }, [kind]);
   if (failed) return <Empty>{t('The data monitor could not be loaded.')}</Empty>;
   if (!data) return <div className="viz-loading" aria-busy="true">{t('Loading…')}</div>;
 
@@ -602,17 +736,23 @@ function Monitor() {
     return acc;
   }, {})).map(([reason, n]) => ({ reason: REASONS[reason] ? t(REASONS[reason]) : reason, n })).sort((a, b) => b.n - a.n).slice(0, 8);
   const lastDay = rows[rows.length - 1];
+  // a day one store did not publish is partial, even when the run that wrote it says "ok" (it only saw one store)
+  const partial = new Set(rows.filter((d) => !d.amazon || !d.noon).map((d) => d.dt));
+  const runState = (r: (typeof runs)[number]) => {
+    const days = rows.filter((d) => d.dt >= (r.first_day ?? '') && d.dt <= (r.last_day ?? '')).map((d) => d.dt);
+    return r.status === 'ok' && days.some((d) => partial.has(d)) ? runStatus('missing_store') : runStatus(r.status);
+  };
 
   return (
     <>
       <div className="kpi-row">
-        <Kpi label={t('Last price update')} value={last ? t(runStatus(last.status).label) : '—'}
+        <Kpi label={t('Last price update')} value={last ? t(runState(last).label) : '—'}
           note={last ? `${day(last.last_day ?? last.run_at)} · ${t('{n} listings kept', { n: last.valid_rows })}` : undefined} />
         <Kpi label={t('Listings set aside')} value={last ? pct(last.quarantine_rate * 100) : '—'}
-          note={last ? t('{a} of {b} were not a phone, or had no price or storage', { a: last.quarantine_rows, b: last.cleaned_rows }) : undefined} />
+          note={last ? t(per(kind, '{a} of {b} were not a phone, or had no price or storage', '{a} of {b} were not a laptop, or had no price or specs'), { a: last.quarantine_rows, b: last.cleaned_rows }) : undefined} />
         <Kpi label={t('Prices published, latest day')} value={lastDay ? lastDay.amazon + lastDay.noon : '—'}
           note={lastDay ? `${lastDay.label} · ${storeLabel('amazon')} ${lastDay.amazon} · ${storeLabel('noon')} ${lastDay.noon}` : undefined} />
-        <Kpi label={t('Days collected')} value={rows.length} note={rows.length ? t('{a} to {b}', { a: rows[0].label, b: lastDay?.label ?? '' }) : undefined} />
+        <Kpi label={t('Days collected')} value={rows.length} note={rows.length ? <>{t('{a} to {b}', { a: rows[0].label, b: lastDay?.label ?? '' })}{partial.size > 0 && <> · {t('{n} with one store missing', { n: partial.size })}</>}</> : undefined} />
       </div>
       <div className="viz-grid">
         <Card id="rows" wide title={t('Prices published per day and store')} sub={t('A missing bar means that store was not read that day')}>
@@ -656,7 +796,7 @@ function Monitor() {
                       <td>{r.first_day === r.last_day ? day(r.first_day ?? '') : t('{n} days', { n: r.days })}</td>
                       <td>{r.valid_rows}</td>
                       <td>{r.quarantine_rows} <small>({pct(r.quarantine_rate * 100)})</small></td>
-                      <td><span className={`status ${runStatus(r.status).tone}`}>{t(runStatus(r.status).label)}</span></td>
+                      <td><span className={`status ${runState(r).tone}`}>{t(runState(r).label)}</span></td>
                     </tr>
                   ))}
                 </tbody>
@@ -670,9 +810,9 @@ function Monitor() {
 }
 
 function rowsPerDay(data: Pipeline) {
-  const byDay = new Map<string, { label: string; amazon: number; noon: number }>();
+  const byDay = new Map<string, { dt: string; label: string; amazon: number; noon: number }>();
   for (const r of data.pipeline_daily ?? []) {
-    const row = byDay.get(r.dt) ?? { label: day(r.dt), amazon: 0, noon: 0 };
+    const row = byDay.get(r.dt) ?? { dt: r.dt, label: day(r.dt), amazon: 0, noon: 0 };
     if (r.platform_key === 'amazon' || r.platform_key === 'noon') row[r.platform_key] = r.rows;
     byDay.set(r.dt, row);
   }
@@ -684,17 +824,28 @@ export function Insights() {
   usePageTitle(t('Market insights'));
   const [params, setParams] = useSearchParams();
   const tab = (TABS.find((t) => t.id === params.get('tab'))?.id ?? 'market') as Tab;
+  const kind: Kind = params.get('category') === 'laptops' ? 'laptops' : 'phones';
   const [data, setData] = useState<InsightsData | null>(null);
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     let alive = true;
-    productProvider.getInsights().then((d) => { if (alive) setData(d); }).catch((e) => {
+    setData(null);
+    setFailed(false);
+    productProvider.getInsights(kind).then((d) => { if (alive) setData(d); }).catch((e) => {
       if (isApiMode) console.error('[CrossPrice] could not load insights:', e);
       if (alive) setFailed(true);
     });
     return () => { alive = false; };
-  }, []);
+  }, [kind]);
+  const setKind = (k: Kind) => {
+    const next = new URLSearchParams(params);
+    if (k === 'phones') next.delete('category'); else next.set('category', k);
+    next.delete('brand');                       // brands differ between phones and laptops
+    setParams(next, { replace: true });
+  };
+  // laptops have no generation / storage-ladder / colour sections: not "still being prepared"
+  const stillMissing = (data?.missing ?? []).filter((m) => kind === 'phones' || !PHONE_ONLY.includes(m));
 
   const latest = data?.market_daily?.length ? data.market_daily[data.market_daily.length - 1].dt : data?.stores?.[0]?.dt;
   const brand = params.get('brand') ?? 'all';
@@ -725,6 +876,13 @@ export function Insights() {
           <p>{latest ? t('What the daily prices say, up to {day}.', { day: day(latest) }) : t('What the daily prices say.')}</p>
         </div>
         <div className="insights-controls">
+        <div className="tab-switch kind-switch" role="group" aria-label={t('Products')}>
+          {(['phones', 'laptops'] as const).map((k) => (
+            <button key={k} type="button" aria-pressed={kind === k} className={kind === k ? 'active' : ''} onClick={() => setKind(k)}>
+              {t(k === 'phones' ? 'Phones' : 'Laptops')}
+            </button>
+          ))}
+        </div>
         {brandList.length > 1 && tab !== 'monitor' && (
           <label className="brand-pick">
             <span>{t('Brand')}</span>
@@ -755,15 +913,17 @@ export function Insights() {
       {!isApiMode && (
         <div className="demo-notice"><InfoIcon size={15} /> {t('Live prices are not available right now, so these charts show sample numbers.')}</div>
       )}
-      {data && data.missing.length > 0 && (
+      {data && stillMissing.length > 0 && (
         <div className="demo-notice"><PulseIcon size={15} /> {t('A few charts are still being prepared. They appear after the next daily price update.')}</div>
       )}
 
-      {tab === 'monitor' ? <Monitor /> : failed ? (
+      <KindCtx.Provider value={kind}>
+      {tab === 'monitor' ? <Monitor key={kind} /> : failed ? (
         <div className="empty-state"><h3>{t('Insights are not available right now')}</h3><p>{t('The warehouse could not be reached. Try again in a minute.')}</p></div>
       ) : !data || !shown ? (
         <div className="viz-grid" aria-busy="true">{[0, 1, 2, 3].map((i) => <div className="viz-card skeleton" key={i} />)}</div>
-      ) : tab === 'guide' ? <Guide key={brand} data={shown} /> : <Market key={brand} data={shown} brandPicked={brand !== 'all'} />}
+      ) : tab === 'guide' ? <Guide key={`${kind}-${brand}`} data={shown} /> : <Market key={`${kind}-${brand}`} data={shown} brandPicked={brand !== 'all'} />}
+      </KindCtx.Provider>
     </div>
   );
 }

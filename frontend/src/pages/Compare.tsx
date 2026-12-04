@@ -1,14 +1,29 @@
 import { usePageTitle } from '../lib/usePageTitle';
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { ArrowRightIcon } from '@phosphor-icons/react';
 import { PhoneImage } from '../components/PhoneImage';
 import type { ProductGroup, Store } from '../types/product';
 import { STORES, conditionLabel, formatPrice, storeColor, storeLabel } from '../lib/utils';
 import { t } from '../lib/i18n';
+import { itemPath, type Kind } from '../lib/kind';
+import { useLaptops } from '../lib/useLaptops';
 
-export function Compare({ groups, loading }: { groups: ProductGroup[]; loading: boolean }) {
+export function Compare({ groups: phoneGroups, loading: phonesLoading }: { groups: ProductGroup[]; loading: boolean }) {
   usePageTitle(t('Compare prices'));
+  // phones or laptops (?category=laptops); laptops load the first time they are picked
+  const [params, setParams] = useSearchParams();
+  const kind: Kind = params.get('category') === 'laptops' ? 'laptops' : 'phones';
+  const laptops = useLaptops(kind === 'laptops');
+  const groups = kind === 'laptops' ? laptops.groups : phoneGroups;
+  const loading = kind === 'laptops' ? laptops.loading : phonesLoading;
+  const setKind = (k: Kind) => {
+    const next = new URLSearchParams(params);
+    if (k === 'phones') next.delete('category'); else next.set('category', k);
+    setParams(next, { replace: true });
+  };
+  const nameOf = (g: ProductGroup) =>
+    kind === 'laptops' && !g.model.toLowerCase().startsWith(g.brand.toLowerCase()) ? `${g.brand} ${g.model}` : g.model;
   const [filter, setFilter] = useState<'all' | Store>('all');
   const [sort, setSort] = useState<'saving' | 'price'>('saving');
 
@@ -27,7 +42,14 @@ export function Compare({ groups, loading }: { groups: ProductGroup[]; loading: 
         <div>
           <nav aria-label={t('Breadcrumb')}><small className="breadcrumb"><Link to="/">{t('Home')}</Link> / <span aria-current="page">{t('Compare')}</span></small></nav>
           <h1>{t('Compare smarter')}<span>.</span></h1>
-          <p>{t('Phones on both stores, side by side.')}</p>
+          <p>{t(kind === 'laptops' ? 'Laptops on both stores, side by side.' : 'Phones on both stores, side by side.')}</p>
+        </div>
+        <div className="tab-switch kind-switch" role="group" aria-label={t('Products')}>
+          {(['phones', 'laptops'] as const).map((k) => (
+            <button key={k} type="button" aria-pressed={kind === k} className={kind === k ? 'active' : ''} onClick={() => setKind(k)}>
+              {t(k === 'phones' ? 'Phones' : 'Laptops')}
+            </button>
+          ))}
         </div>
       </div>
 
@@ -62,9 +84,9 @@ export function Compare({ groups, loading }: { groups: ProductGroup[]; loading: 
           return (
             <div className="compare-row" key={g.id}>
               <div className="compare-product">
-                <div className="mini-photo small"><PhoneImage src={g.imageUrl} alt="" /></div>
+                <div className="mini-photo small"><PhoneImage src={g.imageUrl} alt="" laptop={kind === 'laptops'} /></div>
                 <div>
-                  <Link to={`/product/${encodeURIComponent(g.id)}`} className="card-link compare-name">{g.model}</Link>
+                  <Link to={itemPath(kind, g.id)} className="card-link compare-name">{nameOf(g)}</Link>
                   <small>{[g.storage, conditionLabel(g.condition)].filter(Boolean).join(' · ')}</small>
                 </div>
               </div>
@@ -99,8 +121,8 @@ export function Compare({ groups, loading }: { groups: ProductGroup[]; loading: 
 
       {!loading && !rows.length && (
         <div className="empty-state">
-          <h3>{t('No phones to compare here today')}</h3>
-          <p>{t('None of today’s phones match this filter. Try “All”.')}</p>
+          <h3>{t(kind === 'laptops' ? 'No laptops to compare here today' : 'No phones to compare here today')}</h3>
+          <p>{t('None of today’s products match this filter. Try “All”.')}</p>
         </div>
       )}
       {!loading && rows.length > 0 && <p className="muted note">{t('Shorter bar means a lower price. The cheaper store’s bar is green.')}</p>}

@@ -41,3 +41,17 @@ Query (Trino): `SELECT * FROM iceberg.gold_laptops.v_price_comparison ORDER BY s
 
 Changing how the model is built changes product keys: `gold_laptops.dim_product` keeps the old keys as unused rows
 (nothing points at them; the fact and serving tables are rebuilt from Silver).
+
+## Parser fixes (v3.19.0, 4 Dec 2026)
+
+`transform/laptops.py`, from the full test of 3 Dec:
+
+- **Graphics memory is not RAM.** "RTX 4050 6GB RAM" (sellers write that) no longer gives 6GB RAM: the size right
+  after a graphics card is removed before RAM is read.
+- **A Core iN number must be real.** 4 digits from gen 2 to 9 (8250U) or 10-14 (1145G7), 5 digits from 10 to 14
+  (13650HX). "Core i7 3050" (the RTX 3050 next to it) and "i7-85120D" give just "Core i7". "3050 RTX" is read as a GPU.
+- **The series decides the brand** for series only one maker uses: "HP Latitude 5420" is a Dell.
+- **8th-gen Intel or older is refurbished.** No shop sells a new laptop with a 2017 processor (i5-8500, i5-2520M):
+  listed as new, it is marked Refurbished, so it is not compared with new laptops.
+
+Re-run laptops Silver → Gold for the days already loaded so the old rows are parsed again.

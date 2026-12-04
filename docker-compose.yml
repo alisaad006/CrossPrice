@@ -30,8 +30,8 @@ services:
       MINIO_ROOT_USER: ${MINIO_ROOT_USER:?set MINIO_ROOT_USER in .env}
       MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?set MINIO_ROOT_PASSWORD in .env (8+ characters)}
     ports:
-      - "9000:9000"   # S3 API (scrapers on your machine use localhost:9000)
-      - "9001:9001"   # web console
+      - "${BIND_ADDR:-127.0.0.1}:9000:9000"   # S3 API (scrapers on your machine use localhost:9000)
+      - "${BIND_ADDR:-127.0.0.1}:9001:9001"   # web console
     volumes:
       - minio-data:/data
     networks: [lakehouse]
@@ -55,7 +55,7 @@ services:
       AWS_SECRET_ACCESS_KEY: ${MINIO_ROOT_PASSWORD}
       AWS_REGION: us-east-1
     ports:
-      - "8181:8181"
+      - "${BIND_ADDR:-127.0.0.1}:8181:8181"
     volumes:
       - iceberg-catalog:/catalog
     networks: [lakehouse]
@@ -70,7 +70,7 @@ services:
       MINIO_ROOT_USER: ${MINIO_ROOT_USER}
       MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
     ports:
-      - "8085:8080"
+      - "${BIND_ADDR:-127.0.0.1}:8085:8080"
     volumes:
       - ./docker/trino/catalog/iceberg.properties:/etc/trino/catalog/iceberg.properties:ro
     networks: [lakehouse]
@@ -85,7 +85,7 @@ services:
     container_name: crossprice-spark
     depends_on: [iceberg-rest]
     ports:
-      - "${SPARK_UI_PORT:-4040}:4040"   # Spark UI while a job is running (SPARK_UI_PORT in .env if 4040 is taken)
+      - "${BIND_ADDR:-127.0.0.1}:${SPARK_UI_PORT:-4040}:4040"   # Spark UI while a job is running (SPARK_UI_PORT in .env if 4040 is taken)
     extra_hosts:
       - "host.docker.internal:host-gateway"
     networks: [lakehouse]
@@ -106,14 +106,17 @@ services:
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173,http://127.0.0.1:5173}
       API_CACHE_SECONDS: ${API_CACHE_SECONDS:-60}
       DATA_FROM: ${DATA_FROM-2026-11-17}
+      ASK_PER_MINUTE: ${ASK_PER_MINUTE:-30}
     ports:
-      - "${API_PORT:-8000}:8000"
+      - "${BIND_ADDR:-127.0.0.1}:${API_PORT:-8000}:8000"
     networks: [lakehouse]
     restart: unless-stopped
 
   # ---------------------------------------------------------------- Airflow
-  # Daily pipeline (dags/mobile_pipeline_dag.py): scrapers run here (Noon headless),
-  # Spark jobs run in crossprice-spark through the Docker socket. Local only: no login.
+  # Daily pipeline (dags/mobile_pipeline_dag.py): the Amazon scraper runs here; Noon is scraped on Windows with a
+  # real Chrome (scripts/schedule_noon_scraper.ps1) and the DAG waits for its Bronze files. Spark jobs run in
+  # crossprice-spark through the Docker socket. Local only: every port is bound to 127.0.0.1 (BIND_ADDR in .env),
+  # so no other machine on the network reaches Airflow (no login), Trino (no auth), MinIO or the catalog.
   airflow-db:
     image: postgres:16-alpine
     container_name: airflow-db
@@ -155,12 +158,14 @@ services:
       - .:/opt/crossprice
       - /var/run/docker.sock:/var/run/docker.sock
     ports:
-      - "${AIRFLOW_PORT:-8088}:8080"
+      - "${BIND_ADDR:-127.0.0.1}:${AIRFLOW_PORT:-8088}:8080"
     shm_size: 1gb
     networks: [lakehouse]
     restart: unless-stopped
 
 volumes:
+  # "already exists but was not created by Docker Compose" is only a warning: these volumes were first made by
+  # `docker run`. Not `external: true`, because then a fresh clone could not start without creating them by hand.
   # Fixed names (not prefixed with "crossprice_") so data stays the same volume
   # even if the stack is recreated or was first started with plain `docker run`.
   minio-data:
