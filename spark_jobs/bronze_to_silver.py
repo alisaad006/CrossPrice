@@ -136,6 +136,12 @@ def main():
     print(f"[SILVER] run={run_id} category={args.category} "
           f"date={'ALL' if date is None else date} from {bronze_base}")
     raw = read_bronze(spark, bronze_base, args.category, date)
+    if raw.limit(1).count() == 0:
+        # No store uploaded anything for this day (both scrapes failed). Nothing to clean:
+        # stop with a clear message instead of crashing; all_stores_ok reports the missing stores.
+        print(f"[SILVER] no Bronze rows for category={args.category} date={date or 'ALL'} - nothing to do")
+        spark.stop()
+        return
     cleaned = clean(raw).cache()
     print_checks(raw, cleaned)
 
@@ -149,7 +155,7 @@ def main():
     gate = run_gate(store_counts(cleaned, quarantine), args.max_quarantine_rate, args.max_no_price_rate)
     status = gate.status
 
-    print(f"\n=== run summary ===\n  days: {days[0]} .. {days[-1]} ({len(days)})\n  {counts}")
+    print(f"\n=== run summary ===\n  days: {(days[0] + ' .. ' + days[-1]) if days else 'none'} ({len(days)})\n  {counts}")
     print(f"  quality gate per store (broken max {args.max_quarantine_rate:.0%}, "
           f"no price max {args.max_no_price_rate:.0%}):")
     for s in gate.stores:
