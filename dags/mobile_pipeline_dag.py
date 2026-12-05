@@ -69,7 +69,7 @@ with DAG(
         op_kwargs={"date": "{{ params.date }}", "scrape": "{{ params.scrape }}"},
         mode="reschedule",                     # frees the worker between checks
         poke_interval=5 * 60,
-        timeout=2 * 60 * 60,                   # give the 07:00 Windows task until ~09:30
+        timeout=8 * 60 * 60,                   # Noon runs when the PC is on (can be the afternoon); reschedule mode holds no slot while waiting
         retries=3,                             # MinIO may still be starting right after the PC wakes up
         retry_delay=timedelta(minutes=2),
     )
@@ -115,7 +115,7 @@ with DAG(
         op_kwargs={"date": "{{ params.date }}", "scrape": "{{ params.scrape }}", "category": "laptops"},
         mode="reschedule",
         poke_interval=5 * 60,
-        timeout=3 * 60 * 60,                   # the Windows task scrapes laptops after the phones
+        timeout=9 * 60 * 60,                   # the Windows task scrapes laptops after the phones
         retries=3,
         retry_delay=timedelta(minutes=2),
     )
