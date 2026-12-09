@@ -13,7 +13,6 @@ import pytest
 
 sys.path.append(str(Path(__file__).resolve().parent.parent))
 
-from spark_jobs.gold_writer import gold_namespace  # noqa: E402
 from transform.cleaning import clean_product  # noqa: E402
 from transform.laptops import parse_laptop_title  # noqa: E402
 
@@ -113,6 +112,8 @@ def test_clean_product_uses_the_laptop_parser_only_for_laptops():
 
 
 def test_gold_namespace_keeps_phones_where_the_site_reads():
+    pytest.importorskip("pyspark")
+    from spark_jobs.gold_writer import gold_namespace
     assert gold_namespace("mobiles") == "gold"
     assert gold_namespace(None) == "gold"
     assert gold_namespace("laptops") == "gold_laptops"
