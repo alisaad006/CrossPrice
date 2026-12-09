@@ -8,11 +8,11 @@ import sys
 
 OUT = sys.argv[1]
 
-W, H = 1200, 600
+W, H = 1200, 820
 CW, CH = 184, 116            # card size
 XS = [40, 352, 664, 976]     # card x positions (4 columns)
-R1, R2 = 128, 372            # row tops
-C1, C2 = R1 + CH / 2, R2 + CH / 2
+R1, R2, R3 = 128, 362, 596   # row tops
+C1, C2, C3 = R1 + CH / 2, R2 + CH / 2, R3 + CH / 2
 
 BG = "#0b1020"
 CARD = "#121a2e"
@@ -58,6 +58,16 @@ def icon(kind, x, y, color):
               '<circle cx="6" cy="6.3" r=".6"/><circle cx="8.3" cy="6.3" r=".6"/><path d="M7 13h10M7 16h6"/>')
     elif kind == "clock":
         g += '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'
+    elif kind == "api":
+        g += '<path d="M8 4c-2 0-3 1-3 3v2c0 1.5-1 2.5-2 3 1 .5 2 1.5 2 3v2c0 2 1 3 3 3M16 4c2 0 3 1 3 3v2c0 1.5 1 2.5 2 3-1 .5-2 1.5-2 3v2c0 2-1 3-3 3"/>'
+    elif kind == "brain":
+        g += ('<circle cx="12" cy="12" r="2.2"/><circle cx="5" cy="6" r="1.8"/><circle cx="19" cy="6" r="1.8"/>'
+              '<circle cx="5" cy="18" r="1.8"/><circle cx="19" cy="18" r="1.8"/>'
+              '<path d="M6.5 7.2l3.8 3.3M17.5 7.2l-3.8 3.3M6.5 16.8l3.8-3.3M17.5 16.8l-3.8-3.3M6.8 6h10.4M6.8 18h10.4"/>')
+    elif kind == "chat":
+        g += '<path d="M4 5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H10l-5 4v-4H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"/><path d="M8 10h8M8 13h5"/>'
+    elif kind == "phone":
+        g += '<rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M10.5 18.5h3"/><path d="M9.5 9l2 2 3.5-4"/>'
     elif kind == "shield":
         g += '<path d="M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6z"/><path d="M12 8v5M12 16h.01"/>'
     return g + "</g>"
@@ -99,6 +109,11 @@ paths = {
     "p6": f"M{XS[3] - 6} {C2} C {XS[3] - 50} {C2 + 18}, {XS[2] + CW + 50} {C2 - 18}, {XS[2] + CW + 8} {C2}",
     "p7": f"M{XS[2] - 6} {C2} C {XS[2] - 50} {C2 - 16}, {XS[1] + CW + 50} {C2 + 16}, {XS[1] + CW + 8} {C2}",
     "p8": f"M{XS[1] - 6} {C2} C {XS[1] - 50} {C2 + 16}, {XS[0] + CW + 50} {C2 - 16}, {XS[0] + CW + 8} {C2}",
+    "p9": f"M{mid(0) - 30} {R2 + CH + 6} C {mid(0) - 46} {R2 + CH + 50}, {mid(0) - 14} {R3 - 50}, {mid(0) - 30} {R3 - 8}",
+    "p10": f"M{XS[0] + CW + 6} {C3} C {XS[0] + CW + 50} {C3 - 18}, {XS[1] - 50} {C3 + 18}, {XS[1] - 8} {C3}",
+    "p11": f"M{XS[1] + CW + 6} {C3} C {XS[1] + CW + 50} {C3 + 16}, {XS[2] - 50} {C3 - 16}, {XS[2] - 8} {C3}",
+    "p12": f"M{XS[2] + CW + 6} {C3} C {XS[2] + CW + 50} {C3 - 16}, {XS[3] - 50} {C3 + 16}, {XS[3] - 8} {C3}",
+    "p13": f"M{mid(2) + 30} {R2 + CH + 6} C {mid(2) + 46} {R2 + CH + 50}, {mid(2) + 14} {R3 - 50}, {mid(2) + 30} {R3 - 8}",
 }
 # Airflow triggers (thin dashed, from the band down to a card)
 triggers = {f"t{i}": f"M{mid(i)} 82 L{mid(i)} {R1 - 6}" for i in (1, 3)}
@@ -116,6 +131,9 @@ def payload(kind, color):
     elif kind == "sql":
         body = (f'<rect x="-14" y="-9" width="28" height="18" rx="4" fill="{BG}" stroke="{color}" stroke-width="1.6"/>'
                 f'<text x="-10" y="4" font-size="8.5" font-weight="700" fill="{color}" {FONT}>SQL</text>')
+    elif kind == "msg":
+        body = (f'<path d="M-12 -9h24a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2h-14l-6 5v-5h-4a2 2 0 0 1-2-2v-11a2 2 0 0 1 2-2z" fill="{BG}" stroke="{color}" stroke-width="1.6"/>'
+                f'<path d="M-6 -2h12M-6 2h7" stroke="{color}" stroke-width="1.3"/>')
     else:  # bad file
         body = (f'<path d="M-9 -12h12l6 6v18h-18z" fill="{BG}" stroke="{color}" stroke-width="1.6"/>'
                 f'<path d="M-4 -2l7 7M3 -2l-7 7" stroke="{color}" stroke-width="1.6"/>')
@@ -131,10 +149,15 @@ flows = [  # path, payload, colour, dur, begins
     ("p6", "table", GOLD, 2.6, [0.8, 2.1]),
     ("p7", "sql", BLUE, 2.6, [0.2, 1.5]),
     ("p8", "sql", DONE, 2.6, [1.0, 2.3]),
+    ("p9", "json", DONE, 2.4, [0.5, 1.7]),
+    ("p10", "msg", "#a371f7", 2.6, [0.3, 1.6]),
+    ("p11", "msg", "#a371f7", 2.6, [0.9, 2.2]),
+    ("p12", "msg", DONE, 2.6, [1.4, 2.7]),
+    ("p13", "json", GOLD, 2.8, [0.7]),
 ]
 
 svg = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" width="{W}" height="{H}" role="img" '
-       f'aria-label="CrossPrice data flow: sources, scrapers, Bronze, Spark, Silver, Gold, Trino, serving">',
+       f'aria-label="CrossPrice data flow: sources, scrapers, Bronze, Spark, Silver, Gold, Trino, FastAPI, website, AI assistant, WhatsApp bot">',
        f'<title>CrossPrice data flow</title>',
        '<defs>',
        # hand-drawn wobble for the connector lines
@@ -158,8 +181,8 @@ svg = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" width="{W
 svg += [f'<rect x="40" y="26" width="{W - 80}" height="56" rx="14" fill="url(#band)" stroke="{EDGE}" stroke-dasharray="6 5"/>',
         icon("clock", 58, 42, "#a371f7"),
         f'<text x="92" y="60" font-size="17" font-weight="700" fill="{INK}" {FONT}>Apache Airflow</text>',
-        f'<text x="244" y="60" font-size="14.5" fill="{MUTED}" {FONT}>runs the whole pipeline every night at 01:00 Cairo time</text>',
-        pill(W - 56, 45, "PLANNED", PLAN)]
+        f'<text x="244" y="60" font-size="14.5" fill="{MUTED}" {FONT}>runs the whole pipeline every day at 07:30 Cairo time · retries · alerts on a missing store</text>',
+        pill(W - 56, 45, "LIVE", DONE)]
 
 for tid, d in triggers.items():
     svg.append(f'<path d="{d}" fill="none" stroke="#a371f7" stroke-opacity=".55" stroke-width="1.3" stroke-dasharray="3 6">'
@@ -175,17 +198,22 @@ for pid, d in paths.items():
 
 # row labels
 svg += [f'<text x="40" y="{R1 - 12}" font-size="12.5" letter-spacing="2" fill="{MUTED}" {FONT}>INGEST</text>',
-        f'<text x="{W - 40}" y="{R2 + CH + 30}" text-anchor="end" font-size="12.5" letter-spacing="2" fill="{MUTED}" {FONT}>REFINE · SERVE</text>']
+        f'<text x="{W - 40}" y="{R2 + CH + 30}" text-anchor="end" font-size="12.5" letter-spacing="2" fill="{MUTED}" {FONT}>REFINE · QUERY</text>',
+        f'<text x="40" y="{R3 - 12}" font-size="12.5" letter-spacing="2" fill="{MUTED}" {FONT}>SERVE · ASK</text>']
 
 # cards
 svg += [card(XS[0], R1, "globe", BLUE, "Sources", ["amazon.eg", "noon.com"], "done"),
         card(XS[1], R1, "robot", BLUE, "Scrapers", ["Selenium + BS4", "1 JSON file per run"], "done"),
         card(XS[2], R1, "folder", BRONZE, "Bronze", ["MinIO · raw JSON", "append-only, by day"], "done"),
-        card(XS[3], R1, "spark", "#f0883e", "Spark 4.1", ["clean + validate", "quality gate: 20%"], "done"),
+        card(XS[3], R1, "spark", "#f0883e", "Spark 4.1", ["clean + validate", "phones + laptops"], "done"),
         card(XS[3], R2, "table", SILVER, "Silver", ["Iceberg tables", "products · run_log"], "done"),
-        card(XS[2], R2, "star", GOLD, "Gold", ["star schema", "fact_price + dims"], "wip"),
+        card(XS[2], R2, "star", GOLD, "Gold", ["star schema", "cross-store matching"], "done"),
         card(XS[1], R2, "terminal", BLUE, "Trino", ["SQL on Iceberg", "one query engine"], "done"),
-        card(XS[0], R2, "browser", DONE, "Serving", ["FastAPI + web app", "best price / phone"], "plan")]
+        card(XS[0], R2, "api", DONE, "FastAPI", ["read-only JSON API", "/api/ask · /api/offers"], "done"),
+        card(XS[0], R3, "browser", DONE, "Website", ["React + Vite", "Arabic / English"], "done"),
+        card(XS[1], R3, "brain", "#a371f7", "AI assistant", ["NumPy, from scratch", "AR · EN · Franco"], "done"),
+        card(XS[2], R3, "chat", "#25d366", "WhatsApp bot", ["Vercel · 24/7", "same model + Gold"], "done"),
+        card(XS[3], R3, "phone", BLUE, "Shoppers", ["cheapest store", "for any model, today"], "done")]
 
 # quarantine pill (branch out of Spark)
 qx, qy = XS[3] - 236, R1 + CH + 46
@@ -193,6 +221,8 @@ svg += [f'<g filter="url(#shadow)"><rect x="{qx}" y="{qy}" width="172" height="4
         icon("shield", qx + 10, qy + 8, RED),
         f'<text x="{qx + 42}" y="{qy + 19}" font-size="14.5" font-weight="700" fill="{INK}" {FONT}>Quarantine</text>',
         f'<text x="{qx + 42}" y="{qy + 36}" font-size="12.5" fill="{MUTED}" {FONT}>bad rows + reasons</text>']
+
+svg.append(f'<text x="{mid(2) + 52}" y="{R2 + CH + 62}" font-size="12.5" fill="{MUTED}" {FONT}>snapshot.json</text>')
 
 # moving payloads
 for pid, kind, colour, dur, begins in flows:

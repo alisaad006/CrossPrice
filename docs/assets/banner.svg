@@ -20,8 +20,8 @@
   <circle cx="40" cy="34" r="3.5" stroke="#58a6ff"/>
 </g>
 <text x="160" y="140" font-size="62" font-weight="800" fill="#e6ebf5" font-family="'Segoe UI', 'Inter', Helvetica, Arial, sans-serif" letter-spacing="-1">Cross<tspan fill="#58a6ff">Price</tspan></text>
-<text x="164" y="180" font-size="21" fill="#e6ebf5" fill-opacity=".9" font-family="'Segoe UI', 'Inter', Helvetica, Arial, sans-serif">Daily price intelligence for Egyptian e-commerce</text>
-<text x="164" y="212" font-size="15" fill="#8b97b3" font-family="'Segoe UI', 'Inter', Helvetica, Arial, sans-serif">Amazon.eg  ×  Noon   ·   Bronze → Silver → Gold lakehouse on MinIO + Iceberg</text>
+<text x="164" y="180" font-size="21" fill="#e6ebf5" fill-opacity=".9" font-family="'Segoe UI', 'Inter', Helvetica, Arial, sans-serif">Daily phone and laptop prices for Egyptian e-commerce</text>
+<text x="164" y="212" font-size="15" fill="#8b97b3" font-family="'Segoe UI', 'Inter', Helvetica, Arial, sans-serif">Amazon.eg × Noon · Iceberg lakehouse · AI assistant · WhatsApp bot</text>
 
 <!-- live badge -->
 <g transform="translate(164,234)">
@@ -32,7 +32,7 @@
 
 <!-- price chart -->
 <g font-family="'Segoe UI', 'Inter', Helvetica, Arial, sans-serif" font-size="12">
-  <text x="760" y="64" font-size="12" letter-spacing="1.5" fill="#8b97b3">SAME PHONE · TWO STORES · EGP</text>
+  <text x="760" y="64" font-size="12" letter-spacing="1.5" fill="#8b97b3">SAME MODEL · TWO STORES · EGP</text>
   <path d="M760 196 H1140" stroke="#2a3656" stroke-width="1"/>
   <path d="M760.0 103.0 L798.0 119.8 L836.0 86.2 L874.0 111.4 L912.0 128.2 L950.0 115.6 L988.0 140.8 L1026.0 124.0 L1064.0 149.2 L1102.0 132.4 L1140.0 157.6" fill="none" stroke="#58a6ff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" filter="url(#rough)"
         stroke-dasharray="900" stroke-dashoffset="900">

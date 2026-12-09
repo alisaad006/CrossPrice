@@ -43,8 +43,8 @@ svg = f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" width="{
   <circle cx="40" cy="34" r="3.5" stroke="{BLUE}"/>
 </g>
 <text x="160" y="140" font-size="62" font-weight="800" fill="{INK}" {FONT} letter-spacing="-1">Cross<tspan fill="{BLUE}">Price</tspan></text>
-<text x="164" y="180" font-size="21" fill="{INK}" fill-opacity=".9" {FONT}>Daily price intelligence for Egyptian e-commerce</text>
-<text x="164" y="212" font-size="15" fill="{MUTED}" {FONT}>Amazon.eg  ×  Noon   ·   Bronze → Silver → Gold lakehouse on MinIO + Iceberg</text>
+<text x="164" y="180" font-size="21" fill="{INK}" fill-opacity=".9" {FONT}>Daily phone and laptop prices for Egyptian e-commerce</text>
+<text x="164" y="212" font-size="15" fill="{MUTED}" {FONT}>Amazon.eg × Noon · Iceberg lakehouse · AI assistant · WhatsApp bot</text>
 
 <!-- live badge -->
 <g transform="translate(164,234)">
@@ -55,7 +55,7 @@ svg = f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" width="{
 
 <!-- price chart -->
 <g {FONT} font-size="12">
-  <text x="{X0}" y="64" font-size="12" letter-spacing="1.5" fill="{MUTED}">SAME PHONE · TWO STORES · EGP</text>
+  <text x="{X0}" y="64" font-size="12" letter-spacing="1.5" fill="{MUTED}">SAME MODEL · TWO STORES · EGP</text>
   <path d="M{X0} 196 H{X1}" stroke="#2a3656" stroke-width="1"/>
   <path d="{line(a)}" fill="none" stroke="{BLUE}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" filter="url(#rough)"
         stroke-dasharray="900" stroke-dashoffset="900">
