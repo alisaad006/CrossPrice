@@ -2,3 +2,4 @@ fastapi==0.165.0
 uvicorn==0.54.0
 trino==0.340.0
 numpy==2.5.3
+psycopg[binary]==3.3.10

@@ -14,6 +14,9 @@ scraped after Amazon phones, the Windows Noon task scrapes laptops after phones,
 category laptops (Gold namespace gold_laptops). A laptop failure never blocks or changes the phones; it
 fails the leaf task laptops_ok, so it is visible in the UI.
 
+Live website (11 Dec 2026): after both Gold branches, publish_supabase copies the Gold serving tables to Supabase
+(Postgres), which the live API on Vercel reads (docs/live_site.md). Skipped while SUPABASE_DB_URL is not in .env.
+
 Rebuild an older day without scraping: Trigger DAG w/ config -> {"date": "2026-11-19", "scrape": false}
 UI: http://localhost:8088
 """
@@ -139,3 +142,16 @@ with DAG(
     # check_api: the phones' Spark jobs are done, so the two never write to the Iceberg catalog at once
     [scrape_amazon_laptops, wait_noon_laptops, check_api] >> laptops_bronze_to_silver >> laptops_silver_to_gold
     [scrape_amazon_laptops, wait_noon_laptops, laptops_silver_to_gold] >> laptops_ok
+
+    # ---------------------------------------------------------------- live website (11 Dec 2026)
+    publish_supabase = BashOperator(
+        task_id="publish_supabase",
+        # trailing space: a command ending in ".sh" would be read by Airflow as a template file name
+        bash_command=f"bash {ROOT}/scripts/publish_supabase.sh ",
+        trigger_rule="all_done",              # publish whatever Gold has, even if one branch failed today
+        skip_on_exit_code=SKIP,               # SUPABASE_DB_URL not set yet: skipped, not failed
+        retries=2,
+        retry_delay=timedelta(minutes=10),    # Supabase or the network may be briefly down
+        execution_timeout=timedelta(minutes=15),
+    )
+    [check_api, laptops_silver_to_gold] >> publish_supabase

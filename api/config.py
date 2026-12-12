@@ -23,3 +23,7 @@ class Settings:
     data_from: str = field(default_factory=lambda: os.getenv("DATA_FROM", "2026-11-17").strip())
     cors_origins: list[str] = field(default_factory=lambda: _list(
         os.getenv("CORS_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173")))
+    # Where the Gold tables are read from (11 Dec 2026): "trino" = the lakehouse on this PC (default, Docker),
+    # "postgres" = the copy in Supabase that scripts/publish_supabase.py writes after every Gold run (the live site).
+    data_backend: str = field(default_factory=lambda: os.getenv("DATA_BACKEND", "trino").strip().lower())
+    database_url: str = field(default_factory=lambda: os.getenv("DATABASE_URL", "").strip())

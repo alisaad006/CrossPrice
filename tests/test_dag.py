@@ -21,10 +21,16 @@ def dag():
 def test_tasks_and_order(dag):
     assert set(dag.task_ids) == {"scrape_amazon", "wait_noon_bronze", "bronze_to_silver", "silver_to_gold",
                                  "check_api", "all_stores_ok", "scrape_amazon_laptops", "wait_noon_laptops",
-                                 "laptops_bronze_to_silver", "laptops_silver_to_gold", "laptops_ok"}
+                                 "laptops_bronze_to_silver", "laptops_silver_to_gold", "laptops_ok", "publish_supabase"}
     assert dag.get_task("bronze_to_silver").upstream_task_ids == {"scrape_amazon", "wait_noon_bronze"}
     assert dag.get_task("silver_to_gold").upstream_task_ids == {"bronze_to_silver"}
     assert dag.get_task("check_api").upstream_task_ids == {"silver_to_gold"}
+
+
+def test_publish_to_supabase_after_both_gold_branches(dag):
+    t = dag.get_task("publish_supabase")
+    assert t.upstream_task_ids == {"check_api", "laptops_silver_to_gold"}
+    assert t.trigger_rule == "all_done" and not t.bash_command.endswith(".sh")
 
 
 def test_one_store_failing_does_not_block_the_other(dag):

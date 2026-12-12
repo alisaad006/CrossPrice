@@ -2,6 +2,7 @@
 
 Run (Docker):  docker compose up -d --build api      -> http://localhost:8000/api/docs
 Run (local):   uvicorn api.main:app --reload --port 8000   (TRINO_HOST=localhost TRINO_PORT=8085)
+Live (Vercel): DATA_BACKEND=postgres + DATABASE_URL (Supabase), deployed by scripts/deploy_web.ps1
 Endpoints and response shapes: docs/api_contract.md
 """
 import logging
@@ -11,7 +12,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from api.config import Settings
-from api.db import cached, trino_query
+from api.db import cached, make_query
 from api.repository import GoldRepository
 from api.assistant import vocab as assistant_vocab
 
@@ -49,6 +50,17 @@ class RateLimiter:
             return True
 
 
+def client_ip(request: Request) -> str:
+    """Who asks, for the /ask limit. On Vercel (TRUST_PROXY=1) every call arrives through Vercel's proxy, so the
+    visitor is the first address in X-Forwarded-For (Vercel sets it; a visitor cannot). Locally: the socket."""
+    import os
+    if os.getenv("TRUST_PROXY") == "1":
+        forwarded = request.headers.get("x-forwarded-for", "").split(",")[0].strip()
+        if forwarded:
+            return forwarded
+    return request.client.host if request.client else "?"
+
+
 class DataSourceError(Exception):
     """Trino or the Gold tables could not be reached."""
 
@@ -59,9 +71,9 @@ def create_app(repo: GoldRepository | None = None, settings: Settings | None = N
     Every data endpoint takes ?category=mobiles|laptops; without it the answer is about phones, as before."""
     settings = settings or Settings()
     if repo is None:
-        repo = GoldRepository(cached(trino_query(settings), settings.cache_seconds), settings.data_from)
+        repo = GoldRepository(cached(make_query(settings), settings.cache_seconds), settings.data_from)
     if laptops is None:
-        laptops = GoldRepository(cached(trino_query(settings, settings.laptops_schema), settings.cache_seconds),
+        laptops = GoldRepository(cached(make_query(settings, settings.laptops_schema), settings.cache_seconds),
                                  settings.data_from)
     repos = {"mobiles": repo, "laptops": laptops}
     limiter = RateLimiter(settings.ask_per_minute)
@@ -150,7 +162,7 @@ def create_app(repo: GoldRepository | None = None, settings: Settings | None = N
         about phones or laptops (it decides which; a laptop question is answered from gold_laptops)."""
         from api.assistant import nlu
         from api.assistant.answer import answer
-        if not limiter.allow(request.client.host if request.client else "?"):
+        if not limiter.allow(client_ip(request)):
             raise HTTPException(status_code=429, detail="Too many questions; try again in a minute.")
         category = category.lower() if category else None
         try:
