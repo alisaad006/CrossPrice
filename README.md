@@ -494,7 +494,7 @@ Timeline: **27 Sep 2026 → 25 Nov 2026**, 10-day sprints.
 - [x] **After the plan (Nov → Dec 2026):** laptops end to end (scrapers, Silver, `gold_laptops`, API `?category=laptops`, website), Arabic site, trusted-price filter in Gold, CI
 - [x] **AI assistant:** NumPy networks trained from scratch, Arabic / English / Franco, phones and laptops (v3.3 → v3.19)
 - [x] **WhatsApp bot:** same model on Vercel, answers 24/7 from a Gold snapshot, updated every 2 hours
-- [ ] **Next:** a production WhatsApp number for everyone (Meta business verification), more categories (tablets, headphones)
+- [x] **Next:** a production WhatsApp number for everyone (Meta business verification), more categories (tablets, headphones)
 
 ---
 
